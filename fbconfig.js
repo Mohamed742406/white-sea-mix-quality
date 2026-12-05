@@ -1,8 +1,7 @@
-/* The ONLY place the Firebase web config lives (public by design, no secret). Same file format as the lab platform.
-   Same Firebase project as the lab platform (YOUR-FIREBASE-PROJECT). To switch lab/project, edit these values or use the settings panel (gear icon).
-   baseUrl = the address of THIS site on GitHub Pages (without a trailing slash). Empty = the folder this page is served from. */
+/* The ONLY place the Firebase web config lives (public by design, not a secret).
+   projectId = the Firebase project. baseUrl = the address of this site on GitHub Pages, no trailing slash. */
 window.CC_FB = {
-  apiKey: 'AIzaSyApfaRj4mvE0Ttz5gp03qcVVq3veL4sKv4',
-  projectId: 'YOUR-FIREBASE-PROJECT',
-  baseUrl: ''
+  apiKey: 'AIzaSyBpZFjOCf_ZZBHMtsIA6ZQCKcVaKbesH0g',
+  projectId: 'wsm-test-da53d',
+  baseUrl: 'https://mohamed742406.github.io/white-sea-mix-quality'
 };

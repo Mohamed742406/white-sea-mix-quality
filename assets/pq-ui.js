@@ -51,7 +51,7 @@ function loginGate(){
  var go=function(fn,what){var e=$('lg-e').value.trim().toLowerCase(),p=$('lg-p').value;if(!e)return msg('اكتب الايميل');if(fn!=='reset'&&!p)return msg('اكتب كلمة السر');
   if(fn==='reset'){CCVer.resetPassword(e).then(function(){msg('اتبعت لينك تغيير كلمة السر على ايميلك.',1)},function(x){msg(x.message)});return}
   msg('...',1);CCVer[fn](e,p).then(function(){
-   if(fn==='signUpEmail')return PQ.whoAmI(true).then(function(){location.reload()},function(x){if(x&&x.noRole){CCVer.signOut();msg('الايميل ده مش مضاف في المحطة. اطلب من مدير المحطة يضيفك الاول.')}else location.reload()});
+   if(fn==='signUpEmail')return PQ.whoAmI(true).then(function(){location.reload()},function(x){if(x&&x.unverified){CCVer.signOut();msg('اتبعتلك ايميل تأكيد على '+e+'. افتح الايميل (وشوف Spam) ودوس على اللينك، وبعدها ارجع سجل دخول بالايميل وكلمة السر.',1);return}if(x&&x.noRole){CCVer.signOut();msg('الايميل ده مش مضاف في المحطة. اطلب من مدير المحطة يضيفك الاول.')}else location.reload()});
    location.reload()},function(x){var t=x&&x.message||'';msg(t)})};
  $('lg-in').onclick=function(){go('signInEmail')};
  $('lg-act').onclick=function(ev){ev.preventDefault();go('signUpEmail')};
@@ -63,6 +63,7 @@ function boot(title,fn){document.title=title+' - '+(window.PQ_BRAND||'');if(wind
  if(!window.CCVer||!CCVer.signedIn()){loginGate();return}
  PQ.whoAmI().then(function(me){if(me.active===false){gate('حسابك موقوف. راجع مدير المحطة.<br><br><button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');return}
   document.body.classList.add('pq-main');head(title,me);addHelp();side();fn(me)},function(e){if(e&&e.noRole)gate('الحساب <b>'+PQ.esc(PQ.email())+'</b> غير مسجل في المحطة. مدير المحطة يضيفك من شاشة "المستخدمون والأدوار"، وبعدها افتح الصفحة دي تاني.<br><br><button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');
+  else if(e&&e.unverified)gate('الايميل <b>'+PQ.esc(PQ.email())+'</b> لسه متأكدش. افتح ايميل التأكيد اللي جالك ودوس على اللينك، وبعدها سجل خروج وادخل تاني.<br><br><button class="pq-btn" onclick="CCVer.sendVerify().then(function(){alert(\'اتبعت ايميل تأكيد جديد\')},function(x){alert(x.message)})">ابعت ايميل التأكيد تاني</button> <button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');
   else gate('مشكلة في الاتصال: '+PQ.esc(e&&e.message||e)+'<br><br><button class="pq-btn" onclick="location.reload()">إعادة المحاولة</button>')})}
 window.PQui={boot:boot,head:head,esc:PQ.esc};
 })();

@@ -46,6 +46,7 @@ function whoAmI(force){var e=email();if(!e)return Promise.reject(new Error('not-
  if(ME&&ME.e===e&&Date.now()-ME.t<300000&&!force)return Promise.resolve(ME.me);
  return api('GET','/station_users/'+encodeURIComponent(e)).then(function(r){
   if(r.status===404){var err=new Error('no-role');err.noRole=true;throw err}
+  if(r.status===403){var er2=new Error('email-not-verified');er2.unverified=true;throw er2}
   if(r.status!==200)throw new Error('http '+r.status);
   var m=decDoc(r.j);m.email=e;ME={me:m,t:Date.now(),e:e};cacheSet('me:'+e,m);return m},function(err){
    var c=cacheGet('me:'+e);if(c&&netErr(err)){ME={me:c,t:Date.now(),e:e};return c}throw err})}
