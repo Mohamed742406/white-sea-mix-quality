@@ -1,0 +1,59 @@
+/* generated from the print rules: used only while exporting a PDF (body.cc-pdf) */
+body.cc-pdf .input-engineering{font-family:Courier New,monospace}
+body.cc-pdf{background:#fff!important;color:#000!important;font-size:11pt;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+body.cc-pdf .print\:hidden,body.cc-pdf header.sticky,body.cc-pdf nav,body.cc-pdf button:not(.print-keep),body.cc-pdf .test-guide-box,body.cc-pdf [class*="print:hidden"]{display:none!important}
+body.cc-pdf .glass-card-elevated>div:last-child,body.cc-pdf .glass-card-elevated [style*="height: 0"],body.cc-pdf .glass-card-elevated [style*="opacity: 0"]{height:auto!important;opacity:1!important;overflow:visible!important;display:block!important}
+body.cc-pdf [style*="height: 0px"]{height:auto!important;overflow:visible!important}
+body.cc-pdf [style*="opacity: 0"]{opacity:1!important}
+body.cc-pdf.print-single .glass-card-elevated:not(.print-active){display:none!important}
+body.cc-pdf.print-single .glass-card:not(.print-active):not(.print-keep){display:none!important}
+body.cc-pdf .glass-card,body.cc-pdf .glass-card-elevated{box-shadow:none!important;border:1px solid #999!important;background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;page-break-inside:avoid;-moz-column-break-inside:avoid;break-inside:avoid}
+body.cc-pdf,body.cc-pdf h1,body.cc-pdf h2,body.cc-pdf h3,body.cc-pdf h4,body.cc-pdf p,body.cc-pdf span,body.cc-pdf td,body.cc-pdf th{font-family:Cairo,Arial,sans-serif!important}
+body.cc-pdf .font-mono{font-family:Courier New,monospace!important}
+body.cc-pdf .iso-header{background:none!important;border:2px solid black!important;border-radius:0!important}
+body.cc-pdf .iso-footer{border-top:1px solid black!important;display:block!important}
+body.cc-pdf .print-page-break{page-break-before:always;-moz-column-break-before:page;break-before:page}
+body.cc-pdf .print-project-header{display:block!important;border-bottom:2px solid black;padding-bottom:8px;margin-bottom:12px}
+body.cc-pdf table{border-collapse:collapse!important;page-break-inside:avoid;-moz-column-break-inside:avoid;break-inside:avoid}
+body.cc-pdf tr{page-break-inside:avoid;-moz-column-break-inside:avoid;break-inside:avoid}
+body.cc-pdf thead{display:table-header-group!important}
+body.cc-pdf th,body.cc-pdf td{border:1px solid #ccc!important;padding:4px 6px!important}
+body.cc-pdf thead tr{background:#f0f0f0!important}
+body.cc-pdf .recharts-wrapper{page-break-inside:avoid;-moz-column-break-inside:avoid;break-inside:avoid}
+body.cc-pdf .print-section,body.cc-pdf section{page-break-inside:avoid;-moz-column-break-inside:avoid;break-inside:avoid}
+body.cc-pdf .print\:block{display:block}
+body.cc-pdf .print\:hidden{display:none}
+body.cc-pdf .print\:\!h-auto{height:auto!important}
+body.cc-pdf .print\:break-before-page{-moz-column-break-before:page;break-before:page}
+body.cc-pdf .print\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+body.cc-pdf .print\:rounded-none{border-radius:0}
+body.cc-pdf .print\:border{border-width:1px}
+body.cc-pdf .print\:border-black{--tw-border-opacity: 1;border-color:rgb(0 0 0 / var(--tw-border-opacity, 1))}
+body.cc-pdf .print\:bg-black{--tw-bg-opacity: 1;background-color:rgb(0 0 0 / var(--tw-bg-opacity, 1))}
+body.cc-pdf .print\:bg-gray-100{--tw-bg-opacity: 1;background-color:rgb(243 244 246 / var(--tw-bg-opacity, 1))}
+body.cc-pdf .print\:py-1{padding-top:.25rem;padding-bottom:.25rem}
+body.cc-pdf .print\:text-black{--tw-text-opacity: 1;color:rgb(0 0 0 / var(--tw-text-opacity, 1))}
+body.cc-pdf .print\:text-white{--tw-text-opacity: 1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}
+body.cc-pdf .print\:\!opacity-100{opacity:1!important}
+body.cc-pdf .print\:shadow-none{--tw-shadow: 0 0 #0000;--tw-shadow-colored: 0 0 #0000;box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000),var(--tw-ring-shadow, 0 0 #0000),var(--tw-shadow)}
+body.cc-pdf,body.cc-pdf,body.cc-pdf{--background: 40 10% 96%;--foreground: 40 5% 10%;--card: 40 10% 100%;--card-foreground: 40 5% 10%;--popover: 40 10% 100%;--popover-foreground: 40 5% 10%;--primary: 40 80% 45%;--primary-foreground: 40 5% 5%;--secondary: 40 10% 90%;--secondary-foreground: 40 5% 15%;--muted: 40 10% 92%;--muted-foreground: 40 5% 45%;--accent: 40 90% 50%;--accent-foreground: 40 5% 5%;--destructive: 0 72% 51%;--destructive-foreground: 0 0% 98%;--border: 40 10% 85%;--input: 40 10% 85%;--ring: 40 80% 45%;--radius: .75rem;--sidebar-background: 40 5% 8%;--sidebar-foreground: 40 10% 90%;--sidebar-primary: 40 90% 50%;--sidebar-primary-foreground: 40 5% 5%;--sidebar-accent: 40 10% 15%;--sidebar-accent-foreground: 40 10% 90%;--sidebar-border: 40 10% 18%;--sidebar-ring: 40 90% 50%;--success: 145 60% 40%;--success-foreground: 0 0% 98%;--warning: 35 90% 50%;--warning-foreground: 35 90% 10%;--info: 200 80% 50%;--info-foreground: 0 0% 98%;--surface-elevated: 40 10% 100%;--shadow-card: 0 1px 3px 0 hsl(40 5% 10% / .06), 0 1px 2px -1px hsl(40 5% 10% / .06);--shadow-elevated: 0 10px 25px -5px hsl(40 5% 10% / .1), 0 8px 10px -6px hsl(40 5% 10% / .08);--chart-1: 40 80% 45%;--chart-2: 25 70% 40%;--chart-3: 50 70% 45%;--chart-4: 15 65% 50%;--chart-5: 35 75% 55%}
+body.cc-pdf,body.cc-pdf .glass-card,body.cc-pdf .glass-card-elevated{background:#fff!important;color:#000!important}
+body.cc-pdf input,body.cc-pdf select,body.cc-pdf textarea{background:#fff!important;color:#000!important;border:1px solid #999!important;-webkit-appearance:none}
+body.cc-pdf .text-muted-foreground,body.cc-pdf .text-foreground{color:#222!important}
+body.cc-pdf .print-section,body.cc-pdf .print-section.glass-card-elevated{break-inside:auto!important;page-break-inside:auto!important;overflow:visible!important}
+body.cc-pdf .print-section table{break-inside:auto!important;page-break-inside:auto!important}
+body.cc-pdf .print-section tr,body.cc-pdf .print-section .glass-card{break-inside:avoid!important;page-break-inside:avoid!important}
+body.cc-pdf .print-section thead{display:table-header-group}
+body.cc-pdf .iso-footer{break-inside:avoid!important;page-break-inside:avoid!important}
+body.cc-pdf .print-section>div.print\:\!h-auto{display:none!important}
+body.cc-pdf .print-section>div.hidden.print\:block:nth-child(2){break-after:avoid!important;page-break-after:avoid!important}
+body.cc-pdf .cc-noprint{display:none!important}
+body.cc-pdf svg{break-inside:avoid;page-break-inside:avoid}
+body.cc-pdf [class*="rounded-xl"][class*="border"],body.cc-pdf [class*="rounded-2xl"]{break-inside:avoid;page-break-inside:avoid}
+body.cc-pdf .iso-footer{margin-top:6px!important;padding-top:4px!important;padding-bottom:4px!important}
+body.cc-pdf .print-section{margin-bottom:6px!important}
+body.cc-pdf main,body.cc-pdf .container,body.cc-pdf [class*="space-y-"]>*{margin-top:0}
+body.cc-pdf{zoom:.94}
+body.cc-pdf{zoom:1!important;width:794px;margin:0}
+body.cc-pdf main{max-width:794px!important;margin:0!important;padding:12px 24px!important}
+body.cc-pdf header,body.cc-pdf nav{display:none!important}

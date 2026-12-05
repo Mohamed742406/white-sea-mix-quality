@@ -1,0 +1,64 @@
+/* Sample lifecycle board + detail (approved mockups sample_p1-4):
+   cast(تسجيل بالموقع) → shipped(في الشحن) → received(استلام المعمل) → curing(تحت المعالجة) → broken(تم الكسر).
+   Every stage is recorded with who/when; curing conditions come from settings, never preset. */
+(function(){
+var root=document.getElementById('pq-root');
+var me=null,sets=[],pours={},cur=null;
+var STAGES=[['cast','تسجيل بالموقع'],['shipped','في الشحن'],['received','استلام المعمل'],['curing','تحت المعالجة'],['ready','جاهزة للكسر'],['broken','تم الكسر']];
+function esc(s){return PQ.esc(s)}
+function stageName(s){var x=STAGES.filter(function(y){return y[0]===s})[0];return x?x[1]:s}
+function load(){return PQ.queryGroup('sets',null,500).then(function(ss){sets=ss;
+ var ids={};ss.forEach(function(s){s._pid=s._path.split('/pq_pours/')[1].split('/')[0];ids[s._pid]=1});
+ var chain=Promise.resolve();Object.keys(ids).slice(0,60).forEach(function(pid){chain=chain.then(function(){return PQ.getDoc(PQ.labPath()+'/pq_pours/'+pid).then(function(p){pours[pid]=p}).catch(function(){})})});
+ return chain})}
+function todayStr(){return PQ.today()}
+function draw(){if(cur)return drawDetail();
+ var byStage={};STAGES.forEach(function(s){byStage[s[0]]=0});sets.forEach(function(s){byStage[s.stage]=(byStage[s.stage]||0)+1});
+ var late=sets.filter(function(s){return s.stage!=='broken'&&s.due&&s.due<todayStr()});
+ var noCure=sets.filter(function(s){return s.stage==='received'});
+ var soon=sets.filter(function(s){return s.stage!=='broken'&&s.due===PQ.addDays(todayStr(),1)});
+ var h='<div class="pq-grid c3" style="grid-template-columns:repeat(3,1fr)">'+STAGES.map(function(st,i){return '<div class="pq-stat" style="border-top:4px solid '+['#64748b','#d97706','#2563eb','#16a34a','#dc2626','#334155'][i]+'"><div class="t">'+(i+1)+' '+st[1]+'</div><div class="n">'+(byStage[st[0]]||0)+'</div></div>'}).join('')+'</div>';
+ h+='<div class="pq-grid rsp r21" style="align-items:start;margin-top:4px"><div class="pq-card"><h2>العينات</h2><div class="pq-tw"><table class="pq-tbl resp"><thead><tr><th>كود العينة</th><th>الصبة / الموقع</th><th>السيارة</th><th>العمر</th><th>الحالة</th><th>الخطوة القادمة</th></tr></thead><tbody>';
+ h+=sets.slice().sort(function(a,b){return(b.at||0)-(a.at||0)}).map(function(s){var p=pours[s._pid]||{};
+  var next={cast:'شحن للمعمل',shipped:'استلام بالمعمل',received:'بدء المعالجة',curing:'كسر حسب العمر',ready:'كسر الآن',broken:'مكتمل'}[s.stage]||'';
+  var chip={cast:'n',shipped:'o',received:'b',curing:'g',ready:'y',broken:'n'}[s.stage]||'n';
+  var overdue=s.stage!=='broken'&&s.due&&s.due<todayStr();
+  return '<tr data-sid="'+esc(s._path)+'" style="cursor:pointer"><td data-h="كود العينة"><b>'+esc(s.sampleCode||s._id)+'</b></td><td data-h="الصبة / الموقع">صبة '+esc(p.disp||'—')+' · '+esc(p.site||'')+'</td><td data-h="السيارة">'+esc(s.plate||s.truckNo||'')+'</td><td data-h="العمر">'+(s.age||'')+' يوم</td><td data-h="الحالة"><span class="pq-chip '+(overdue?'r':chip)+'">'+(overdue?'كسر متأخر':stageName(s.stage))+'</span></td><td data-h="الخطوة القادمة" class="pq-mut">'+next+'</td></tr>'}).join('');
+ h+='</tbody></table></div></div>';
+ h+='<div><div class="pq-card"><h3>تنبيهات</h3>';
+ if(late.length)h+='<div class="pq-note red" style="margin-bottom:6px">كسر متأخر: '+late.length+' عينة</div>';
+ if(noCure.length)h+='<div class="pq-note red" style="margin-bottom:6px">'+noCure.length+' عينات استُلمت ولم تبدأ معالجتها</div>';
+ if(soon.length)h+='<div class="pq-note blue" style="margin-bottom:6px">كسر غدا: '+soon.length+' عينة</div>';
+ if(!late.length&&!noCure.length&&!soon.length)h+='<p class="pq-mut">لا تنبيهات.</p>';
+ h+='</div><div class="pq-card"><h3>الربط</h3><p class="pq-mut">كل عينة مربوطة بـ: الصبة · الموقع · السيارة · الفني الذي أخذها · من استلمها ومتى · حوض أو غرفة المعالجة · من كسرها</p></div>';
+ h+='<div class="pq-card"><h3>التنبيهات تصل للموبايل</h3><p class="pq-mut">موعد الكسر · تأخر الاستلام · تأخر بدء المعالجة</p></div></div></div>';
+ root.innerHTML=h;
+ [].forEach.call(root.querySelectorAll('[data-sid]'),function(r){r.onclick=function(){cur=r.dataset.sid;drawDetail()}})}
+function drawDetail(){var s=sets.filter(function(x){return x._path===cur})[0];if(!s){cur=null;return draw()}
+ var p=pours[s._pid]||{};var hist=s.history||[];
+ var h='<div class="pq-card" style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">العينة: '+esc(s.sampleCode||s._id)+' · الاستلام وبدء المعالجة</h2><button class="pq-btn ghost sm" id="pq-back">رجوع</button></div>';
+ h+='<div class="pq-grid rsp r11" style="align-items:start">';
+ h+='<div><div class="pq-card"><h3>سجل العينة</h3>'+hist.map(function(x,i){return '<div class="pq-stage '+(i===hist.length-1?'cur':'done')+'"><div><b>'+esc(stageName(x.stage)||x.stage)+'</b><div class="dt">'+esc(x.byName||x.by||'')+' · '+PQ.fmtDate(x.at)+' '+PQ.fmtTime(x.at)+(x.note?' · '+esc(x.note):'')+'</div></div></div>'}).join('')+'</div>';
+ if(s.stage==='curing'||s.stage==='ready')h+='<div class="pq-card"><h3>متابعة المعالجة</h3><div id="pq-curelog"></div><div style="display:flex;gap:6px;margin-top:6px"><input id="pq-cnote" placeholder="قراءة / ملاحظة (من الإعدادات: '+esc((window.__st||{}).curing||'ظروف المعالجة')+')" class="pq-inp-sm"><button class="pq-btn sm" id="pq-cadd">تسجيل</button></div></div>';
+ h+='</div><div>';
+ if(s.stage==='cast'||s.stage==='shipped')h+='<div class="pq-card"><h3>الاستلام في المعمل</h3><div class="pq-f"><label>المستلم</label><input class="ro" readonly value="'+esc(me.name||me.email)+'"></div><div class="pq-f" style="margin-top:6px"><label>تاريخ ووقت الاستلام</label><input class="ro" readonly value="تلقائي عند الضغط"></div><div class="pq-f" style="margin-top:6px"><label>حالة العينة عند الاستلام</label><div id="pq-cond"><span class="pq-chip g" data-c="سليمة" style="cursor:pointer">✓ سليمة</span><span class="pq-chip y" data-c="بها عيب" style="cursor:pointer">بها عيب</span><span class="pq-chip r" data-c="مرفوضة" style="cursor:pointer">مرفوضة</span></div></div><div class="pq-f" style="margin-top:6px"><label>ملاحظات وصورة</label><input id="pq-rnote" placeholder="اكتب ملاحظة أو أرفق صورة"></div><button class="pq-btn block" id="pq-recv" style="margin-top:10px">تأكيد الاستلام</button></div>';
+ if(s.stage==='received')h+='<div class="pq-card"><h3>بدء المعالجة</h3><div class="pq-f"><label>مكان المعالجة</label><div id="pq-place"><span class="pq-chip g" data-p="حوض 1" style="cursor:pointer">✓ حوض 1</span><span class="pq-chip n" data-p="حوض 2" style="cursor:pointer">حوض 2</span><span class="pq-chip n" data-p="غرفة" style="cursor:pointer">غرفة</span></div></div><div class="pq-f" style="margin-top:6px"><label>تاريخ ووقت البداية</label><input class="ro" readonly value="تلقائي، ويمكن تعديله"></div><div class="pq-f" style="margin-top:6px"><label>ظروف المعالجة المطلوبة</label><input class="ro" readonly value="'+esc((window.__st||{}).curing||'تُدخل من الإعدادات حسب الكود المختار')+'"></div><button class="pq-btn block" id="pq-cure" style="margin-top:10px">بدء المعالجة</button></div>';
+ if(s.stage==='curing')h+='<div class="pq-card"><h3>جاهزة للكسر</h3><p class="pq-mut">موعد الكسر: '+esc(s.due||'—')+'</p><a class="pq-btn block" href="pq-break.html">فتح شاشة إدخال النتيجة</a></div>';
+ h+='<div class="pq-card"><h3>معلومات</h3><div class="pq-kv"><span>الصبة</span><b>'+esc(p.disp||'—')+'</b><span>الموقع</span><b>'+esc(p.site||'—')+'</b><span>السيارة</span><b>'+esc(s.plate||s.truckNo||'—')+'</b><span>العمر</span><b>'+(s.age||'')+' يوم</b><span>موعد الكسر</span><b>'+esc(s.due||'—')+'</b><span>عدد المكعبات</span><b>'+(s.count||0)+'</b></div></div>';
+ h+='</div></div>';
+ root.innerHTML=h;wireDetail(s,p)}
+function wireDetail(s,p){var q=function(x){return root.querySelector(x)};
+ q('#pq-back').onclick=function(){cur=null;draw()};
+ var cond='سليمة';[].forEach.call(root.querySelectorAll('#pq-cond [data-c]'),function(c){c.onclick=function(){cond=c.dataset.c;[].forEach.call(root.querySelectorAll('#pq-cond [data-c]'),function(x){x.className='pq-chip n'});c.className='pq-chip '+(cond==='سليمة'?'g':cond==='مرفوضة'?'r':'y')}});
+ var place='حوض 1';[].forEach.call(root.querySelectorAll('#pq-place [data-p]'),function(c){c.onclick=function(){place=c.dataset.p;[].forEach.call(root.querySelectorAll('#pq-place [data-p]'),function(x){x.className='pq-chip n'});c.className='pq-chip g'}});
+ function setStage(st,note){var hist=s.history||[];hist.push({stage:st,at:Date.now(),by:me.email,byName:me.name||me.email,note:note||''});
+  return PQ.patchDoc(s._path,{stage:st,history:hist}).then(function(){return PQ.audit('sample-'+st,s.sampleCode,'العينة '+(s.sampleCode||s._id)+' → '+st)})}
+ var rv=q('#pq-recv');if(rv)rv.onclick=function(){setStage(cond==='مرفوضة'?'rejected':'received',cond+((q('#pq-rnote')||{}).value?' — '+q('#pq-rnote').value:'')).then(function(){return load()}).then(function(){drawDetail();location.reload()})};
+ var cu=q('#pq-cure');if(cu)cu.onclick=function(){setStage('curing',place).then(function(){location.reload()})};
+ var ca=q('#pq-cadd');if(ca)ca.onclick=function(){var n=q('#pq-cnote').value.trim();if(!n)return;var log=s.cureLog||[];log.push({at:Date.now(),by:me.email,note:n});
+  PQ.patchDoc(s._path,{cureLog:log}).then(function(){s.cureLog=log;drawCureLog(s);q('#pq-cnote').value=''})};
+ if(s.stage==='curing'||s.stage==='ready')drawCureLog(s)}
+function drawCureLog(s){var box=document.getElementById('pq-curelog');if(!box)return;
+ box.innerHTML='<table class="pq-tbl"><thead><tr><th>التاريخ والوقت</th><th>المكان</th><th>الظروف (تدخل يدويا)</th><th>المسجل</th></tr></thead><tbody>'+((s.cureLog||[]).map(function(l){return '<tr><td>'+PQ.fmtDate(l.at)+' '+PQ.fmtTime(l.at)+'</td><td>—</td><td>'+esc(l.note)+'</td><td>'+esc((l.by||'').split('@')[0])+'</td></tr>'}).join('')||'<tr><td colspan="4" class="pq-mut">لا سجلات بعد.</td></tr>')+'</tbody></table>'}
+PQui.boot('دورة حياة العينة: لوحة المعمل',function(m){me=m;PQ.settings().then(function(st){window.__st=st;return load()}).then(function(){draw();PQ.poll(function(){if(cur)return Promise.resolve();return load().then(draw)},30000)})});
+})();

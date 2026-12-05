@@ -1,0 +1,171 @@
+/* Plant quality section (قسم محطة الخرسانة): shared data layer.
+   Firestore REST, lab-scoped under station_labs/{lab}/pq_*. Auth and role via station_users (same as sync.js).
+   Roles: manager (مدير المحطة / أدمن), quality (مدير الجودة), technician (فني موقع). Consultant = read-only share link.
+   Offline: truck adds queue in localStorage and upload when the connection returns. */
+(function(){
+if(window.PQ)return;
+function ls(k){try{return CCk.g(k)}catch(e){return null}}
+function jget(k,d){try{var v=JSON.parse(ls(k)||'null');return v==null?d:v}catch(e){return d}}
+function jset(k,v){CCk.s(k,JSON.stringify(v))}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function email(){return ((jget('cc_fb_auth',{})||{}).e||'').toLowerCase()}
+function api(method,path,query,body){var C=CCVer.cfg();return CCVer.getToken().then(function(t){var u=C.fs+'/v1/projects/'+C.projectId+'/databases/(default)/documents'+path+(query?'?'+query:'');
+ return fetch(u,{method:method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})})})}
+/* anonymous GET for consultant links (no auth header) */
+function apiAnon(path,query){var C=CCVer.cfg();var u=C.fs+'/v1/projects/'+C.projectId+'/databases/(default)/documents'+path+(query?'?'+query:'');
+ return fetch(u).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})})}
+/* ---- Firestore value encode/decode ---- */
+function enc(v){if(v===null||v===undefined)return{nullValue:null};
+ if(typeof v==='boolean')return{booleanValue:v};
+ if(typeof v==='number')return isFinite(v)?(Number.isInteger(v)&&Math.abs(v)<9e15?{integerValue:String(v)}:{doubleValue:v}):{nullValue:null};
+ if(typeof v==='string')return{stringValue:v};
+ if(Array.isArray(v))return{arrayValue:{values:v.map(enc)}};
+ if(typeof v==='object'){var f={};Object.keys(v).forEach(function(k){if(v[k]!==undefined)f[k]=enc(v[k])});return{mapValue:{fields:f}}}
+ return{stringValue:String(v)}}
+function encF(o){var f={};Object.keys(o||{}).forEach(function(k){if(o[k]!==undefined)f[k]=enc(o[k])});return f}
+function dec(v){if(!v)return null;
+ if(v.nullValue!==undefined)return null;
+ if(v.booleanValue!==undefined)return v.booleanValue;
+ if(v.integerValue!==undefined)return Number(v.integerValue);
+ if(v.doubleValue!==undefined)return v.doubleValue;
+ if(v.stringValue!==undefined)return v.stringValue;
+ if(v.timestampValue!==undefined)return v.timestampValue;
+ if(v.arrayValue)return(v.arrayValue.values||[]).map(dec);
+ if(v.mapValue)return decF(v.mapValue.fields||{});
+ return null}
+function decF(f){var o={};Object.keys(f||{}).forEach(function(k){o[k]=dec(f[k])});return o}
+function decDoc(d){if(!d)return null;var o=decF(d.fields||{});o._id=d.name?d.name.split('/').pop():'';o._path=d.name?d.name.slice(d.name.indexOf('/documents/')+10):'';return o}
+/* ---- read cache (offline-first: serve cached data when the connection drops) ---- */
+var CPX='cc-pq-cache:';
+function cacheSet(path,v){try{jset(CPX+path,{t:Date.now(),v:v})}catch(e){}}
+function cacheGet(path){var c=jget(CPX+path,null);return c?c.v:null}
+function netErr(e){return !navigator.onLine||/fetch|network|Failed|NetworkError/i.test(String(e&&e.message||e))}
+/* ---- identity & role ---- */
+var ME=null;
+function whoAmI(force){var e=email();if(!e)return Promise.reject(new Error('not-signed-in'));
+ if(ME&&ME.e===e&&Date.now()-ME.t<300000&&!force)return Promise.resolve(ME.me);
+ return api('GET','/station_users/'+encodeURIComponent(e)).then(function(r){
+  if(r.status===404){var err=new Error('no-role');err.noRole=true;throw err}
+  if(r.status!==200)throw new Error('http '+r.status);
+  var m=decDoc(r.j);m.email=e;ME={me:m,t:Date.now(),e:e};cacheSet('me:'+e,m);return m},function(err){
+   var c=cacheGet('me:'+e);if(c&&netErr(err)){ME={me:c,t:Date.now(),e:e};return c}throw err})}
+function lab(){return ME&&ME.me.lab||''}
+function labPath(){return '/station_labs/'+encodeURIComponent(lab())}
+function role(){return ME&&ME.me.role||''}
+/* permission matrix (mockup r2, approved) */
+var PERM={
+ registerPour:{manager:1,quality:1,technician:'sites'},
+ editPour:{manager:1,quality:1,technician:'beforeApproval'},
+ photos:{manager:1,quality:1,technician:'sites'},
+ approvePour:{manager:1,quality:1},
+ breakResults:{quality:1,manager:'view'},
+ approveResults:{quality:1,manager:'view'},
+ breakAlerts:{manager:1,quality:1,technician:'sitesView'},
+ dashAll:{manager:1,quality:1,technician:'sitesView',consultant:'link'},
+ manageSites:{manager:1,quality:'view'},
+ acceptLimits:{quality:1,manager:'view'},
+ consultLinks:{manager:1,quality:1},
+ manageUsers:{manager:1,quality:'view'},
+ reports:{manager:1,quality:1,technician:'own',consultant:'link'},
+ deleteRec:{manager:1}};
+function can(p){var r=role();var v=PERM[p]&&PERM[p][r];return v===1?1:(v||0)}
+function inSites(site){var m=ME&&ME.me;if(!m)return false;if(m.role==='manager'||m.role==='quality')return true;var s=m.sites||[];return s.indexOf(site)>=0}
+/* ---- doc helpers ---- */
+function getDoc(path){return api('GET',path).then(function(r){if(r.status===404)return null;if(r.status!==200)throw new Error('get '+r.status);var d=decDoc(r.j);cacheSet(path,d);return d},function(e){var c=cacheGet(path);if(c&&netErr(e))return c;throw e})}
+function createDoc(coll,id,fields){var q=id?'?documentId='+encodeURIComponent(id):'';return enqueueOrApi('POST',coll+q,null,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:coll+'/'+(id||('tmp_'+Date.now())),_id:id||('tmp_'+Date.now())};if(r.status!==200)throw new Error('create '+r.status+': '+JSON.stringify(r.j).slice(0,200));return decDoc(r.j)})}
+function patchDoc(path,fields){var keys=Object.keys(fields);var q=keys.map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
+ return enqueueOrApi('PATCH',path,q,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:path};if(r.status!==200)throw new Error('patch '+r.status+': '+JSON.stringify(r.j).slice(0,200));return decDoc(r.j)})}
+function delDoc(path){return enqueueOrApi('DELETE',path).then(function(r){if(r.offline)return true;if(r.status!==200&&r.status!==404)throw new Error('del '+r.status);return true})}
+function listColl(path,pageSize){var key=path+(pageSize?'?'+pageSize:'');
+ return api('GET',path+(pageSize?'?pageSize='+pageSize:'')).then(function(r){if(r.status===404)return[];if(r.status!==200)throw new Error('list '+r.status);var d=((r.j&&r.j.documents)||[]).map(decDoc);cacheSet(key,d);return d},function(e){var c=cacheGet(key);if(c&&netErr(e))return c;throw e})}
+function listCollAnon(path,pageSize){return apiAnon(path+(pageSize?'?pageSize='+pageSize:'')).then(function(r){if(r.status!==200)return[];return((r.j&&r.j.documents)||[]).map(decDoc)})}
+/* collection group query (across all pours) */
+function queryGroup(collId,filters,limit){var q={structuredQuery:{from:[{collectionId:collId,allDescendants:true}],limit:limit||500}};
+ if(filters&&filters.length)q.structuredQuery.where={compositeFilter:{op:'AND',filters:filters.map(function(x){return{fieldFilter:{field:{fieldPath:x.f},op:x.op||'EQUAL',value:enc(x.v)}}})}};
+ var key='qg:'+collId+':'+JSON.stringify(filters||[])+':'+(limit||500);
+ return api('POST',':runQuery',null,q).then(function(r){if(r.status!==200)throw new Error('query '+r.status+': '+JSON.stringify(r.j).slice(0,300));
+  var d=((r.j)||[]).filter(function(x){return x.document}).map(function(x){return decDoc(x.document)});cacheSet(key,d);return d},function(e){var c=cacheGet(key);if(c&&netErr(e))return c;throw e})}
+/* structured query: filters=[{f,op,v}] op: EQUAL, GREATER_THAN_OR_EQUAL... */
+function query(collId,filters,orderBy,limit,parent){var q={structuredQuery:{from:[{collectionId:collId}],limit:limit||200}};
+ if(parent)q.parent='projects/'+CCVer.cfg().projectId+'/databases/(default)/documents'+parent;
+ if(filters&&filters.length)q.structuredQuery.where={compositeFilter:{op:'AND',filters:filters.map(function(x){return{fieldFilter:{field:{fieldPath:x.f},op:x.op||'EQUAL',value:enc(x.v)}}})}};
+ if(orderBy)q.structuredQuery.orderBy=orderBy.map(function(o){return{field:{fieldPath:o.f},direction:o.desc?'DESCENDING':'ASCENDING'}});
+ return api('POST',':runQuery',null,q).then(function(r){if(r.status!==200)throw new Error('query '+r.status+': '+JSON.stringify(r.j).slice(0,300));
+  return((r.j)||[]).filter(function(x){return x.document}).map(function(x){return decDoc(x.document)})})}
+/* commit with writes (for atomic transforms) */
+function commit(writes){return api('POST',':commit',null,{writes:writes}).then(function(r){if(r.status!==200)throw new Error('commit '+r.status+': '+JSON.stringify(r.j).slice(0,200));return r.j})}
+/* atomic increment, returns new value */
+function incr(docPath,field,by){var C=CCVer.cfg();var full='projects/'+C.projectId+'/databases/(default)/documents'+docPath;
+ return commit([{transform:{document:full,fieldTransforms:[{fieldPath:field,increment:{integerValue:String(by||1)}}]}}]).then(function(r){
+  var w=(r.writeResults||[])[0]||{};var tr=(w.transformResults||[])[0]||{};return Number(tr.integerValue||1)})}
+/* ---- offline outbox: every write queues when the connection drops and replays in order ---- */
+var OB='cc-pq-outbox';
+function outbox(){return jget(OB,[])}
+function obPush(item){var q=outbox();item.at=Date.now();q.push(item);jset(OB,q);return{offline:true}}
+function flush(){var q=outbox();if(!q.length||!navigator.onLine)return Promise.resolve(0);
+ var rest=[],done=0,chain=Promise.resolve();
+ q.forEach(function(item){chain=chain.then(function(){
+  var p=item.writes?commit(item.writes):api(item.method,item.path,item.query,item.body).then(function(r){if(r.status>=400)throw new Error('http '+r.status)});
+  return p.then(function(){done++},function(e){if(netErr(e))rest.push(item);else rest.push(item)})})});
+ return chain.then(function(){jset(OB,rest);return done})}
+function enqueueOrCommit(writes){if(!navigator.onLine)return Promise.resolve(obPush({writes:writes}));
+ return commit(writes).catch(function(e){if(netErr(e))return obPush({writes:writes});throw e})}
+function enqueueOrApi(method,path,query,body){if(!navigator.onLine)return Promise.resolve(obPush({method:method,path:path,query:query,body:body}));
+ return api(method,path,query,body).catch(function(e){if(netErr(e))return obPush({method:method,path:path,query:query,body:body});throw e})}
+window.addEventListener('online',function(){flush().then(function(n){if(n)try{location.reload()}catch(e){}})});
+if(navigator.onLine&&outbox().length)flush().then(function(n){if(n)try{location.reload()}catch(e){}});
+/* ---- domain: counters, ids ---- */
+/* ---- sample group codes: one counter per year at pq_meta/codeseq (field y<year>) ---- */
+function codeLetters(i){var s='';i=Math.floor(i);do{s=String.fromCharCode(65+i%26)+s;i=Math.floor(i/26)-1}while(i>=0);return s}
+function codeFmt(seq,year){var B=window.PQ_CODE_BLOCK||100,P=window.PQ_CODE_PREFIX||'WSM';return P+' '+(((seq-1)%B)+1)+'-'+codeLetters(Math.floor((seq-1)/B))+' '+year}
+function allocCodes(date,count){var y=String(date||today()).slice(0,4);count=Math.max(1,parseInt(count,10)||1);
+ return incr(labPath()+'/pq_meta/codeseq','y'+y,count).then(function(last){var seqs=[],codes=[];for(var s=last-count+1;s<=last;s++){seqs.push(s);codes.push(codeFmt(s,y))}return{codes:codes,codeSeqs:seqs,codeYear:+y,groups:count}})}
+function ensurePourCode(pourId,pour){if(pour.code)return Promise.resolve(pour);
+ return allocCodes(pour.date,1).then(function(cd){var f={code:cd.codes[0],codeSeq:cd.codeSeqs[0],codeYear:cd.codeYear};return patchDoc(labPath()+'/pq_pours/'+pourId,f).then(function(){return Object.assign(pour,f)})})}
+function codeLabel(codes){codes=codes||[];if(!codes.length)return '';if(codes.length<=2)return codes.join(' ، ');return codes[0]+' … '+codes[codes.length-1]}
+function nextPourSeq(){return incr(labPath()+'/pq_meta/counters','pourSeq',1)}
+function nextTruckNo(pid){return incr(labPath()+'/pq_pours/'+encodeURIComponent(pid)+'/m/meta','seq',1)}
+function pourDisplayId(site,seq){var p=(site&&site.prefix)||'P';return p+'-'+('0000'+seq).slice(-4)}
+/* ---- notifications (in-app inbox) ---- */
+function notify(toEmail,kind,text,data){if(!toEmail)return Promise.resolve();
+ var id=kind+'_'+(data&&data.ref||Date.now()+'_'+Math.random().toString(36).slice(2,7));
+ var doc={at:Date.now(),kind:kind,text:text,read:false,by:email()};if(data)doc.data=data;
+ return api('PATCH','/station_labs/'+encodeURIComponent(lab())+'/pq_notify/'+encodeURIComponent(toEmail)+'/items/'+encodeURIComponent(id),null,{fields:encF(doc)}).then(function(r){return r.status===200},function(){return false})}
+function notifyRole(roleName,kind,text,data){return listColl(labPath()+'/pq_users_cache',1).catch(function(){return[]}).then(function(){/* users live in station_users: query there */
+  return query('station_users',[{f:'role',v:roleName},{f:'lab',v:lab()}],null,50).then(function(us){var chain=Promise.resolve();
+   us.forEach(function(u){chain=chain.then(function(){return notify(u._id,kind,text,data)})});return chain})})}
+function myInbox(limit){return listColl(labPath()+'/pq_notify/'+encodeURIComponent(email())+'/items',limit||50).catch(function(){return[]})}
+/* ---- audit ---- */
+function audit(act,ref,label){return createDoc(labPath()+'/pq_audit',null,{at:Date.now(),by:email(),role:role(),act:act,ref:ref||'',label:String(label||'').slice(0,120)}).catch(function(){})}
+/* ---- share links (consultant) ---- */
+function newToken(){var a=new Uint8Array(16),s='',A='abcdefghijkmnpqrstuvwxyz23456789';crypto.getRandomValues(a);for(var i=0;i<16;i++)s+=A[a[i]%A.length];return s}
+function getDocAnon(path){return apiAnon(path).then(function(r){if(r.status!==200)return null;return decDoc(r.j)})}
+function createShare(scope){var tok=newToken();var doc={lab:lab(),at:Date.now(),by:email(),active:true};
+ if(scope.site)doc.site=scope.site;if(scope.pourId)doc.pourId=scope.pourId;if(scope.pourIds)doc.pourIds=scope.pourIds;doc.items=scope.items||['pours','results'];
+ return createDoc('/pq_shares',tok,doc).then(function(){return tok})}
+/* ---- settings (acceptance limits, curing, ages) ---- */
+function settings(){return getDoc(labPath()+'/pq_meta/settings').then(function(s){return s||{ages:[3,7,28],curing:''}})}
+function saveSettings(o){return patchDoc(labPath()+'/pq_meta/settings',o)}
+/* ---- polling helper ---- */
+function poll(fn,ms,immediate){var t=null,run=function(){if(document.hidden)return;fn().catch(function(){})};
+ if(immediate!==false)fn().catch(function(){});t=setInterval(run,ms||20000);
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)fn().catch(function(){})});return function(){clearInterval(t)}}
+/* ---- misc ---- */
+function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function fmtTime(ms){var d=new Date(ms);if(isNaN(d))return '—';return('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function fmtDate(ms){var d=new Date(ms);if(isNaN(d))return '—';return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function addDays(dateStr,n){var d=new Date(dateStr+'T12:00:00');d.setDate(d.getDate()+n);return fmtDate(d.getTime())}
+function fmtNum(n){n=+n;return isFinite(n)?String(Math.round(n*100)/100):"0"}
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){try{navigator.serviceWorker.register((location.pathname.slice(0,location.pathname.lastIndexOf('/')+1))+'sw.js')}catch(e){}}
+var SEED_SOURCES=[['أسمنت','شركة النهضة'],['رمل','محاجر قنا'],['سن 1','كسارات المصرية للتعدين'],['سن 2','كسارات المصرية للتعدين'],['مياه','تحلية محطة الفوسفات'],['إضافات','شركة البدر — GL1 medium range'],['إضافات','شركة البدر — GNN PLUS high range'],['إضافات','شركة البدر — FS3 type F and redose'],['إضافات','شركة البدر — Water proof'],['إضافات','شركة البدر — Silica slurry']];
+function seedSources(){return listColl(labPath()+'/pq_sources',500).then(function(items){if(items.length)return items;
+ var chain=Promise.resolve();SEED_SOURCES.forEach(function(p2){chain=chain.then(function(){return createDoc(labPath()+'/pq_sources',null,{mat:p2[0],name:p2[1],at:Date.now()})})});
+ return chain.then(function(){return listColl(labPath()+'/pq_sources',500)})})}
+
+window.PQ={fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,can:can,inSites:inSites,PERM:PERM,
+ getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
+ enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
+ nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,
+ notify:notify,notifyRole:notifyRole,myInbox:myInbox,audit:audit,createShare:createShare,
+ settings:settings,saveSettings:saveSettings,poll:poll,today:today,fmtTime:fmtTime,fmtDate:fmtDate,addDays:addDays,esc:esc,jget:jget,jset:jset};
+})();

@@ -1,0 +1,41 @@
+/* Sites & projects management (manager edits, quality views). Site prefix drives pour numbering (PL-0147). */
+(function(){
+var root=document.getElementById('pq-root');
+var me=null,sites=[];
+function esc(s){return PQ.esc(s)}
+function load(){return PQ.listColl(PQ.labPath()+'/pq_sites',200).then(function(ss){sites=ss})}
+function draw(){var mgr=me.role==='manager';
+ var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">المواقع والمشاريع</h2>'+(mgr?'<button class="pq-btn or" id="pq-add">+ إضافة موقع</button>':'<span class="pq-chip n">اطلاع</span>')+'</div>';
+ h+='<div class="pq-tw" style="margin-top:10px"><table class="pq-tbl"><thead><tr><th>الموقع</th><th>المشروع</th><th>العميل</th><th>الاستشاري</th><th>بادئة الترقيم</th><th>الحالة</th><th></th></tr></thead><tbody>';
+ h+=sites.map(function(s){return '<tr><td><b>'+esc(s.name)+'</b></td><td>'+esc(s.project||'')+'</td><td>'+esc(s.client||'')+'</td><td>'+esc(s.consultant||'')+'</td><td>'+esc(s.prefix||'P')+'</td><td>'+(s.active===false?'<span class="pq-chip r">موقوف</span>':'<span class="pq-chip g">نشط</span>')+'</td><td>'+(mgr?'<button class="pq-btn ghost sm" data-e="'+s._id+'">تعديل</button>':'')+'</td></tr>'}).join('')||'<tr><td colspan="7" class="pq-mut">لا مواقع بعد.</td></tr>';
+ h+='</tbody></table></div><div class="pq-note" style="margin-top:8px">بادئة الترقيم بتتحدد لكل موقع (مثلا PL لبرج اللوتس) وبتظهر في أرقام الصبات وأكواد المكعبات تلقائيا.</div></div>';
+ h+='<div class="pq-card"><h2>إعدادات القبول والمعالجة</h2><div id="pq-set"></div></div>';
+ root.innerHTML=h;
+ var ad=document.getElementById('pq-add');if(ad)ad.onclick=function(){form(null)};
+ [].forEach.call(root.querySelectorAll('[data-e]'),function(b){b.onclick=function(){form(sites.filter(function(s){return s._id===b.dataset.e})[0])}});
+ drawSettings()}
+function form(s){var isNew=!s;s=s||{};var mgr=me.role==='manager';if(!mgr)return;
+ var w=document.createElement('div');w.className='pq-card';w.style.border='2px solid var(--pq-navy)';
+ w.innerHTML='<h3>'+(isNew?'إضافة موقع':'تعديل '+esc(s.name||''))+'</h3><div class="pq-grid c2">'
+ +'<div class="pq-f"><label>اسم الموقع*</label><input id="sf-nm" value="'+esc(s.name||'')+'"></div>'
+ +'<div class="pq-f"><label>المشروع</label><input id="sf-pr" value="'+esc(s.project||'')+'"></div>'
+ +'<div class="pq-f"><label>العميل</label><input id="sf-cl" value="'+esc(s.client||'')+'"></div>'
+ +'<div class="pq-f"><label>الاستشاري</label><input id="sf-co" value="'+esc(s.consultant||'')+'"></div>'
+ +'<div class="pq-f"><label>بادئة ترقيم الصبات</label><input id="sf-px" value="'+esc(s.prefix||'P')+'" style="width:80px"></div>'
+ +'<div class="pq-f"><label>الحالة</label><select id="sf-ac"><option value="1"'+(s.active!==false?' selected':'')+'>نشط</option><option value="0"'+(s.active===false?' selected':'')+'>موقوف</option></select></div></div>'
+ +'<div style="display:flex;gap:8px;margin-top:10px"><button class="pq-btn gr sm" id="sf-ok">حفظ</button><button class="pq-btn ghost sm" id="sf-no">إلغاء</button></div>';
+ root.insertBefore(w,root.firstChild);w.querySelector('#sf-no').onclick=function(){w.remove()};
+ w.querySelector('#sf-ok').onclick=function(){var nm=w.querySelector('#sf-nm').value.trim();if(!nm)return alert('اسم الموقع مطلوب.');
+  var rec={name:nm,project:w.querySelector('#sf-pr').value.trim(),client:w.querySelector('#sf-cl').value.trim(),consultant:w.querySelector('#sf-co').value.trim(),prefix:w.querySelector('#sf-px').value.trim()||'P',active:w.querySelector('#sf-ac').value==='1'};
+  (isNew?PQ.createDoc(PQ.labPath()+'/pq_sites',null,rec):PQ.patchDoc(s._path,rec)).then(function(){return PQ.audit(isNew?'site-add':'site-edit',nm,(isNew?'إضافة موقع ':'تعديل موقع ')+nm)}).then(function(){w.remove();load().then(draw)})}}
+function drawSettings(){PQ.settings().then(function(st){var box=document.getElementById('pq-set');if(!box)return;var canE=PQ.can('acceptLimits')===1;
+ box.innerHTML='<div class="pq-grid c3"><div class="pq-f"><label>أعمار الكسر (يوم، مفصولة بفواصل)</label><input id="st-ages" value="'+esc((st.ages||[3,7,28]).join(', '))+'" '+(canE?'':'disabled')+'></div>'
+ +'<div class="pq-f"><label>ظروف المعالجة المطلوبة (حسب الكود المختار)</label><input id="st-curing" value="'+esc(st.curing||'')+'" '+(canE?'':'disabled')+'></div>'
+ +'<div class="pq-f"><label>حد القبول الأدنى للمقاومة (MPa)</label><input id="st-min" type="number" step="any" value="'+esc(st.minStrength||'')+'" '+(canE?'':'disabled')+'></div>'
+ +'<div class="pq-f"><label>شكل وأبعاد العينة الافتراضية (مم)</label><input id="st-dims" value="'+esc(st.dims||'150×150×150')+'" '+(canE?'':'disabled')+'></div>'
+ +'<div class="pq-f"><label>الكود المختار للتقييم</label><input id="st-code" value="'+esc(st.code||'')+'" placeholder="يدخل من مواصفات المشروع" '+(canE?'':'disabled')+'></div></div>'
+ +(canE?'<button class="pq-btn sm" id="st-ok" style="margin-top:10px">حفظ الإعدادات</button>':'<div class="pq-mut" style="margin-top:8px">الإعدادات يعدلها مدير الجودة. مفيش أرقام مسبقة من المنصة.</div>');
+ var ok=document.getElementById('st-ok');if(ok)ok.onclick=function(){var ages=(document.getElementById('st-ages').value.split(/[,،]/).map(function(x){return parseInt(x)}).filter(function(x){return x>0}));
+  PQ.saveSettings({ages:ages.length?ages:[3,7,28],curing:document.getElementById('st-curing').value.trim(),minStrength:document.getElementById('st-min').value,dims:document.getElementById('st-dims').value.trim(),code:document.getElementById('st-code').value.trim()}).then(function(){alert('اتحفظت الإعدادات.')})}})}
+PQui.boot('المواقع والمشاريع',function(m){me=m;load().then(draw)});
+})();

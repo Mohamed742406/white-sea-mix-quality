@@ -1,0 +1,28 @@
+/* print-only fix: light colours and clean page breaks. Screen look is not affected. */
+@media print{html.dark,.dark,:root{--background: 40 10% 96%;--foreground: 40 5% 10%;--card: 40 10% 100%;--card-foreground: 40 5% 10%;--popover: 40 10% 100%;--popover-foreground: 40 5% 10%;--primary: 40 80% 45%;--primary-foreground: 40 5% 5%;--secondary: 40 10% 90%;--secondary-foreground: 40 5% 15%;--muted: 40 10% 92%;--muted-foreground: 40 5% 45%;--accent: 40 90% 50%;--accent-foreground: 40 5% 5%;--destructive: 0 72% 51%;--destructive-foreground: 0 0% 98%;--border: 40 10% 85%;--input: 40 10% 85%;--ring: 40 80% 45%;--radius: .75rem;--sidebar-background: 40 5% 8%;--sidebar-foreground: 40 10% 90%;--sidebar-primary: 40 90% 50%;--sidebar-primary-foreground: 40 5% 5%;--sidebar-accent: 40 10% 15%;--sidebar-accent-foreground: 40 10% 90%;--sidebar-border: 40 10% 18%;--sidebar-ring: 40 90% 50%;--success: 145 60% 40%;--success-foreground: 0 0% 98%;--warning: 35 90% 50%;--warning-foreground: 35 90% 10%;--info: 200 80% 50%;--info-foreground: 0 0% 98%;--surface-elevated: 40 10% 100%;--shadow-card: 0 1px 3px 0 hsl(40 5% 10% / .06), 0 1px 2px -1px hsl(40 5% 10% / .06);--shadow-elevated: 0 10px 25px -5px hsl(40 5% 10% / .1), 0 8px 10px -6px hsl(40 5% 10% / .08);--chart-1: 40 80% 45%;--chart-2: 25 70% 40%;--chart-3: 50 70% 45%;--chart-4: 15 65% 50%;--chart-5: 35 75% 55%}
+body,.glass-card,.glass-card-elevated{background:#fff!important;color:#000!important}
+input,select,textarea{background:#fff!important;color:#000!important;border:1px solid #999!important;-webkit-appearance:none}
+.text-muted-foreground,.text-foreground{color:#222!important}
+.print-section,.print-section.glass-card-elevated{break-inside:auto!important;page-break-inside:auto!important;overflow:visible!important}
+.print-section table{break-inside:auto!important;page-break-inside:auto!important}
+.print-section tr,.print-section .glass-card{break-inside:avoid!important;page-break-inside:avoid!important}
+.print-section thead{display:table-header-group}
+.iso-footer{break-inside:avoid!important;page-break-inside:avoid!important}
+.print-section>div.print\:\!h-auto{display:none!important}
+.print-section>div.hidden.print\:block:nth-child(2){break-after:avoid!important;page-break-after:avoid!important}
+}
+
+@media print{.cc-noprint{display:none!important}}
+
+/* FIX-14: mix results cards and charts never split across printed pages */
+@media print{ svg{break-inside:avoid;page-break-inside:avoid} [class*="rounded-xl"][class*="border"],[class*="rounded-2xl"]{break-inside:avoid;page-break-inside:avoid} }
+
+/* FIX-17: tighter print so footer/signatures stay with content on short reports */
+@media print{
+.iso-footer{margin-top:6px!important;padding-top:4px!important;padding-bottom:4px!important}
+.print-section{margin-bottom:6px!important}
+main,.container,[class*="space-y-"]>*{margin-top:0}
+}
+@media print{@page{margin:8mm 8mm}}
+@page{margin:8mm 8mm}
+@media print{body{zoom:.94}}
