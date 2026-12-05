@@ -15,8 +15,8 @@ var FORMS=[
  {id:'F07',n:'07',title:'الكثافة الحجمية للرمل',mat:'رمل',kind:'bulk',per:'شهري'},
  {id:'F08',n:'08',title:'الكثافة الحجمية لسن 1',mat:'سن 1',kind:'bulk',per:'شهري'},
  {id:'F09',n:'09',title:'الكثافة الحجمية لسن 2',mat:'سن 2',kind:'bulk',per:'شهري'},
- {id:'F10',n:'10',title:'الكثافة النوعية والامتصاص للسن (ASTM C127)',mat:'سن 1',mats:['سن 1','سن 2'],kind:'sg',cols:['سن 1','سن 2'],per:'شهري'},
- {id:'F11',n:'11',title:'الكثافة النوعية والامتصاص للرمل',mat:'رمل',kind:'sg',cols:['عينة 1','عينة 2'],avg:true,per:'شهري'},
+ {id:'F10',n:'10',title:'الكثافة النوعية والامتصاص للسن (ASTM C127، بالغمر)',mat:'سن 1',mats:['سن 1','سن 2'],kind:'sg',sgm:'c127',cols:['سن 1','سن 2'],per:'شهري'},
+ {id:'F11',n:'11',title:'الكثافة النوعية والامتصاص للرمل (ASTM C128، بيكنومتر)',mat:'رمل',kind:'sg',sgm:'c128',cols:['عينة 1','عينة 2'],avg:true,per:'شهري'},
  {id:'F12',n:'12',title:'اختبارات المياه',mat:'مياه',kind:'rd',per:'شهري',rows:[['ph','pH','',7,null,'لا يقل عن'],['tds','TDS (ppm)','ppm',null,2000,'لا يزيد عن']]},
  {id:'F13',n:'13',title:'اختبارات الاضافات (كل توريد)',mat:'إضافات',kind:'rd',per:'كل توريد',adm:true,rows:[['sg','الكثافة النوعية (Hydrometer)','',null,null,'فرق عن قيمة المصنع لا يزيد عن'],['ph','pH','',null,null,'مقارنة بقيمة المصنع']],tol:0.02},
  {id:'F14',n:'14',title:'اختبار التهشيم ACV (سن 1+2)',mat:'سن 1',mats:['سن 1','سن 2'],kind:'calc',per:'شهري',
@@ -59,9 +59,14 @@ function body(f,V,cfg){
    return o+'<tr><td colspan="4" style="text-align:left;font-weight:800">المتوسط (جم/سم³)</td><td data-h="المتوسط">'+ro(p+'avg')+'</td></tr></tbody></table>'}
   h+=blk('r','مدموك (Rodded)')+blk('l','غير مدموك (Loose)')+'<div class="pq-grid c4" style="margin-top:8px"><div class="pq-f"><label>الكثافة النوعية للمادة (طن/م³)</label>'+nin('sg',V.sg)+'</div><div class="pq-f"><label>Voids % مدموك</label>'+ro('vr')+'</div><div class="pq-f"><label>Voids % غير مدموك</label>'+ro('vl')+'</div></div>';
  }else if(f.kind==='sg'){
+  var c128=f.sgm==='c128';
+  h+=c128?'<div class="pq-chip y" style="white-space:normal;line-height:1.7;margin-bottom:8px">طريقة الرمل: البيكنومتر، حسب <bdi dir=\"ltr\">ASTM C128-15</bdi> (البند 10، معادلات <bdi dir=\"ltr\">1, 3, 5, 7</bdi>). نموذج المحطة الاصلي مكتوب عليه <bdi dir=\"ltr\">ASTM C127</bdi> و<bdi dir=\"ltr\">V1</bdi> حجم الوعاء وبيستخدم معادلات الخشن (غمر)، وده ما يطابقش C128، فالنموذج هنا اتصحح للبيكنومتر (المدخلات <bdi dir=\"ltr\">A, S, B, C</bdi>). ملحوظة: المتوسط في الخانة الاخيرة من النموذج الاصلي مش من المواصفة.</div>':'<div class="pq-chip b" style="white-space:normal;line-height:1.7;margin-bottom:8px">طريقة الخشن: وزن مغمور، حسب <bdi dir=\"ltr\">ASTM C127-15</bdi> (البند 9، معادلات <bdi dir=\"ltr\">1, 2, 3, 5</bdi>). <bdi dir=\"ltr\">C</bdi> هو الوزن الظاهر للعينة المشبعة وهي مغمورة في الماء (ماشي مع شيت المحطة، لكن النموذج الورقي كاتب <bdi dir=\"ltr\">V1</bdi> حجم الوعاء). لو العينة اتفصلت لاكتر من مقاس، متوسط المواصفة بيتوزن بنسب المقاسات (غير مطبق هنا).</div>';
   h+='<table class="pq-tbl resp">'+th(['البند'].concat(f.cols).concat(['وحدة']))+'<tbody>';
-  [['w','وزن العينة جاف W','كجم'],['m','وزن العينة SSD M','كجم'],['v1','V1 = وزن العينة في الماء (نفس وحدة W وM)','']].forEach(function(rw){h+='<tr><td data-h="البند">'+rw[1]+'</td>'+f.cols.map(function(c,i){return '<td data-h="'+esc(c)+'">'+nin(rw[0]+i,V[rw[0]+i])+'</td>'}).join('')+'<td>'+rw[2]+'</td></tr>'});
-  [['ssd','الكثافة النوعية SSD = M/(M-V1)','طن/م³'],['app','الكثافة الظاهرية = W/(W-V1)','طن/م³'],['abs','الامتصاص % = (M-W)/W','%']].forEach(function(rw){h+='<tr><td data-h="البند">'+rw[1]+'</td>'+f.cols.map(function(c,i){return '<td data-h="'+esc(c)+'">'+ro(rw[0]+i)+'</td>'}).join('')+'<td>'+rw[2]+'</td></tr>'});
+  var inRows=c128?[['w','A: وزن العينة جاف بالفرن في الهواء','جم'],['m','S: وزن العينة SSD في الهواء (500±10 جم)','جم'],['b','B: وزن البيكنومتر مملوء بالماء حتى العلامة','جم'],['c','C: وزن البيكنومتر + العينة + الماء حتى العلامة','جم']]:[['w','A: وزن العينة جاف بالفرن في الهواء','جم/كجم'],['m','B: وزن العينة SSD في الهواء','جم/كجم'],['v1','C: الوزن الظاهر للعينة المشبعة في الماء (مغمورة)','جم/كجم']];
+  var outRows=c128?[['od','الكثافة النسبية (OD) = <bdi dir="ltr">A/(B+S-C)</bdi>','' ],['ssd','الكثافة النسبية (SSD) = <bdi dir="ltr">S/(B+S-C)</bdi>',''],['app','الكثافة النسبية الظاهرية = <bdi dir="ltr">A/(B+A-C)</bdi>',''],['abs','الامتصاص % = <bdi dir="ltr">((S-A)/A) x 100</bdi>','%']]:[['od','الكثافة النسبية (OD) = <bdi dir="ltr">A/(B-C)</bdi>',''],['ssd','الكثافة النسبية (SSD) = <bdi dir="ltr">B/(B-C)</bdi>',''],['app','الكثافة النسبية الظاهرية = <bdi dir="ltr">A/(A-C)</bdi>',''],['abs','الامتصاص % = <bdi dir="ltr">((B-A)/A) x 100</bdi>','%']];
+  inRows.forEach(function(rw){h+='<tr><td data-h="البند">'+rw[1]+'</td>'+f.cols.map(function(c,i){return '<td data-h="'+esc(c)+'">'+nin(rw[0]+i,V[rw[0]+i])+'</td>'}).join('')+'<td>'+rw[2]+'</td></tr>'});
+  outRows.forEach(function(rw){h+='<tr><td data-h="البند">'+rw[1]+'</td>'+f.cols.map(function(c,i){return '<td data-h="'+esc(c)+'">'+ro(rw[0]+i)+'</td>'}).join('')+'<td>'+rw[2]+'</td></tr>'});
+  h+='<tr><td colspan="'+(f.cols.length+2)+'" class="pq-mut" style="font-size:12px">التقرير حسب المواصفة: الكثافة النسبية لاقرب 0.01 والامتصاص لاقرب 0.1%.</td></tr>';
   if(f.avg)h+='<tr><td data-h="البند">المتوسط: كثافة ظاهرية / امتصاص</td><td data-h="كثافة">'+ro('appavg')+'</td><td data-h="امتصاص">'+ro('absavg')+'</td><td></td></tr>';
   h+='</tbody></table>';
  }else if(f.kind==='rd'){
@@ -120,12 +125,15 @@ function calc(root,f){var verdicts=[],summary='';
    avgs[p]=n?s/n:null;sc(root,p+'avg',avgs[p],3)});
   var sg=gv(root,'sg');sc(root,'vr',(sg>0&&avgs.r!=null)?(sg-avgs.r)/sg*100:null,1);sc(root,'vl',(sg>0&&avgs.l!=null)?(sg-avgs.l)/sg*100:null,1);
   summary=avgs.r!=null?('مدموك '+r(avgs.r,3)+' جم/سم³'):'';
- }else if(f.kind==='sg'){var as=[],bs=[];
-  f.cols.forEach(function(c,i){var w=gv(root,'w'+i),m=gv(root,'m'+i),v1=gv(root,'v1'+i);
-   sc(root,'ssd'+i,(m!=null&&v1!=null&&m!==v1)?m/(m-v1):null,3);var ap=(w!=null&&v1!=null&&w!==v1)?w/(w-v1):null;sc(root,'app'+i,ap,3);var ab=(w>0&&m!=null)?(m-w)/w*100:null;sc(root,'abs'+i,ab,2);
+ }else if(f.kind==='sg'){var as=[],bs=[],c128=f.sgm==='c128';
+  f.cols.forEach(function(c,i){var A=gv(root,'w'+i),S=gv(root,'m'+i),od=null,ssd=null,ap=null,ab=null;
+   if(c128){var B=gv(root,'b'+i),C=gv(root,'c'+i);if(A!=null&&S!=null&&B!=null&&C!=null){var d=B+S-C;if(d>0){od=A/d;ssd=S/d}var d2=B+A-C;if(d2>0)ap=A/d2}}
+   else{var Cw=gv(root,'v1'+i);if(A!=null&&S!=null&&Cw!=null){var e=S-Cw;if(e>0){od=A/e;ssd=S/e}var e2=A-Cw;if(e2>0)ap=A/e2}}
+   if(A>0&&S!=null)ab=(S-A)/A*100;
+   sc(root,'od'+i,od,2);sc(root,'ssd'+i,ssd,2);sc(root,'app'+i,ap,2);sc(root,'abs'+i,ab,1);
    if(ap!=null)as.push(ap);if(ab!=null)bs.push(ab)});
-  if(f.avg){sc(root,'appavg',as.length?as.reduce(function(a,b){return a+b})/as.length:null,3);sc(root,'absavg',bs.length?bs.reduce(function(a,b){return a+b})/bs.length:null,2)}
-  summary=bs.length?('امتصاص '+r(bs[0],2)+'%'):'';
+   if(f.avg){sc(root,'appavg',as.length?as.reduce(function(a,b){return a+b})/as.length:null,2);sc(root,'absavg',bs.length?bs.reduce(function(a,b){return a+b})/bs.length:null,1)}
+  summary=bs.length?('امتصاص '+r(bs[0],1)+'%'):'';
  }else if(f.kind==='rd'){
   f.rows.forEach(function(rw){var k=rw[0],vals=[1,2,3].map(function(i){return gv(root,k+i)}).filter(function(x){return x!=null}),av=vals.length?vals.reduce(function(a,b){return a+b})/vals.length:null;
    sc(root,k+'avg',av,k==='sg'?3:2);var res;

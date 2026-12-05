@@ -65,7 +65,7 @@ function truckCard(t){var stt=tStatus(t);var setsT=sets.filter(function(s){retur
  var h='<div class="pq-rowcard" data-no="'+t.no+'"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b style="font-size:15px">#'+t.no+' · سيارة '+esc(t.plate||'')+'</b>'+(t.driver?' <span class="pq-mut">'+esc(t.driver)+'</span>':'')+' ';
  if(setsT.length)h+='<span class="pq-chip b">'+setsT.length+' عينة</span>';else h+='<span class="pq-chip n">بدون عينة</span>';
  h+=' <span class="pq-chip '+cls+'">'+(stt==='—'?'—':stt+' الحدود')+'</span>'+(t.offline?'<span class="pq-chip y">لم ترفع</span>':'')+'</div>';
- if(editable()&&(me.role!=='technician'||t.by===me.email))h+='<div><button class="pq-btn ghost sm" data-edit="'+t.no+'">E</button> <button class="pq-btn ghost sm" data-del="'+t.no+'" style="color:var(--pq-red);border-color:var(--pq-red)">X</button></div>';
+ if(!t.offline&&editable()&&(me.role!=='technician'||t.by===me.email))h+='<div><button class="pq-btn ghost sm" data-edit="'+t.no+'">E</button> <button class="pq-btn ghost sm" data-del="'+t.no+'" style="color:var(--pq-red);border-color:var(--pq-red)">X</button></div>';
  h+='<div><button class="pq-btn ghost sm" data-dn="'+t.no+'" title="SMC-PR-08-F24">إذن تسليم</button></div></div><div class="pq-mut" style="margin-top:4px">تحميل '+esc(t.load||'—')+' · وصول '+esc(t.arr||'—')+' · انتهاء الصب '+esc(t.fin||'—')+(t.stopMin?' · توقف <b style="color:var(--pq-amber)">'+esc(t.stopMin)+' د'+(t.stopReason?' ('+esc(t.stopReason)+')':'')+'</b>':'')+'</div>';
  h+='<div style="font-size:13.5px;margin-top:3px">الكمية <b>'+esc(t.qty||'—')+' م³</b> · الحرارة <b>'+esc(t.temp||'—')+' °م</b>'+(t.tempPlant?' <span class="pq-mut">(محطة '+esc(t.tempPlant)+' · فرق '+((+t.temp)-(+t.tempPlant)>=0?'+':'')+((+t.temp)-(+t.tempPlant)).toFixed(0)+'°)</span>':'')+' · الهبوط <b>'+esc(t.slump||'—')+' مم</b>'+(t.slumpPlant?' <span class="pq-mut">(محطة '+esc(t.slumpPlant)+' · فرق '+((+t.slump)-(+t.slumpPlant))+' مم)</span>':'')+'</div>';
  if(t.admixL||t.castMethod||t.vibrator||t.pumpOp||t.returnedM3||t.wasteM3||t.problems)h+='<div class="pq-mut" style="margin-top:3px">'+[t.castMethod?'الصب: '+esc(t.castMethod):'',t.admixL?'إضافات '+esc(t.admixL)+' لتر':'',t.pumpOp?'مشغل المضخة: '+esc(t.pumpOp):'',t.vibrator?'الهزاز: '+esc(t.vibrator):'',t.returnedM3?'مرتجع '+esc(t.returnedM3)+' م³':'',t.wasteM3?'هالك '+esc(t.wasteM3)+' م³':'',t.problems?'مشاكل: '+esc(t.problems):''].filter(Boolean).join(' · ')+'</div>';
@@ -115,28 +115,32 @@ function truckForm(t){var isNew=!t;t=t||{};var wrap=document.createElement('div'
   if(isNew){var ageCnt={};var anySample=false;[].forEach.call(wrap.querySelectorAll('[data-ta]'),function(i){var n=parseInt(i.value)||0;if(n>0){ageCnt[i.dataset.ta]=n;anySample=true}});if(!sampled)anySample=false;
    addTruck(rec,anySample?ageCnt:null).then(function(){wrap.remove();reload()},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}
   else{PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID+'/trucks/'+t.no,rec).then(function(){return recalcTotals()}).then(function(){wrap.remove();reload()},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}}}
-function addTruck(rec,ageCnt){var C=CCVer.cfg();var base='projects/'+C.projectId+'/databases/(default)/documents'+PQ.labPath()+'/pq_pours/'+PID;
- var noPromise;
- if(navigator.onLine)noPromise=PQ.nextTruckNo(PID);
- else{var pend=PQ.jget('cc-pq-pendtrucks',{});var pl=(pend[PID]||[]).length;
-  var maxNo=trucks.reduce(function(m,t){return Math.max(m,+t.no||0)},0);
-  noPromise=Promise.resolve(maxNo+pl+1)}
- 
- return noPromise.then(function(no){rec.no=no;rec.by=me.email;rec.byName=me.name||me.email;rec.at=Date.now();
-  var writes=[{update:{name:base+'/trucks/'+no,fields:(function(o){var f={};Object.keys(o).forEach(function(k){f[k]=(function enc2(v){if(v==null)return{nullValue:null};if(typeof v==='boolean')return{booleanValue:v};if(typeof v==='number')return Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v};return{stringValue:String(v)}})(o[k])});return f})(rec)}}];
-  var qty=parseFloat(rec.qty)||0;
-  writes.push({transform:{document:base,fieldTransforms:[{fieldPath:'truckCount',increment:{integerValue:'1'}},{fieldPath:'totalQty',increment:{doubleValue:qty}}]}});
-  
-  return PQ.enqueueOrCommit(writes).then(function(r){if(r&&r.offline){rec.offline=true;rec._ageCnt=ageCnt||null;var pend=PQ.jget('cc-pq-pendtrucks',{});(pend[PID]=pend[PID]||[]).push(rec);PQ.jset('cc-pq-pendtrucks',pend)}
-   if(ageCnt&&!r.offline)return makeSets(no,ageCnt);return r})})}
+function truckWrites(rec,no){var C=CCVer.cfg();var base='projects/'+C.projectId+'/databases/(default)/documents'+PQ.labPath()+'/pq_pours/'+PID;
+ var o={};Object.keys(rec).forEach(function(k){if(k==='offline'||k==='_ageCnt'||k==='_queued'||k==='lid')return;o[k]=rec[k]});o.no=no;
+ var f={};Object.keys(o).forEach(function(k){f[k]=(function enc2(v){if(v==null)return{nullValue:null};if(typeof v==='boolean')return{booleanValue:v};if(typeof v==='number')return Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v};return{stringValue:String(v)}})(o[k])});
+ var qty=parseFloat(o.qty)||0;
+ return[{update:{name:base+'/trucks/'+no,fields:f},currentDocument:{exists:false}},{transform:{document:base,fieldTransforms:[{fieldPath:'truckCount',increment:{integerValue:'1'}},{fieldPath:'totalQty',increment:{doubleValue:qty}}]}}]}
+/* an offline truck is kept locally with a local id and gets its real number (atomic counter shared by all technicians) only when it uploads, so two technicians can never write the same truck number */
+function queueTruck(rec,ageCnt){var pend=PQ.jget('cc-pq-pendtrucks',{});var list=pend[PID]=pend[PID]||[];
+ var maxNo=trucks.reduce(function(m,t){return Math.max(m,+t.no||0)},0);
+ rec.lid='L'+Date.now()+'_'+Math.floor(Math.random()*1e6);rec.no=maxNo+list.length+1;rec.by=me.email;rec.byName=me.name||me.email;rec.at=Date.now();rec.offline=true;rec._ageCnt=ageCnt||null;
+ list.push(rec);PQ.jset('cc-pq-pendtrucks',pend);return Promise.resolve({offline:true})}
+function addTruck(rec,ageCnt){
+ if(!navigator.onLine)return queueTruck(rec,ageCnt);
+ return PQ.nextTruckNo(PID).then(function(no){rec.no=no;rec.by=me.email;rec.byName=me.name||me.email;rec.at=Date.now();
+  return PQ.enqueueOrCommit(truckWrites(rec,no)).then(function(r){
+   if(r&&r.offline){var pend=PQ.jget('cc-pq-pendtrucks',{});rec.offline=true;rec._queued=true;rec._ageCnt=ageCnt||null;(pend[PID]=pend[PID]||[]).push(rec);PQ.jset('cc-pq-pendtrucks',pend);return r}
+   if(ageCnt)return makeSets(no,ageCnt);return r})},function(e){if(!navigator.onLine||e instanceof TypeError)return queueTruck(rec,ageCnt);throw e})}
 /* after the connection returns and queued trucks upload, create their sample sets then clear the pending list */
 function processPendSets(){if(!navigator.onLine)return Promise.resolve();
- var pend=PQ.jget('cc-pq-pendtrucks',{});var list=pend[PID]||[];if(!list.length)return Promise.resolve();
+ var all=PQ.jget('cc-pq-pendtrucks',{});var list=(all[PID]||[]).slice();if(!list.length)return Promise.resolve();
  var need=list.some(function(t){return t._ageCnt});
  var pre=(need&&!pour)?PQ.getDoc(PQ.labPath()+'/pq_pours/'+PID).then(function(d){if(d)pour=d}).catch(function(){}):Promise.resolve();
- list.forEach(function(t){if(!trucks.some(function(x){return x.no===t.no}))trucks.unshift(t)});
- return pre.then(function(){var chain=Promise.resolve();list.forEach(function(t){if(t._ageCnt&&pour)chain=chain.then(function(){return makeSets(t.no,t._ageCnt).catch(function(){})})});
-  return chain.then(function(){delete pend[PID];PQ.jset('cc-pq-pendtrucks',pend)})})}
+ function drop(t){var a=PQ.jget('cc-pq-pendtrucks',{});a[PID]=(a[PID]||[]).filter(function(x){return t.lid?x.lid!==t.lid:!(x._queued&&x.no===t.no)});PQ.jset('cc-pq-pendtrucks',a)}
+ return pre.then(function(){var chain=Promise.resolve();list.forEach(function(t){chain=chain.then(function(){
+   var step=t._queued?Promise.resolve(t.no):PQ.nextTruckNo(PID).then(function(no){t.no=no;return PQ.enqueueOrCommit(truckWrites(t,no)).then(function(r){if(r&&r.offline)throw new Error('offline');return no})});
+   return step.then(function(no){if(!trucks.some(function(x){return x.no===no&&!x.offline}))trucks.unshift(t);return(t._ageCnt&&pour)?makeSets(no,t._ageCnt).catch(function(){}):0}).then(function(){drop(t)})})});
+  return chain.catch(function(){})})}
 window.addEventListener('online',function(){PQ.flush().then(function(){return processPendSets()}).then(function(){reload()})});
 function makeSets(truckNo,ageCnt){return PQ.getDoc(PQ.labPath()+'/pq_pours/'+PID+'/m/meta').then(function(m){var setSeq=((m&&m.setSeq)||0);
  var chain=Promise.resolve();var grpCode=pour.code||'';Object.keys(ageCnt).forEach(function(age){if(age==='_g')return;var n=ageCnt[age];if(!n)return;
@@ -148,7 +152,7 @@ function makeSets(truckNo,ageCnt){return PQ.getDoc(PQ.labPath()+'/pq_pours/'+PID
  return chain})}
 function recalcTotals(){return PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000).then(function(ts){var tot=ts.reduce(function(s,t){return s+(parseFloat(t.qty)||0)},0);
  return PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,{truckCount:ts.length,totalQty:Math.round(tot*100)/100,updatedAt:Date.now()})})}
-function mergePend(){var all=PQ.jget('cc-pq-pendtrucks',{});var pend=PID?(all[PID]||[]):[];if(!pend.length)return;var live={};trucks.forEach(function(t){live[t.no]=1});pend=pend.filter(function(t){return!live[t.no]});all[PID]=pend;PQ.jset('cc-pq-pendtrucks',all);trucks=trucks.filter(function(t){return!t.offline});pend.forEach(function(t){trucks.unshift(t)})}
+function mergePend(){var all=PQ.jget('cc-pq-pendtrucks',{});var pend=PID?(all[PID]||[]):[];if(!pend.length)return;var live={};trucks.forEach(function(t){live[t.no]=1});trucks=trucks.filter(function(t){return!t.offline});pend.forEach(function(t){trucks.unshift(t)})}
 function reload(){loadAll().then(function(){mergePend();draw()})}
 /* ---------- photos ---------- */
 function hPhotos(){if(!pour)return'';var ro=!PQ.can('photos');return '<div class="pq-card"><h2>صور الصبة</h2><div id="pq-ph" style="display:flex;gap:8px;flex-wrap:wrap"></div>'+(ro?'':'<input type="file" id="pq-phf" accept="image/*" multiple style="margin-top:8px"><div class="pq-mut">الصور بتتضغط تلقائي قبل الرفع.</div>')+'</div>'}
