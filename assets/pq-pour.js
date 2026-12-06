@@ -9,7 +9,7 @@ function num(v){var x=parseFloat(String(v==null?'':v).replace(',','.'));return i
 function esc(s){return PQ.esc(s)}
 function chk(v,mn,mx){v=num(v);if(!isFinite(v))return null;mn=num(mn);mx=num(mx);if(!isFinite(mn)&&!isFinite(mx))return null;return !((isFinite(mn)&&v<mn)||(isFinite(mx)&&v>mx))}
 function tStatus(t){if(t.rejected)return'مرفوضة';var f=pour.f||{};var a=chk(t.temp,f.tMin,f.tMax),b=chk(t.slump,f.sMin,f.sMax);if(a==null&&b==null)return'—';return(a===false||b===false)?'خارج':'ضمن'}
-function editable(){if(!pour)return true;if(me.role==='manager'||me.role==='quality')return pour.status!=='approved';return(pour.status==='open'||pour.status==='planned')&&PQ.inSites(pour.site)}
+function editable(){if(!pour)return true;if(PQ.hasAny(['manager','quality']))return pour.status!=='approved';return(pour.status==='open'||pour.status==='planned')&&PQ.inSites(pour.site)}
 function loadAll(){if(!PID)return Promise.resolve();
  return PQ.getDoc(PQ.labPath()+'/pq_pours/'+PID).then(function(p){if(p&&!p.code&&navigator.onLine&&PQ.can('registerPour')&&p.status!=='approved'){return PQ.ensurePourCode(PID,p).then(function(){return p},function(){return p})}return p}).then(function(p){pour=p;
   return Promise.all([PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000),PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/sets',200)])}).then(function(r){trucks=r[0].sort(function(a,b){return(b.no||0)-(a.no||0)});sets=r[1]})}
@@ -27,7 +27,7 @@ function hHead(){var f=(pour&&pour.f)||{},ro=!editable();
  h+='<div style="margin-top:10px"><label style="font-size:11.5px;font-weight:700;color:var(--pq-mut)">الأعمار المطلوبة للكسر (يوم) وعدد المكعبات لكل عمر — عينة الصبة</label><div id="pq-ages" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:5px"></div></div>';
  h+='<div id="pq-codes" class="pq-mut" style="margin-top:8px"></div>';
  if(!pour||editable())h+='<button class="pq-btn gr block" id="pq-save" style="margin-top:12px">'+(pour?'حفظ بيانات الصبة':'حفظ الصبة وفتح تسجيل السيارات')+'</button>';
- if(pour&&(me.role==='quality'||me.role==='manager'))h+='<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+(pour.status==='open'?'<button class="pq-btn" id="pq-close">إغلاق الصبة وإصدار التقرير</button>':'')+((pour.status==='closed'&&me.role!=='technician')||(pour.status==='approved'&&me.role==='manager')?'<button class="pq-btn ghost" id="pq-reopen">إعادة فتح الصبة</button>':'')+(pour.status==='closed'?'<button class="pq-btn gr" id="pq-approve">اعتماد الصبة</button>':'')+'<a class="pq-btn ghost" href="pq-report.html?id='+PID+'" target="_blank">التقرير الكامل</a></div>';
+ if(pour&&(me.role==='quality'||PQ.hasRole('manager')))h+='<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+(pour.status==='open'?'<button class="pq-btn" id="pq-close">إغلاق الصبة وإصدار التقرير</button>':'')+((pour.status==='closed'&&PQ.hasAny(['manager','quality','dispatcher','operator']))||(pour.status==='approved'&&PQ.hasRole('manager'))?'<button class="pq-btn ghost" id="pq-reopen">إعادة فتح الصبة</button>':'')+(pour.status==='closed'?'<button class="pq-btn gr" id="pq-approve">اعتماد الصبة</button>':'')+'<a class="pq-btn ghost" href="pq-report.html?id='+PID+'" target="_blank">التقرير الكامل</a></div>';
  if(pour&&me.role==='technician'&&pour.status==='open'){var dn=pour.doneTechs||[],left=(pour.techs||[]).filter(function(t){return dn.indexOf(t)<0&&t!==me.email}).length;h+=dn.indexOf(me.email)>=0?'<div class="pq-chip y" style="margin-top:10px">خلصت شغلك على الصبة، بانتظار باقي الفنيين ('+left+')</div>':'<button class="pq-btn or block" id="pq-sendq" style="margin-top:10px">إغلاق الصبة (خلصت شغلي)</button><div class="pq-mut" style="margin-top:4px;font-size:12px">'+((pour.techs||[]).length>1?'الصبة بتتقفل لما كل الفنيين عليها يخلصوا، ومدير الجودة او المعمل يقدر يقفلها قبل كده.':'بعد الاغلاق الصبة بتروح لمدير الجودة ومدير المعمل للمراجعة.')+'</div>'}
  if(pour&&me.role==='technician'&&pour.status!=='open'&&pour.status!=='planned')h+='<div class="pq-chip '+(pour.status==='approved'?'b':'y')+'" style="margin-top:10px">'+(pour.status==='approved'?'الصبة معتمدة':'الصبة مغلقة، بانتظار مراجعة مدير الجودة ومدير المعمل')+'</div>';
  h+=dataLists();
@@ -65,7 +65,7 @@ function truckCard(t){var stt=tStatus(t);var setsT=sets.filter(function(s){retur
  var h='<div class="pq-rowcard" data-no="'+t.no+'"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b style="font-size:15px">#'+t.no+' · سيارة '+esc(t.plate||'')+'</b>'+(t.driver?' <span class="pq-mut">'+esc(t.driver)+'</span>':'')+' ';
  if(setsT.length)h+='<span class="pq-chip b">'+setsT.length+' عينة</span>';else h+='<span class="pq-chip n">بدون عينة</span>';
  h+=' <span class="pq-chip '+cls+'">'+(stt==='—'?'—':stt+' الحدود')+'</span>'+(t.offline?'<span class="pq-chip y">لم ترفع</span>':'')+'</div>';
- if(!t.offline&&editable()&&(me.role!=='technician'||t.by===me.email))h+='<div><button class="pq-btn ghost sm" data-edit="'+t.no+'">E</button> <button class="pq-btn ghost sm" data-del="'+t.no+'" style="color:var(--pq-red);border-color:var(--pq-red)">X</button></div>';
+ if(!t.offline&&editable()&&(PQ.hasAny(['manager','quality','dispatcher','operator'])||t.by===me.email))h+='<div><button class="pq-btn ghost sm" data-edit="'+t.no+'">E</button> <button class="pq-btn ghost sm" data-del="'+t.no+'" style="color:var(--pq-red);border-color:var(--pq-red)">X</button></div>';
  h+='<div><button class="pq-btn ghost sm" data-dn="'+t.no+'" title="SMC-PR-08-F24">إذن تسليم</button></div></div><div class="pq-mut" style="margin-top:4px">تحميل '+esc(t.load||'—')+' · وصول '+esc(t.arr||'—')+' · انتهاء الصب '+esc(t.fin||'—')+(t.stopMin?' · توقف <b style="color:var(--pq-amber)">'+esc(t.stopMin)+' د'+(t.stopReason?' ('+esc(t.stopReason)+')':'')+'</b>':'')+'</div>';
  h+='<div style="font-size:13.5px;margin-top:3px">الكمية <b>'+esc(t.qty||'—')+' م³</b> · الحرارة <b>'+esc(t.temp||'—')+' °م</b>'+(t.tempPlant?' <span class="pq-mut">(محطة '+esc(t.tempPlant)+' · فرق '+((+t.temp)-(+t.tempPlant)>=0?'+':'')+((+t.temp)-(+t.tempPlant)).toFixed(0)+'°)</span>':'')+' · الهبوط <b>'+esc(t.slump||'—')+' مم</b>'+(t.slumpPlant?' <span class="pq-mut">(محطة '+esc(t.slumpPlant)+' · فرق '+((+t.slump)-(+t.slumpPlant))+' مم)</span>':'')+'</div>';
  if(t.readings&&t.readings.length)h+='<div class="pq-mut" style="margin-top:3px">قياسات الفنيين: '+t.readings.map(function(r){return esc(r.byName||r.by)+' ('+esc(r.at||'')+(r.slump?' هبوط '+esc(r.slump):'')+(r.temp?' حرارة '+esc(r.temp):'')+')'}).join(' · ')+'</div>';
@@ -207,7 +207,7 @@ function scanTruck(){var no=new URLSearchParams(location.search).get('truck');if
  return PQ.getDoc(path).catch(function(){return null}).then(function(fresh){var t=Object.assign(t0,fresh||{});
   var log=(t.stateLog||[]).slice();var last=log.length?log[log.length-1].s:(t.fin?'done':(t.arr?'arrived':'loaded'));
   return PQ.settings().catch(function(){return null}).then(function(st){var roles=Object.assign({arrived:['technician']},(st&&st.truckStageRoles)||{});
-   var ok=me.role==='manager'||me.role==='quality'||(roles.arrived||[]).indexOf(me.role)>=0;
+   var ok=PQ.hasRole('manager')||me.role==='quality'||(roles.arrived||[]).indexOf(me.role)>=0;
    var now=Date.now(),at=PQ.fmtTime(now);var arrivedNow=false;
    var scans=(t.scans||[]).slice();scans.push({by:PQ.email(),byName:me.name||PQ.email(),ts:now,at:at});
    var rec={scans:scans};var l0=(t.stateLog||[]).filter(function(x){return x.s==='loaded'})[0];if(!t.load&&l0&&l0.at)rec.load=l0.at;
@@ -235,7 +235,7 @@ function rdList(rd){return rd.length?'<table class="pq-tbl resp"><thead><tr><th>
 PQui.boot(PID?'تسجيل الصبة — ورقة الفني':'تسجيل صبة جديدة',function(m){me=m;
  PQ.seedSources().catch(function(){return[]}).then(function(ss){sources=ss;return PQ.listColl(PQ.labPath()+'/pq_sites',100)}).then(function(ss){sites=ss;return PQ.listColl(PQ.labPath()+'/pq_pours',200).catch(function(){return[]})}).then(function(ps){pours=ps;sites=sites.filter(function(s){return s.active!==false});
   if(me.role==='technician')sites=sites.filter(function(s){return PQ.inSites(s.name)});
-  if(!sites.length&&!PID){root.innerHTML='<div class="pq-card"><p>مفيش مواقع متسجلة. '+(me.role==='manager'?'<a href="pq-sites.html">أضف موقعا من هنا</a> أولا.':'مدير المحطة يضيف المواقع الأول.')+'</p></div>';return}
+  if(!sites.length&&!PID){root.innerHTML='<div class="pq-card"><p>مفيش مواقع متسجلة. '+(PQ.hasRole('manager')?'<a href="pq-sites.html">أضف موقعا من هنا</a> أولا.':'مدير المحطة يضيف المواقع الأول.')+'</p></div>';return}
   PQ.flush().then(processPendSets).then(loadAll).then(function(){if(PID&&!pour){root.innerHTML='<div class="pq-card"><p>الصبة غير موجودة.</p></div>';return}
    var pend=PID?(PQ.jget('cc-pq-pendtrucks',{})[PID]||[]):[];if(pend.length){pend.forEach(function(t){trucks.unshift(t)})}
    draw();scanTruck();

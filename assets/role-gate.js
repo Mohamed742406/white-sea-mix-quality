@@ -8,11 +8,11 @@ var k=K[PAGE];if(!k&&/^[cd]\d+\.html$/.test(PAGE))k='dash';
 if(!k||k==='all')return;
 var P={reg:{manager:1,quality:1,technician:1,dispatcher:1,operator:1},dash:{manager:1,quality:1},mgr:{manager:1,quality:1}};
 var RN={manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مراقب التوزيع',technician:'فني موقع',operator:'مشغل'};
-function run(){var role='',signed=false;
- try{var em=((JSON.parse(CCk.g('cc_fb_auth')||'{}')||{}).e||'').toLowerCase();signed=!!em;var c=JSON.parse(localStorage.getItem('cc-pq-cache:me:'+em)||'null');role=c&&c.v&&c.v.role||''}catch(e){}
+function run(){var role='',xr=[],signed=false;
+ try{var em=((JSON.parse(CCk.g('cc_fb_auth')||'{}')||{}).e||'').toLowerCase();signed=!!em;var c=JSON.parse(localStorage.getItem('cc-pq-cache:me:'+em)||'null');role=c&&c.v&&c.v.role||'';xr=(c&&c.v&&Array.isArray(c.v.xroles))?c.v.xroles:[]}catch(e){}
  if(!signed)return;
  if(!role){if(!/[?&]embed=1/.test(location.search))location.replace('pq-home.html');return}
- if(P[k][role])return;
+ if([role].concat(xr).some(function(r){return P[k][r]}))return;
  var emb=/[?&]embed=1/.test(location.search);
  document.body.innerHTML='<div style="font-family:Cairo,system-ui,sans-serif;direction:rtl;max-width:520px;margin:60px auto;background:#fff;border:1px solid #d7deea;border-radius:14px;padding:28px;text-align:center;color:#1e293b"><div style="font-size:40px">\ud83d\udd12</div><h2>الصفحة دي مش متاحة لدورك</h2><p style="color:#64748b">دورك الحالي: <b>'+(RN[role]||role)+'</b>. الصفحة دي لأدوار تانية. لو محتاج صلاحية اطلبها من مدير المحطة.</p>'+(emb?'':'<a href="pq-home.html" style="display:inline-block;background:#1e3a5f;color:#fff;border-radius:8px;padding:9px 18px;text-decoration:none;font-weight:700">الرجوع للرئيسية</a>')+'</div>';
  document.body.style.background='#eef1f6';document.body.style.display='block'}

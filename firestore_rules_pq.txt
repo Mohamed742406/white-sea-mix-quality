@@ -33,29 +33,35 @@ service cloud.firestore {
     // member = signed in + listed in station_users for this lab + not deactivated (active:false blocks access)
     function stMember(lab) { return stSigned() && exists(stUser()) && get(stUser()).data.lab == lab && get(stUser()).data.get('active', true) != false; }
     function stRole() { return get(stUser()).data.role; }
+    // extra roles granted by the manager on top of the main role (field xroles, list of role names)
+    function stX() { return get(stUser()).data.get('xroles', []); }
+    function hasR(r) { return stRole() == r || r in stX(); }
+    function hasAnyR(l) { return stRole() in l || stX().hasAny(l); }
     function stCanWrite(bucket) {
-      return stRole() == 'manager'
-        || (stRole() == 'operator' && (bucket.matches('(inward|deliveries|production|waste|adj)_.*') || bucket in ['over', 'inFields', 'dlFields', 'clientsraw']))
-        || (stRole() == 'technician' && bucket in ['cube', 'cubesraw']);
+      return hasR('manager')
+        || (hasR('operator') && (bucket.matches('(inward|deliveries|production|waste|adj)_.*') || bucket in ['over', 'inFields', 'dlFields', 'clientsraw']))
+        || (hasR('technician') && bucket in ['cube', 'cubesraw']);
     }
     // plant quality helpers (call only after stMember(lab))
-    function isMQ() { return stRole() in ['manager', 'quality']; }
+    function isMQ() { return hasAnyR(['manager', 'quality']); }
     function mySites() { return get(stUser()).data.get('sites', []); }
     function pourDoc(lab, pid) { return get(/databases/$(database)/documents/station_labs/$(lab)/pq_pours/$(pid)); }
-    function techOnPour(lab, pid) { return stRole() == 'technician' && pourDoc(lab, pid).data.site in mySites(); }
+    function techOnPour(lab, pid) { return hasR('technician') && pourDoc(lab, pid).data.site in mySites(); }
 
     // users: roles incl. 'quality' and 'dispatcher'. A manager only touches users of his own lab.
     match /station_users/{email} {
       allow get: if stSigned() && stEmail() == email;
       allow list: if stSigned() && exists(stUser()) && resource.data.lab == get(stUser()).data.lab;
-      allow create: if stSigned() && exists(stUser()) && stRole() == 'manager'
+      allow create: if stSigned() && exists(stUser()) && hasR('manager')
         && request.resource.data.lab == get(stUser()).data.lab
-        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher'];
-      allow update: if stSigned() && exists(stUser()) && stRole() == 'manager'
+        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher']
+        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher']);
+      allow update: if stSigned() && exists(stUser()) && hasR('manager')
         && resource.data.lab == get(stUser()).data.lab
         && request.resource.data.lab == get(stUser()).data.lab
-        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher'];
-      allow delete: if stSigned() && exists(stUser()) && stRole() == 'manager' && resource.data.lab == get(stUser()).data.lab && email != stEmail();
+        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher']
+        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher']);
+      allow delete: if stSigned() && exists(stUser()) && hasR('manager') && resource.data.lab == get(stUser()).data.lab && email != stEmail();
     }
 
     match /station_labs/{lab}/m/{doc} {
@@ -70,7 +76,7 @@ service cloud.firestore {
 
     match /station_labs/{lab}/audit/{id} {
       allow create: if stMember(lab) && request.resource.data.by == stEmail();
-      allow read: if stMember(lab) && stRole() == 'manager';
+      allow read: if stMember(lab) && hasR('manager');
       allow update, delete: if false;
     }
 
@@ -80,7 +86,7 @@ service cloud.firestore {
 
     match /pq_shares/{token} {
       allow get: if true;
-      allow list: if stSigned() && exists(stUser()) && stRole() in ['manager', 'quality'];
+      allow list: if stSigned() && exists(stUser()) && hasAnyR(['manager', 'quality']);
       allow create: if stMember(request.resource.data.lab) && isMQ();
       allow update: if stMember(resource.data.lab) && isMQ() && request.resource.data.lab == resource.data.lab;
       allow delete: if false;
@@ -91,37 +97,37 @@ service cloud.firestore {
     match /station_labs/{lab}/pq_pours/{pid} {
       allow get: if true;
       allow list: if stMember(lab);
-      allow create: if stMember(lab) && (isMQ() || stRole() in ['dispatcher', 'operator']
-        || (stRole() == 'technician' && request.resource.data.site in mySites()));
+      allow create: if stMember(lab) && (isMQ() || hasAnyR(['dispatcher', 'operator'])
+        || (hasR('technician') && request.resource.data.site in mySites()));
       allow update: if stMember(lab) && (isMQ()
         || (resource.data.status in ['open', 'planned'] && request.resource.data.site == resource.data.site
-            && (stRole() == 'dispatcher' || (stRole() == 'technician' && resource.data.site in mySites()))));
-      allow delete: if stMember(lab) && stRole() == 'manager';
+            && (hasR('dispatcher') || (hasR('technician') && resource.data.site in mySites()))));
+      allow delete: if stMember(lab) && hasR('manager');
 
       // subcollections: readable with the random pour id (share links), writes by role
       match /trucks/{t} {
         allow read: if true;
-        allow create, update: if stMember(lab) && (isMQ() || stRole() == 'dispatcher' || techOnPour(lab, pid));
+        allow create, update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid));
         allow delete: if stMember(lab) && (isMQ() || (techOnPour(lab, pid) && resource.data.by == stEmail()));
       }
       match /m/{d} {
         allow read: if true;
-        allow create, update: if stMember(lab) && (isMQ() || stRole() == 'dispatcher' || techOnPour(lab, pid));
+        allow create, update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid));
       }
       match /sets/{s} {
         allow read: if true;
         allow create, update: if stMember(lab) && (isMQ() || techOnPour(lab, pid));
-        allow delete: if stMember(lab) && stRole() == 'manager';
+        allow delete: if stMember(lab) && hasR('manager');
       }
       match /sets/{s}/cubes/{c} {
         allow read: if true;
         allow create, update: if stMember(lab) && (isMQ() || techOnPour(lab, pid));
-        allow delete: if stMember(lab) && stRole() == 'manager';
+        allow delete: if stMember(lab) && hasR('manager');
       }
       match /photos/{ph} {
         allow read: if true;
-        allow create, update: if stMember(lab) && (isMQ() || stRole() in ['dispatcher', 'operator'] || techOnPour(lab, pid));
-        allow delete: if stMember(lab) && stRole() == 'manager';
+        allow create, update: if stMember(lab) && (isMQ() || hasAnyR(['dispatcher', 'operator']) || techOnPour(lab, pid));
+        allow delete: if stMember(lab) && hasR('manager');
       }
     }
 
@@ -136,7 +142,7 @@ service cloud.firestore {
     }
     match /station_labs/{lab}/pq_mtests/{id} {
       allow read, create, update: if stMember(lab) && isMQ();
-      allow delete: if stMember(lab) && stRole() == 'manager';
+      allow delete: if stMember(lab) && hasR('manager');
     }
     match /station_labs/{lab}/pq_sources/{id} {
       allow read: if stMember(lab);
@@ -156,13 +162,13 @@ service cloud.firestore {
     match /station_labs/{lab}/pq_sites/{id} {
       allow read: if stMember(lab);
       allow create, update: if stMember(lab) && isMQ();
-      allow delete: if stMember(lab) && stRole() == 'manager';
+      allow delete: if stMember(lab) && hasR('manager');
     }
 
     match /station_labs/{lab}/pq_sched/{date} {
       allow read: if stMember(lab);
       allow create, update: if stMember(lab) && isMQ();
-      allow delete: if stMember(lab) && stRole() == 'manager';
+      allow delete: if stMember(lab) && hasR('manager');
     }
 
     match /station_labs/{lab}/pq_join/{id} {
@@ -175,7 +181,7 @@ service cloud.firestore {
     // meta: settings/limits by manager/quality. The two counters are bumped by anyone who registers a pour or a truck.
     match /station_labs/{lab}/pq_meta/{id} {
       allow read: if stMember(lab);
-      allow create, update: if stMember(lab) && (isMQ() || (id in ['counters', 'codeseq'] && stRole() in ['technician', 'dispatcher', 'operator']));
+      allow create, update: if stMember(lab) && (isMQ() || (id in ['counters', 'codeseq'] && hasAnyR(['technician', 'dispatcher', 'operator'])));
       allow delete: if false;
     }
 

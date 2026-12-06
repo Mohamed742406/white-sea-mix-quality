@@ -51,7 +51,7 @@ function canWrite(role,b){if(role==='manager')return true;
  if(role==='operator')return /^(inward|deliveries|production|waste|adj)_/.test(b)||b==='over'||b==='inFields'||b==='dlFields'||b==='clientsraw';
  if(role==='technician')return b==='cube'||b==='cubesraw';return false}
 function whoAmI(){var e=email();if(!e)return Promise.reject(new Error('not signed in'));
- return api('GET','/station_users/'+encodeURIComponent(e)).then(function(r){cnt('r',1);if(r.status===404)throw new Error('no-role');if(r.status!==200)throw new Error('http '+r.status);var f=r.j.fields||{};return{role:sv(f.role),lab:sv(f.lab),name:sv(f.name)}})}
+ return api('GET','/station_users/'+encodeURIComponent(e)).then(function(r){cnt('r',1);if(r.status===404)throw new Error('no-role');if(r.status!==200)throw new Error('http '+r.status);var f=r.j.fields||{};return{role:sv(f.role),lab:sv(f.lab),name:sv(f.name),xroles:((f.xroles&&f.xroles.arrayValue&&f.xroles.arrayValue.values)||[]).map(sv)}})}
 function metaPath(lab){return '/station_labs/'+encodeURIComponent(lab)+'/m/meta'}
 function bPath(lab,b){return '/station_labs/'+encodeURIComponent(lab)+'/b/'+encodeURIComponent(b)}
 function fname(b){return 'f_'+b.replace(/[^A-Za-z0-9]/g,'_')}
@@ -60,7 +60,7 @@ function encItems(o){var m={};Object.keys(o).forEach(function(id){var x=o[id],f=
 var running=false,again=false,ME=null;
 function cycle(why){if(!cfgS().on)return Promise.resolve();if(running){again=true;return Promise.resolve()}running=true;setS({status:'syncing',err:''});
  var P=Promise.resolve().then(function(){if(!CCV()||!CCV().cfg().configured)throw new Error('not-configured');if(!CCV().signedIn())throw new Error('not signed in');return (ME&&Date.now()-ME.t<600000&&ME.e===email()?Promise.resolve(ME.me):whoAmI().then(function(m){ME={me:m,t:Date.now(),e:email()};return m}))}).then(function(me){
-  setS({role:me.role,lab:me.lab});if(!me.lab||['manager','operator','technician'].indexOf(me.role)<0)throw new Error('no-role');
+  setS({role:me.role,lab:me.lab});if(!me.lab||![me.role].concat(me.xroles||[]).some(function(r){return['manager','operator','technician'].indexOf(r)>=0}))throw new Error('no-role');
   var lab=me.lab,state=ST();if(state.lab!==lab){state={lab:lab,rev:{},base:{}}}state.rev=state.rev||{};state.base=state.base||{};
   return api('GET',metaPath(lab)).then(function(mr){cnt('r',1);var remRev={};if(mr.status===200){var fl=(mr.j.fields||{});Object.keys(fl).forEach(function(k){var s=sv(fl[k]);var i=s.indexOf('|');if(i>0)remRev[s.slice(0,i)]=s.slice(i+1)})}else if(mr.status!==404)throw new Error('meta '+mr.status);
    var S=jget(SK,{}),craw=ls(CK)?jget(CK,null):null,kraw=ls(KK)?jget(KK,null):null,L=items(S,craw,kraw),buckets={};
@@ -81,7 +81,7 @@ function doBucket(lab,me,b,L,state,remRev,blocked,conflicts,applyQ,audit){
  var get=needRemote?api('GET',bPath(lab,b)).then(function(r){cnt('r',1);if(r.status===404)return{items:{},ut:null};if(r.status!==200)throw new Error('bucket '+r.status);return{items:parseItems(r.j),ut:r.j.updateTime}}):Promise.resolve({items:{},ut:null});
  return get.then(function(R){var out={},push=false,newBase={},ids={};
   Object.keys(L).forEach(function(k){if(L[k].b===b)ids[L[k].id]=1});Object.keys(R.items).forEach(function(i){ids[i]=1});Object.keys(bi).forEach(function(i){ids[i]=1});
-  var allowed=canWrite(me.role,b),merged=Object.assign({},R.items);
+  var allowed=[me.role].concat(me.xroles||[]).some(function(r){return canWrite(r,b)}),merged=Object.assign({},R.items);
   Object.keys(ids).forEach(function(id){var l=L[b+'\u0001'+id],r=R.items[id],bb=bi[id];
    var lch=l?(!bb||bb.dead||bb.h!==l.h):(bb&&!bb.dead);
    var rch=r?(!bb||bb.rv!==r.u+'|'+r.by):false;
