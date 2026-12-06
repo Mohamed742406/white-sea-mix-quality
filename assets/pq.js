@@ -54,6 +54,9 @@ function setEarly(){var e=email();if(!e||ME)return false;var c=cacheGet('me:'+e)
 function lab(){return ME&&ME.me.lab||''}
 function labPath(){return '/station_labs/'+encodeURIComponent(lab())}
 function role(){return ME&&ME.me.role||''}
+function roles(){var m=ME&&ME.me;if(!m)return[];var x=m.xroles;if(!Array.isArray(x))x=[];return[m.role].concat(x).filter(Boolean)}
+function hasRole(r){return roles().indexOf(r)>=0}
+function hasAny(l){return roles().some(function(r){return l.indexOf(r)>=0})}
 /* permission matrix (mockup r2, approved) */
 var PERM={
  registerPour:{manager:1,quality:1,technician:'sites',dispatcher:1,operator:1},
@@ -72,8 +75,8 @@ var PERM={
  truckBoard:{manager:1,quality:1,dispatcher:1,technician:'sitesView'},
  tripSummary:{manager:1,quality:1,dispatcher:1},
  deleteRec:{manager:1}};
-function can(p){var r=role();var v=PERM[p]&&PERM[p][r];return v===1?1:(v||0)}
-function inSites(site){var m=ME&&ME.me;if(!m)return false;if(m.role==='manager'||m.role==='quality')return true;var s=m.sites||[];return s.indexOf(site)>=0}
+function can(p){var best=0;roles().forEach(function(r){var v=PERM[p]&&PERM[p][r];if(v===1)best=1;else if(v&&best!==1&&(!best||/^(view|sitesView|own)$/.test(best)))best=v});return best}
+function inSites(site){var m=ME&&ME.me;if(!m)return false;if(hasAny(['manager','quality']))return true;var s=m.sites||[];return s.indexOf(site)>=0}
 /* ---- doc helpers ---- */
 function getDoc(path){return api('GET',path).then(function(r){if(r.status===404)return null;if(r.status!==200)throw new Error('get '+r.status);var d=decDoc(r.j);cacheSet(path,d);return d},function(e){var c=cacheGet(path);if(c&&netErr(e))return c;throw e})}
 function createDoc(coll,id,fields){var q=id?'?documentId='+encodeURIComponent(id):'';return enqueueOrApi('POST',coll+q,null,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:coll+'/'+(id||('tmp_'+Date.now())),_id:id||('tmp_'+Date.now())};if(r.status!==200)throw new Error('create '+r.status+': '+JSON.stringify(r.j).slice(0,200));return decDoc(r.j)})}
@@ -166,7 +169,7 @@ function seedSources(){return listColl(labPath()+'/pq_sources',500).then(functio
  var chain=Promise.resolve();SEED_SOURCES.forEach(function(p2){chain=chain.then(function(){return createDoc(labPath()+'/pq_sources',null,{mat:p2[0],name:p2[1],at:Date.now()})})});
  return chain.then(function(){return listColl(labPath()+'/pq_sources',500)})})}
 
-window.PQ={setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,can:can,inSites:inSites,PERM:PERM,
+window.PQ={setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,PERM:PERM,
  getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,

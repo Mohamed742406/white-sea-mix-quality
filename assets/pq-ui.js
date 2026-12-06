@@ -11,7 +11,7 @@ window.WSM_NAV=[
 (function(){
 var LINKS=[['الرئيسية','pq-home.html','all'],['الصبات المباشرة','pq-live.html','all'],['تسجيل صبة','pq-pour.html','reg'],['جدول التوزيع اليومي','pq-sched.html','sched'],['دورة العينات','pq-samples.html','all'],['الكسر والنتائج','pq-break.html','brk'],['لوحة مدير الجودة','pq-dash.html','dash'],['شكاوى المواقع','pq-complaints.html','dash'],['سجل الاكواد','pq-codes.html','dash'],['اختبارات المواد','pq-mtests.html','dash'],['المستخدمون والأدوار','pq-users.html','mgr'],['المواقع والمشاريع','pq-sites.html','mgr'],['الإشعارات','pq-notify.html','all']];
 function page(){return(location.pathname.split('/').pop()||'pq-home.html')}
-function allow(k){var r=PQ.role();if(k==='all')return true;if(k==='reg')return!!PQ.can('registerPour');if(k==='sched')return r==='manager'||r==='quality'||r==='technician';if(k==='trucks')return!!PQ.can('truckBoard');if(k==='dash')return r==='manager'||r==='quality';if(k==='mgr')return r==='manager'||r==='quality';if(k==='brk')return!!PQ.can('breakResults');return true}
+function allow(k){if(k==='all')return true;if(k==='reg')return!!PQ.can('registerPour');if(k==='sched')return PQ.hasAny(['manager','quality','technician']);if(k==='trucks')return!!PQ.can('truckBoard');if(k==='dash')return PQ.hasAny(['manager','quality']);if(k==='mgr')return PQ.hasAny(['manager','quality']);if(k==='brk')return!!PQ.can('breakResults');return true}
 function netChip(){var c=document.getElementById('pq-net');if(!c)return;
  var on=navigator.onLine,n=PQ.outboxCount?PQ.outboxCount():0;
  c.textContent=on?(n?('متصل · يتزامن '+n):'متصل'):('أوفلاين'+(n?' · '+n+' معلق':''));
