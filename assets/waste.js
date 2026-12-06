@@ -26,7 +26,7 @@ function matCost(g){if(!g)return {v:null,miss:[]};var t=0,miss=[],any=false;
  D.materials.forEach(function(m){var rate=num((g.rates||{})[m.id]);if(isNaN(rate)||rate===0)return;any=true;var p=num(D.cost.prices[m.id]);if(isNaN(p))miss.push(mName(m));else t+=rate*p});
  return {v:(any&&!miss.length)?t:null,miss:miss,any:any}}
 function gCost(g){var m=matCost(g);return {mat:m.v,tot:m.v==null?null:m.v+extra(),miss:m.miss,any:m.any}}
-var SEL='background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px;min-width:110px';
+var SEL='background:var(--st-fld);color:var(--st-fldt);border:1px solid var(--st-fldb);border-radius:6px;padding:5px;min-width:110px';
 function gopts(sel){return '<option value="">بدون درجة</option>'+D.grades.map(function(g){return '<option value="'+g.id+'"'+(g.id===sel?' selected':'')+'>'+E(g.code||'(بدون كود)')+'</option>'}).join('')}
 function wasteRows(){return D.waste.filter(function(r){return inR(r.date)}).sort(function(x,y){return (y.date||'').localeCompare(x.date||'')})}
 function figures(){var P=prod(),W=wasteRows(),pt=0,wt=0;Object.keys(P.g).forEach(function(k){pt+=P.g[k]});W.forEach(function(r){wt+=n0(r.qty)});
