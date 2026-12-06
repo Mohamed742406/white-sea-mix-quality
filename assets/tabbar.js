@@ -2,10 +2,10 @@
 (function(){
 var PG=(location.pathname.split('/').pop()||'').replace('.html','');
 var RAW=/^(c127|c128|c29|c131|c117|c142|c88|d2419|d4791)$/;
-var KEYS={c136:['cc-c136'],cubes:['cc-cubes'],tech:['cc-tech'],c39:['cc-c39'],c40:['cc-c40-res'],clients:['cc-clients'],quality:['cc-class'],bs:['cc-bs']};
+var KEYS={c136:['cc-c136'],cubes:['cc-cubes'],tech:['cc-tech'],c39:['cc-c39'],c40:['cc-c40-res'],clients:['cc-clients'],quality:['cc-class'],bs:['cc-bs'],mix:['cc-mix'],stats:['cc-stats']};
 var SL={station:['materials','grades','settings'],inward:['inward','inFields'],deliveries:['deliveries','production','over','dlFields'],balance:['adj'],waste:['waste','cost'],reports:[],stcubes:['cube'],sync:[]};
 var NAME={station:'الخلطات والمعدلات (المحطة)',inward:'الوارد (المحطة)',deliveries:'التسليمات والإنتاج (المحطة)',balance:'الرصيد والتنبيهات (المحطة)',waste:'الهالك والتكلفة والطاقة (المحطة)',reports:'تقارير المحطة',stcubes:'مكعبات المحطة',sync:'المزامنة والأدوار (المحطة)',mix:'تصميم الخلطات',bs:'تصميم الخلطات BS',quality:'فحص المطابقة',tech:'متابعة الفني',stats:'الإحصاء',clients:'العملاء والتقارير',cubes:'المكعبات',c136:'C136',c127:'C127',c128:'C128',c29:'C29',c88:'C88',c142:'C142',c117:'C117',c131:'C131',d2419:'D2419',d4791:'D4791',c40:'C40',c39:'C39'};
-var KIND=SL[PG]?'slice':RAW.test(PG)?'raw':KEYS[PG]?'keys':(PG==='mix'||PG==='stats')?'dom':'';
+var KIND=SL[PG]?'slice':RAW.test(PG)?'raw':KEYS[PG]?'keys':'';
 if(!KIND||!(PG in NAME))return;
 function ls(k){try{return CCk.g(k)}catch(e){return null}}
 function fields(){return [].slice.call(document.querySelectorAll('input,select,textarea')).filter(function(i){return i.type!=='file'&&i.type!=='hidden'&&i.type!=='button'&&!i.hasAttribute('data-cc-skip')&&!i.closest('#cc-tabbar,header,#cc-rep-dlg')})}

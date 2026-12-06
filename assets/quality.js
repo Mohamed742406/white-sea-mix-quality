@@ -127,7 +127,7 @@ var R=raw(),have=['c127','c128','c131','c117','d2419','c142','c88','d4791','c29'
 var res=sc.$8e(build(R));var CLS=[['A','Class A (C33-24a) — 10.0%'],['B','Class B (C33-24a) — 5.0%'],['C','Class C (C33-24a) — 5.0%'],['D','Class D (C33-24a) — 3.5%'],['E','Class E (C33-24a) — 2.5%']];
 var root=document.getElementById('q-root');
 var info={};try{info=JSON.parse(CCk.g('cc-proj')||'{}')}catch(e){}
-var LANG='ar';try{LANG=CCk.g('wsm-lang')==='en'?'en':'ar'}catch(e){}
+var LANG='ar';try{LANG=CCk.g('pq-lang')==='en'?'en':'ar'}catch(e){}
 function render(){res=sc.$8e(build(R));window.CCQ={res:res,info:info,have:have};(function(){var M={c127:'sgCoarse',c128:'sgFine',c131:'losAngeles',c117:'finerThan200',d2419:'sandEquivalent',c142:'clayLumps',c88:'soundness',d4791:'flatElongated',c29:'bulkDensity'};
  Object.keys(M).forEach(function(k){var o=res[M[k]];if(o&&!R[k]){['complies','fineComplies','coarseComplies'].forEach(function(f){if(f in o)o[f]=null})}})})();CCRT.reset();CCRT.begin();root.innerHTML=
  '<div class="flex items-center justify-between mb-6"><a href="tests.html" class="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">→ '+(LANG==='ar'?'رجوع للاختبارات':'Back to Tests')+'</a><div class="flex items-center gap-2"><button id="q-print" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-colors">'+(LANG==='ar'?'طباعة عادية':'Normal Print')+'</button><a href="mix.html" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold bg-primary text-primary-foreground hover:bg-primary/90 transition-colors">'+(LANG==='ar'?'الانتقال لتصميم الخلطة':'Go to Mix Design')+' ←</a></div></div>'
@@ -143,7 +143,7 @@ function qPDF(){var cls=[].slice.call(document.querySelectorAll('.cc-noprint'));
  if(window.CCPDF)return go();var sc=document.createElement('script');sc.src='assets/pdf.js';sc.onload=go;document.head.appendChild(sc)}
 root.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button');if(b&&b.textContent.trim()==='تصدير PDF'){e.stopImmediatePropagation();e.preventDefault();window.CC_reportPage()}},true);
 document.documentElement.setAttribute('dir',LANG==='ar'?'rtl':'ltr');
-try{var th=CCk.g('theme')||'dark';document.documentElement.classList.add(th==='dark'?'dark':'light')}catch(e){document.documentElement.classList.add('dark')}
+try{if(window.WSM_THEME)WSM_THEME.apply()}catch(e){}
 render();window.CCQ={res:res,missing:CCRT.missing,have:have,miss:miss};
 })();
 

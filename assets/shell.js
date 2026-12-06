@@ -6,22 +6,19 @@
   function byText(t,sel){return $$(sel||'button').filter(function(e){return e.textContent.indexOf(t)>=0}).sort(function(a,b){return a.textContent.length-b.textContent.length})[0];}
   function el(html){var d=document.createElement('div');d.innerHTML=html;return d.firstElementChild;}
 
-  /* theme */
-  function applyTheme(m){var r=document.documentElement;r.classList.toggle('dark',m==='dark');r.classList.toggle('light',m!=='dark');r.style.colorScheme=m;}
-  var theme='dark';try{theme=CCk.g('theme')||'dark';}catch(e){}
-  applyTheme(theme);
+  /* theme: unified light/dark (wsm-theme.js); the hidden legacy button now drives the shared toggle */
   var tb=$('button[aria-label="تبديل الوضع"]');
-  if(tb)tb.addEventListener('click',function(){theme=theme==='dark'?'light':'dark';try{CCk.s('theme',theme);}catch(e){}applyTheme(theme);});
+  if(tb)tb.addEventListener('click',function(){if(window.WSM_THEME)WSM_THEME.toggle()});
 
   /* language */
-  var lang='ar';try{lang=CCk.g('wsm-lang')==='en'?'en':'ar';}catch(e){}
+  var lang='ar';try{lang=CCk.g('pq-lang')==='en'?'en':'ar';}catch(e){}
   var D=window.CCI18N||{},R={};Object.keys(D).forEach(function(k){R[D[k]]=k;});
   function walk(map){
     var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null),n,list=[];
     while(n=w.nextNode())list.push(n);
     list.forEach(function(n){var t=n.nodeValue.trim();if(t&&map[t]&&map[t]!==t)n.nodeValue=n.nodeValue.replace(t,map[t]);});
   }
-  function setLang(l){lang=l;try{CCk.s('wsm-lang',l);}catch(e){}
+  function setLang(l){lang=l;try{CCk.s('pq-lang',l);}catch(e){}
     walk(l==='en'?D:R);var root=$('#root>div[dir]');if(root)root.setAttribute('dir',l==='en'?'ltr':'rtl');}
   if(lang==='en')setLang('en');
 
@@ -32,7 +29,7 @@
   function go(u){location.href=u;}
   var nav={'اختبارات المواد':'index.html','تصميم الخلطة':'mix.html','لوحة التحكم':'index.html'};
   $$('header nav button').forEach(function(b){Object.keys(nav).forEach(function(k){if(b.textContent.indexOf(k)>=0)b.addEventListener('click',function(){go(nav[k]);});});});
-  var logo=byText('AI · ACI','header button');if(logo)logo.addEventListener('click',function(){go('index.html');});
+  var logo=byText('ACI 211.1','header button');if(logo)logo.addEventListener('click',function(){go('index.html');});
 
 
   /* compliance check button on the tests page */

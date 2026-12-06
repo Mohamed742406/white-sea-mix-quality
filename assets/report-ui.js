@@ -1,7 +1,7 @@
 /* report dialog: style picker (4 styles), signatures (name + image, saved with the project), remarks, live preview, print / save as PDF */
 (function(){
 var PAGE=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
-var L=function(){try{return CCk.g('wsm-lang')==='en'?'en':'ar'}catch(e){return 'ar'}};
+var L=function(){try{return CCk.g('pq-lang')==='en'?'en':'ar'}catch(e){return 'ar'}};
 var T={ar:{title:'تقرير',style:'النمط',sig:'التوقيعات',name:'الاسم',img:'صورة التوقيع',clear:'مسح',rem:'ملاحظات التقرير',hideno:'إظهار مربع رقم التقرير في الترويسة',print:'طباعة / حفظ PDF',close:'إغلاق',roles:['أجرى الاختبار','راجعه','اعتمده'],loading:'جارٍ تجهيز التقرير...'},
  en:{title:'Report',style:'Style',sig:'Signatures',name:'Name',img:'Signature image',clear:'Clear',rem:'Report remarks',hideno:'Show report-number box in header',print:'Print / Save PDF',close:'Close',roles:['Tested by','Reviewed by','Approved by'],loading:'Preparing report...'}};
 var STY=[['color','Color'],['classic','Classic'],['modern','Modern'],['formal','Formal']];if(PAGE==='c39')STY.push(['labform','Lab Form']);

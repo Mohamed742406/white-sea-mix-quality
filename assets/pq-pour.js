@@ -2,7 +2,7 @@
    + per-truck table with no cap + auto cube codes + photos + approval flow. Approved mockups m1_v2, m1v3, pl. */
 (function(){
 var root=document.getElementById('pq-root');
-var FIELDS=[['client','العميل*'],['project','المشروع*'],['consultant','الاستشاري*'],['ref','رقم المرجع REF'],['structure','المبنى / العنصر الإنشائي'],['source','المصدر / المحطة*'],['mixer','الخلاطة / رقمها'],['permit','رقم التصريح*'],['mix','نوع الخرسانة / رقم الخلطة'],['method','طريقة أخذ العينة*'],['receipt','تاريخ استلام العينة','date'],['ambient','درجة حرارة الجو المحيط (°م)','number'],['chillerTemp','حرارة الشيلر (°م)','number'],['cement','نوع الأسمنت*'],['cementContent','محتوى الأسمنت* (كجم/م٣)','number'],['spec28','مقاومة 28 يوم المطلوبة* (MPa)','number'],['tMin','حد أدنى لحرارة الخرسانة (°م)','number'],['tMax','حد أقصى لحرارة الخرسانة (°م)','number'],['sMin','حد أدنى للهبوط (مم)','number'],['sMax','حد أقصى للهبوط (مم)','number']];
+var FIELDS=[['client','العميل*'],['project','المشروع*'],['consultant','الاستشاري*'],['ref','رقم المرجع'],['structure','المبنى / العنصر الإنشائي'],['source','المصدر / المحطة*'],['mixer','الخلاطة / رقمها'],['permit','رقم التصريح*'],['mix','نوع الخرسانة / رقم الخلطة'],['method','طريقة أخذ العينة*'],['receipt','تاريخ استلام العينة','date'],['ambient','درجة حرارة الجو المحيط (°م)','number'],['chillerTemp','حرارة الشيلر (°م)','number'],['cement','نوع الأسمنت*'],['cementContent','محتوى الأسمنت* (كجم/م٣)','number'],['spec28','مقاومة 28 يوم المطلوبة* (MPa)','number'],['tMin','حد أدنى لحرارة الخرسانة (°م)','number'],['tMax','حد أقصى لحرارة الخرسانة (°م)','number'],['sMin','حد أدنى للهبوط (مم)','number'],['sMax','حد أقصى للهبوط (مم)','number']];
 var PID=(location.search.match(/id=([^&]+)/)||[])[1]||'';
 var me=null,pour=null,sites=[],trucks=[],sets=[],st='',agesPlan={},stopPoll=null,sources=[],pours=[];
 function num(v){var x=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(x)?x:NaN}
@@ -68,6 +68,8 @@ function truckCard(t){var stt=tStatus(t);var setsT=sets.filter(function(s){retur
  if(!t.offline&&editable()&&(me.role!=='technician'||t.by===me.email))h+='<div><button class="pq-btn ghost sm" data-edit="'+t.no+'">E</button> <button class="pq-btn ghost sm" data-del="'+t.no+'" style="color:var(--pq-red);border-color:var(--pq-red)">X</button></div>';
  h+='<div><button class="pq-btn ghost sm" data-dn="'+t.no+'" title="SMC-PR-08-F24">إذن تسليم</button></div></div><div class="pq-mut" style="margin-top:4px">تحميل '+esc(t.load||'—')+' · وصول '+esc(t.arr||'—')+' · انتهاء الصب '+esc(t.fin||'—')+(t.stopMin?' · توقف <b style="color:var(--pq-amber)">'+esc(t.stopMin)+' د'+(t.stopReason?' ('+esc(t.stopReason)+')':'')+'</b>':'')+'</div>';
  h+='<div style="font-size:13.5px;margin-top:3px">الكمية <b>'+esc(t.qty||'—')+' م³</b> · الحرارة <b>'+esc(t.temp||'—')+' °م</b>'+(t.tempPlant?' <span class="pq-mut">(محطة '+esc(t.tempPlant)+' · فرق '+((+t.temp)-(+t.tempPlant)>=0?'+':'')+((+t.temp)-(+t.tempPlant)).toFixed(0)+'°)</span>':'')+' · الهبوط <b>'+esc(t.slump||'—')+' مم</b>'+(t.slumpPlant?' <span class="pq-mut">(محطة '+esc(t.slumpPlant)+' · فرق '+((+t.slump)-(+t.slumpPlant))+' مم)</span>':'')+'</div>';
+ if(t.readings&&t.readings.length)h+='<div class="pq-mut" style="margin-top:3px">قياسات الفنيين: '+t.readings.map(function(r){return esc(r.byName||r.by)+' ('+esc(r.at||'')+(r.slump?' هبوط '+esc(r.slump):'')+(r.temp?' حرارة '+esc(r.temp):'')+')'}).join(' · ')+'</div>';
+ if(t.scans&&t.scans.length)h+='<div class="pq-mut" style="margin-top:3px">مسح QR: '+t.scans.map(function(x){return esc(x.byName||x.by)+' '+esc(x.at||'')}).join(' · ')+'</div>';
  if(t.admixL||t.castMethod||t.vibrator||t.pumpOp||t.returnedM3||t.wasteM3||t.problems)h+='<div class="pq-mut" style="margin-top:3px">'+[t.castMethod?'الصب: '+esc(t.castMethod):'',t.admixL?'إضافات '+esc(t.admixL)+' لتر':'',t.pumpOp?'مشغل المضخة: '+esc(t.pumpOp):'',t.vibrator?'الهزاز: '+esc(t.vibrator):'',t.returnedM3?'مرتجع '+esc(t.returnedM3)+' م³':'',t.wasteM3?'هالك '+esc(t.wasteM3)+' م³':'',t.problems?'مشاكل: '+esc(t.problems):''].filter(Boolean).join(' · ')+'</div>';
  if(t.rejected)h+='<div style="color:var(--pq-red);font-size:12.5px;margin-top:3px">عربية مرفوضة'+(t.rejectReason?': '+esc(t.rejectReason):'')+'</div>';
  if(setsT.length)h+='<div class="pq-mut" style="margin-top:3px">مكعبات '+setsT.map(function(s){return(s.cubeCodes||[]).map(function(c){return esc(c)}).join(' ')}).join(' · ')+'</div>';
@@ -195,12 +197,47 @@ function savePour(){var f={};[].forEach.call(root.querySelectorAll('input[data-f
  var np={f:f,date:date,agesPlan:pour.agesPlan||{},updatedAt:Date.now()};if(pour.status==='planned')np.status='open';
  PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,np).then(function(){alert('اتحفظت.')},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}
 function makeSetsOn(pid,truckNo,ageCnt,disp,date,code){var save=pour;pour={disp:disp,date:date,code:code||''};PID=pid;var r=makeSets(truckNo,ageCnt);return r}
+/* QR scan from the delivery notice: any number of technicians can scan the same truck. All open the same pour/truck record.
+   Arrival is recorded once (first scan, never overwritten). Every scan (name + time) is appended to t.scans, and each technician
+   adds his own readings (slump / temp / note) to t.readings under his name without touching anyone else's. */
+function scanTruck(){var no=new URLSearchParams(location.search).get('truck');if(!no||!pour)return Promise.resolve();
+ var path=PQ.labPath()+'/pq_pours/'+PID+'/trucks/'+no;
+ var t0=trucks.filter(function(x){return String(x.no)===String(no)})[0];if(!t0)return Promise.resolve();
+ if(!editable()){alert('الصبة مقفولة أو مش على مواقعك.');return Promise.resolve()}
+ return PQ.getDoc(path).catch(function(){return null}).then(function(fresh){var t=Object.assign(t0,fresh||{});
+  var log=(t.stateLog||[]).slice();var last=log.length?log[log.length-1].s:(t.fin?'done':(t.arr?'arrived':'loaded'));
+  return PQ.settings().catch(function(){return null}).then(function(st){var roles=Object.assign({arrived:['technician']},(st&&st.truckStageRoles)||{});
+   var ok=me.role==='manager'||me.role==='quality'||(roles.arrived||[]).indexOf(me.role)>=0;
+   var now=Date.now(),at=PQ.fmtTime(now);var arrivedNow=false;
+   var scans=(t.scans||[]).slice();scans.push({by:PQ.email(),byName:me.name||PQ.email(),ts:now,at:at});
+   var rec={scans:scans};var l0=(t.stateLog||[]).filter(function(x){return x.s==='loaded'})[0];if(!t.load&&l0&&l0.at)rec.load=l0.at;
+   if(last==='left'&&ok&&navigator.onLine){log.push({s:'arrived',ts:now,at:at,by:PQ.email(),byName:me.name||PQ.email(),scan:true});rec.state='arrived';rec.stateLog=log;rec.arr=at;arrivedNow=true}
+   if(!navigator.onLine)return{t:t,at:null};
+   return PQ.patchDoc(path,rec).then(function(){return PQ.audit(arrivedNow?'truck-arrived':'truck-scan',PID+'/'+t.no,(arrivedNow?'تأكيد وصول بمسح QR':'مسح QR')+' - سيارة '+(t.plate||t.no))}).then(function(){Object.assign(t,rec);return{t:t,at:arrivedNow?at:null}})})})
+ .then(function(r){var t=r.t,at=r.at;
+  if(!t.load){var l=(t.stateLog||[]).filter(function(x){return x.s==='loaded'})[0];if(l)t.load=l.at}
+  draw();scanCard(t,at);truckForm(t)})}
+function scanCard(t,at){var old=document.getElementById('pq-scan');if(old)old.remove();
+ var scans=t.scans||[],rd=t.readings||[];var first=(t.stateLog||[]).filter(function(x){return x.s==='arrived'})[0];
+ var d=document.createElement('div');d.id='pq-scan';d.className='pq-card';d.style.border='2px solid #16a34a';
+ d.innerHTML='<h3 style="margin-top:0">سيارة '+esc(t.plate||t.no)+' - تأكيد الوصول</h3>'
+  +'<div class="pq-mut">'+(first?'وصلت الساعة <b>'+esc(first.at||t.arr||'')+'</b> (أول مسح'+(first.byName?' - '+esc(first.byName):'')+'، الوقت ثابت ومبيتغيرش).':'لسه الوصول مش متسجل (العربية لسه ما خرجتش من المحطة أو الدور مش مسموح له).')+(at?' <b style="color:#166534">اتسجل بمسحتك الان.</b>':'')+'</div>'
+  +'<div style="margin-top:6px;font-size:13px"><b>اللي مسحوا الـ QR:</b> '+(scans.map(function(s){return esc(s.byName||s.by)+' ('+esc(s.at||'')+')'}).join('، ')||'-')+'</div>'
+  +'<div style="margin-top:8px;font-weight:800">قياساتي (باسمي، مش بتمسح قياسات حد تاني)</div><div class="pq-grid c4" style="margin-top:4px"><div class="pq-f"><label>الهبوط (مم)</label><input id="rd-s" type="number" step="any" inputmode="decimal"></div><div class="pq-f"><label>الحرارة (°م)</label><input id="rd-t" type="number" step="any" inputmode="decimal"></div><div class="pq-f"><label>ملاحظة</label><input id="rd-n"></div><div class="pq-f"><label>&nbsp;</label><button class="pq-btn gr sm" id="rd-ok">اضافة قياساتي</button></div></div>'
+  +'<div id="rd-list" style="margin-top:6px;font-size:13px">'+rdList(rd)+'</div>';
+ root.insertBefore(d,root.children[1]);
+ d.querySelector('#rd-ok').onclick=function(){var s=d.querySelector('#rd-s').value.trim(),tm=d.querySelector('#rd-t').value.trim(),n=d.querySelector('#rd-n').value.trim();if(!s&&!tm&&!n)return alert('اكتب قياس واحد على الاقل.');
+  var path=PQ.labPath()+'/pq_pours/'+PID+'/trucks/'+t.no;
+  PQ.getDoc(path).then(function(f){var cur=((f&&f.readings)||t.readings||[]).slice();var now=Date.now();cur.push({by:PQ.email(),byName:me.name||PQ.email(),ts:now,at:PQ.fmtTime(now),slump:s,temp:tm,note:n});
+   var rec={readings:cur};if(s&&!(f&&f.slump)&&!t.slump)rec.slump=s;if(tm&&!(f&&f.temp)&&!t.temp)rec.temp=tm;
+   return PQ.patchDoc(path,rec).then(function(){return PQ.audit('truck-reading',PID+'/'+t.no,'قياسات سيارة '+(t.plate||t.no))}).then(function(){Object.assign(t,rec);d.querySelector('#rd-list').innerHTML=rdList(cur);['#rd-s','#rd-t','#rd-n'].forEach(function(q){d.querySelector(q).value=''});var a=document.getElementById('tf-slump');if(a&&rec.slump&&!a.value)a.value=rec.slump;var b=document.getElementById('tf-temp');if(b&&rec.temp&&!b.value)b.value=rec.temp})}).catch(function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}}
+function rdList(rd){return rd.length?'<table class="pq-tbl resp"><thead><tr><th>الفني</th><th>الوقت</th><th>الهبوط</th><th>الحرارة</th><th>ملاحظة</th></tr></thead><tbody>'+rd.map(function(r){return '<tr><td data-h="الفني">'+esc(r.byName||r.by)+'</td><td data-h="الوقت">'+esc(r.at||'')+'</td><td data-h="الهبوط">'+esc(r.slump||'-')+'</td><td data-h="الحرارة">'+esc(r.temp||'-')+'</td><td data-h="ملاحظة">'+esc(r.note||'')+'</td></tr>'}).join('')+'</tbody></table>':'<span class="pq-mut">لا قياسات متسجلة لسه.</span>'}
 PQui.boot(PID?'تسجيل الصبة — ورقة الفني':'تسجيل صبة جديدة',function(m){me=m;
  PQ.seedSources().catch(function(){return[]}).then(function(ss){sources=ss;return PQ.listColl(PQ.labPath()+'/pq_sites',100)}).then(function(ss){sites=ss;return PQ.listColl(PQ.labPath()+'/pq_pours',200).catch(function(){return[]})}).then(function(ps){pours=ps;sites=sites.filter(function(s){return s.active!==false});
   if(me.role==='technician')sites=sites.filter(function(s){return PQ.inSites(s.name)});
   if(!sites.length&&!PID){root.innerHTML='<div class="pq-card"><p>مفيش مواقع متسجلة. '+(me.role==='manager'?'<a href="pq-sites.html">أضف موقعا من هنا</a> أولا.':'مدير المحطة يضيف المواقع الأول.')+'</p></div>';return}
   PQ.flush().then(processPendSets).then(loadAll).then(function(){if(PID&&!pour){root.innerHTML='<div class="pq-card"><p>الصبة غير موجودة.</p></div>';return}
    var pend=PID?(PQ.jget('cc-pq-pendtrucks',{})[PID]||[]):[];if(pend.length){pend.forEach(function(t){trucks.unshift(t)})}
-   draw();
+   draw();scanTruck();
    if(PID&&pour&&pour.status==='open')stopPoll=PQ.poll(function(){return PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000).then(function(ts){if(ts.length!==trucks.filter(function(t){return!t.offline}).length){trucks=ts.sort(function(a,b){return(b.no||0)-(a.no||0)});mergePend();drawTList()}})},15000)})})});
 })();

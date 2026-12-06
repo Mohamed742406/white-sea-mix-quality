@@ -79,7 +79,7 @@ function clearAll(){
 function add(){
  var pb=document.querySelector('header button[title="Print Settings"]');if(IS_ST){var r0=document.getElementById('s-root');if(!r0||document.getElementById('cc-example-btn'))return;var bb=document.createElement('button');bb.id='cc-example-btn';bb.type='button';bb.className='px-3 py-1.5 rounded-lg text-xs font-bold bg-primary/10 border border-primary/30 text-primary mb-3';bb.textContent='مثال تجريبي';bb.addEventListener('click',function(){fill()});r0.parentNode.insertBefore(bb,r0);var bc=document.createElement('button');bc.id='cc-clear-btn';bc.type='button';bc.className=bb.className.replace('bg-primary/10 border-primary/30 text-primary','border-border text-muted-foreground')+' mr-2';bc.textContent='مسح المدخلات';bc.addEventListener('click',function(){put(document.getElementById('s-fc'),'');put(document.getElementById('s-data'),'')});r0.parentNode.insertBefore(bc,r0);var bl=mkLock(bb);bl.className+=' mr-2';r0.parentNode.insertBefore(bl,r0);return;}
  if(!pb||document.getElementById('cc-example-btn'))return;
- var en=false;try{en=CCk.g('wsm-lang')==='en'}catch(e){}
+ var en=false;try{en=CCk.g('pq-lang')==='en'}catch(e){}
  var b=document.createElement('button');b.id='cc-example-btn';b.type='button';b.className=pb.className.replace('px-2.5','px-3');
  b.title=en?'Fill a realistic trial example':'تعبئة مثال تجريبي واقعي';
  b.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.5L4.5 19a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 9.5V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg><span class="hidden sm:inline">'+(en?'Example':'مثال تجريبي')+'</span>';

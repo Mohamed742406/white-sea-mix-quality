@@ -64,7 +64,7 @@ function build(){
  document.addEventListener('click',function(e){
   var b=e.target.closest('[data-l],[data-t]');if(!b)return;
   if(b.hasAttribute('data-l')){lw('cc-layout',b.getAttribute('data-l'));location.reload();return;}
-  var want=b.getAttribute('data-t')==='dark';if(want!==isDark()){var tb=themeBtn();if(tb)tb.click();}
+  var want=b.getAttribute('data-t')==='dark';if(want!==isDark()&&window.WSM_THEME)WSM_THEME.toggle();
   setTimeout(paintTog,50);
  });
  paintTog();

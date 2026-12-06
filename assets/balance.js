@@ -31,13 +31,13 @@ function calc(){var a=asof(),S=summary(),end=a||today(),from7=addDays(end,-6);
 var STL={ok:'تمام',low:'تحت حد التنبيه',neg:'رصيد سالب'},STC={ok:'#86efac',low:'#fcd34d',neg:'#fca5a5'};
 function mname(m){return m.name||'(بدون اسم)'}
 function mopts(sel){return '<option value="">اختر الخامة</option>'+D.materials.map(function(m){return '<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+E(mname(m))+'</option>'}).join('')}
-var SEL='background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px;min-width:110px';
+var SEL='background:var(--st-fld);color:var(--st-fldt);border:1px solid var(--st-fldb);border-radius:6px;padding:5px;min-width:110px';
 function drawBal(){var C=calc(),R=C.rows;
  $('bt').innerHTML=R.length?R.map(function(r){return '<tr><td>'+E(mname(r.m))+'</td><td>'+E(r.m.unit||'')+'</td><td>'+rnd(r.open)+'</td><td>'+rnd(r.inw)+'</td><td>'+rnd(r.adj)+'</td><td>'+rnd(r.con)+'</td><td><b>'+rnd(r.bal)+'</b></td><td>'+(isNaN(r.lim)?'—':rnd(r.lim))+'</td><td style="color:'+STC[r.st]+';font-weight:700">'+STL[r.st]+'</td><td>'+(r.days==null?'—':Math.floor(r.days*10)/10)+'</td></tr>'}).join(''):'<tr><td colspan="10" class="empty">مفيش خامات. ضيف خاماتك في صفحة الخلطات والمعدلات (أو حمّل مثال تجريبي).</td></tr>';
  var al=R.filter(function(r){return r.st!=='ok'}),h='<h3>التنبيهات</h3>';
  if(!R.length)h+='<div class="empty">مفيش خامات لحساب الرصيد.</div>';
  else if(!al.length)h+='<div style="color:#86efac">كل الخامات فوق حد التنبيه.'+(R.some(function(r){return isNaN(r.lim)})?' <span class="sm">(فيه خامات من غير حد تنبيه، مش بتتنبه.)</span>':'')+'</div>';
- else h+=al.map(function(r){return '<div style="padding:6px 0;border-bottom:1px solid #334155;color:'+STC[r.st]+'">'+(r.st==='neg'?'⛔ ':'⚠ ')+E(mname(r.m))+': '+STL[r.st]+'، الرصيد '+rnd(r.bal)+' '+E(r.m.unit||'')+(isNaN(r.lim)?'':' (الحد '+rnd(r.lim)+')')+'</div>'}).join('');
+ else h+=al.map(function(r){return '<div style="padding:6px 0;border-bottom:1px solid var(--st-line);color:'+STC[r.st]+'">'+(r.st==='neg'?'⛔ ':'⚠ ')+E(mname(r.m))+': '+STL[r.st]+'، الرصيد '+rnd(r.bal)+' '+E(r.m.unit||'')+(isNaN(r.lim)?'':' (الحد '+rnd(r.lim)+')')+'</div>'}).join('');
  if(C.missing>0)h+='<div class="sm" style="margin-top:8px;color:#fcd34d">تنبيه: '+rnd(C.missing)+' م٣ إنتاج من غير درجة محددة، مش داخل في الاستهلاك.</div>';
  $('alerts').innerHTML=h}
 function drawAdj(){var rows=D.adj.slice().sort(function(x,y){return (y.date||'').localeCompare(x.date||'')});

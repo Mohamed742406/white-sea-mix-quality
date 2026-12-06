@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Concrete Pour Report</title>
-<link rel="stylesheet" href="assets/pq.css?v=wsm13">
+<link rel="stylesheet" href="assets/pq.css?v=wsm31">
 <style>
 body{background:#e9edf3}
 .rep{max-width:820px;margin:0 auto;color:#111;font-size:12.5px;font-family:Cairo,Arial,sans-serif}
@@ -33,16 +33,17 @@ body{background:#e9edf3}
 @media print{.no-print{display:none!important}body{background:#fff}.page{margin:0;padding:10px 4px;page-break-after:always}}
 </style>
 </head><body>
+<script>window.PQ_NOBTN=1</script><script src="assets/pq-i18n.js?v=wsm31"></script><script>document.documentElement.dir="ltr";document.documentElement.lang="en"</script>
 <div class="no-print" style="max-width:820px;margin:10px auto;display:flex;gap:8px;padding:0 12px"><button class="pq-btn" onclick="window.print()">طباعة / حفظ PDF</button><button class="pq-btn ghost" onclick="history.back()">رجوع</button></div>
 <div id="rep" class="rep">Loading…</div>
 <script src="assets/brand.js"></script><script src="assets/cckeys.js"></script>
 <script src="fbconfig.js"></script>
 <script src="assets/qrcode.js"></script>
 <script src="assets/ccver.js"></script>
-<script src="assets/pq.js?v=wsm13"></script>
+<script src="assets/pq.js?v=wsm31"></script>
 <script>
 (function(){
-var params=new URLSearchParams(location.search),pid=params.get('p'),share=params.get('s'),ANON=false;
+var params=new URLSearchParams(location.search),pid=params.get('p')||params.get('id'),share=params.get('s'),ANON=false;
 var rep=document.getElementById('rep');
 function esc(s){return PQ.esc(s)}
 function num(x){return x==null?'':x}
@@ -83,7 +84,7 @@ getPour().then(function(p){
     for(var i=from;i<to&&i<trucks.length;i++){var t=trucks[i];var stt=stat[i];q+=+t.vol||0;
      var dt=(t.temp!=null&&t.tempPlant!=null)?(((+t.temp)-(+t.tempPlant)>=0?'+':'')+Math.round(((+t.temp)-(+t.tempPlant))*10)/10):'—';
      var ds=(t.slump!=null&&t.slumpPlant!=null)?(((+t.slump)-(+t.slumpPlant)>=0?'+':'')+Math.round((+t.slump)-(+t.slumpPlant))):'—';
-     s+='<tr><td>'+t.no+'</td><td>'+esc(t.plate||t.mixId||'')+(t.stopMin?'<div style="font-size:8.5px;color:#b45309">stop '+num(t.stopMin)+' min'+(t.stopReason?' · '+esc(t.stopReason):'')+'</div>':'')+'</td><td>'+fmtT(t.loadAt||t.load)+'</td><td>'+fmtT(t.arrAt||t.arr)+'</td><td>'+num(t.vol||t.qty)+'</td><td>'+num(t.temp)+(t.tempPlant!=null?'<div style="font-size:8.5px;color:#64748b">plant '+num(t.tempPlant)+' · Δ '+dt+'</div>':'')+'</td><td>'+num(t.slump)+(t.slumpPlant!=null?'<div style="font-size:8.5px;color:#64748b">plant '+num(t.slumpPlant)+' · Δ '+ds+'</div>':'')+'</td><td>'+(stt==null?'—':(stt==='ok'?'<span class="ok">Within</span>':(stt==='rej'?'<span class="out">Rejected</span>':'<span class="out">Outside</span>')))+(t.rejected&&t.rejectReason?'<div style="font-size:8.5px;color:#b91c1c">'+esc(t.rejectReason)+'</div>':'')+'</td><td>'+esc(t.cubeSet||'-')+'</td></tr>'}
+     s+='<tr><td>'+t.no+'</td><td>'+esc(t.plate||t.mixId||'')+(t.stopMin?'<div style="font-size:8.5px;color:#b45309">stop '+num(t.stopMin)+' min'+(t.stopReason?' · '+esc(t.stopReason):'')+'</div>':'')+'</td><td>'+fmtT(t.loadAt||t.load)+'</td><td>'+fmtT(t.arrAt||t.arr)+'</td><td>'+num(t.vol||t.qty)+'</td><td>'+num(t.temp)+(t.tempPlant!=null?'<div style="font-size:8.5px;color:#64748b">plant '+num(t.tempPlant)+' · Δ '+dt+'</div>':'')+'</td><td>'+num(t.slump)+(t.slumpPlant!=null?'<div style="font-size:8.5px;color:#64748b">plant '+num(t.slumpPlant)+' · Δ '+ds+'</div>':'')+'</td><td>'+(stt==null?'—':(stt==='ok'?'<span class="ok">Within</span>':(stt==='rej'?'<span class="out">Rejected</span>':'<span class="out">Outside</span>')))+(t.rejected&&t.rejectReason?'<div style="font-size:8.5px;color:#b91c1c">'+esc(t.rejectReason)+'</div>':'')+'</td><td>'+esc(t.cubeSet||'-')+(t.ticket?'<div style="font-size:8.5px;color:#166534">ticket handed to '+(t.ticket.to==='lab'?'neutral lab':'client')+(t.ticket.name?' · '+esc(t.ticket.name):'')+' · '+esc(t.ticket.at||'')+'</div>':'')+(t.readings&&t.readings.length?t.readings.map(function(r){return '<div style="font-size:8.5px;color:#334155">'+esc(r.byName||r.by||'')+' · '+esc(r.at||'')+(r.slump!==''&&r.slump!=null?' · slump '+esc(r.slump):'')+(r.temp!==''&&r.temp!=null?' · temp '+esc(r.temp):'')+(r.note?' · '+esc(r.note):'')+'</div>'}).join(''):'')+'</td></tr>'}
     return {rows:s,qty:Math.round(q*10)/10}}
    var grand=vol;
    for(var pg=0;pg<pages;pg++){var from=pg*PER,to=Math.min((pg+1)*PER,trucks.length);
