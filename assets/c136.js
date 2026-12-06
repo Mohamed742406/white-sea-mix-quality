@@ -78,17 +78,25 @@ function chipsHtml(ti){
 function chartSvg(names,series,h){
  var W=699,H=h,L=60,R=689,T=5,Bt=150,n=names.length;
  var X=function(i){return n>1?L+i*(R-L)/(n-1):L;},Y=function(v){v=Math.max(0,Math.min(100,v));return Bt-v*(Bt-T)/100;};
- var s='<svg class="recharts-surface" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:100%">';
- for(var g=0;g<=4;g++){var y=Bt-g*(Bt-T)/4;s+='<line stroke-dasharray="3 3" stroke="hsl(var(--border)/0.5)" x1="'+L+'" y1="'+y+'" x2="'+R+'" y2="'+y+'"/><text font-size="9" x="52" y="'+(y+3)+'" text-anchor="end" fill="#666">'+(g*25)+'%</text>';}
- names.forEach(function(nm,i){s+='<line stroke-dasharray="3 3" stroke="hsl(var(--border)/0.5)" x1="'+X(i)+'" y1="'+T+'" x2="'+X(i)+'" y2="'+Bt+'"/><text font-size="9" x="'+X(i)+'" y="'+(Bt+12)+'" text-anchor="middle" fill="#666">'+nm+'</text>';});
+ var s='<svg class="recharts-surface" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:100%;direction:ltr" direction="ltr">';
+ for(var g=0;g<=4;g++){var y=Bt-g*(Bt-T)/4;s+='<line stroke-dasharray="2 4" stroke="#cbd5e1" x1="'+L+'" y1="'+y+'" x2="'+R+'" y2="'+y+'"/><text font-size="10" x="52" y="'+(y+3)+'" text-anchor="end" fill="#334155">'+(g*25)+'%</text>';}
+ names.forEach(function(nm,i){s+='<line stroke-dasharray="2 4" stroke="#cbd5e1" x1="'+X(i)+'" y1="'+T+'" x2="'+X(i)+'" y2="'+Bt+'"/><text font-size="10" x="'+X(i)+'" y="'+(Bt+14)+'" text-anchor="middle" fill="#334155">'+nm+'</text>';});
  s+='<line stroke="#666" x1="'+L+'" y1="'+Bt+'" x2="'+R+'" y2="'+Bt+'"/><line stroke="#666" x1="'+L+'" y1="'+T+'" x2="'+L+'" y2="'+Bt+'"/>';
- series.forEach(function(se){var d=se.v.map(function(v,i){return (i?'L':'M')+X(i)+','+Y(v)}).join(' ');s+='<path d="'+d+'" fill="none" stroke="'+se.c+'" stroke-width="'+se.w+'"'+(se.dash?' stroke-dasharray="'+se.dash+'"':'')+'/>';});
+ series.forEach(function(se){
+  /* only sieves that have a value are drawn; the line jumps over empty ones (no invented numbers) */
+  var pts=[];se.v.forEach(function(v,i){if(typeof v==='number'&&isFinite(v))pts.push([X(i),Y(v)])});
+  if(pts.length>1)s+='<path d="'+pts.map(function(p,k){return (k?'L':'M')+p[0]+','+p[1]}).join(' ')+'" fill="none" stroke="'+se.c+'" stroke-width="'+se.w+'" stroke-linejoin="round"'+(se.dash?' stroke-dasharray="'+se.dash+'"':'')+'/>';
+  if(se.dots)pts.forEach(function(p){s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+se.dots+'" fill="#fff" stroke="'+se.c+'" stroke-width="1.5"/>'});
+ });
+ var lg=series.filter(function(se){return se.n});
+ if(lg.length){var lx=L+14;lg.forEach(function(se){s+='<line x1="'+lx+'" y1="'+(H-14)+'" x2="'+(lx+22)+'" y2="'+(H-14)+'" stroke="'+se.c+'" stroke-width="'+se.w+'"'+(se.dash?' stroke-dasharray="'+se.dash+'"':'')+'/><text font-size="10" x="'+(lx+28)+'" y="'+(H-10)+'" text-anchor="start" fill="#334155">'+se.n+'</text>';lx+=28+se.n.length*6+22;});}
  return s+'</svg>';
 }
 function legend(items){return '<ul style="padding:0;margin:0;text-align:center;font-size:9px;margin-top:-18px">'+items.map(function(it){return '<li style="display:inline-block;margin-right:10px;color:'+it[1]+'">'+it[0]+'</li>'}).join('')+'</ul>';}
+function limSeries(res,names){var rr=res.rows.slice(0,names.length);return [{n:'Max limit',c:'#dc2626',w:2,dash:'6 3',dots:3,v:rr.map(function(r){return CC.num(r.max)})},{n:'Min limit',c:'#ea7d24',w:2,dash:'6 3',dots:3,v:rr.map(function(r){return CC.num(r.min)})},{n:'% Passing',c:'#1d4ed8',w:2.75,dots:3.5,v:rr.map(function(r){return r.pass})}]}
 function curveCard(ti,res){
  var names=res.rows.slice(0,NAMES[ti].length).map(function(r){return r.name});
- var series=[{c:'hsl(var(--accent)/0.5)',w:1,v:res.rows.slice(0,names.length).map(function(r){return CC.num(r.max)})},{c:'hsl(var(--accent)/0.5)',w:1,v:res.rows.slice(0,names.length).map(function(r){return CC.num(r.min)})},{c:'hsl(var(--primary))',w:2,v:res.rows.slice(0,names.length).map(function(r){return r.pass})}];
+ var series=limSeries(res,names);
  return '<div class="glass-card p-4 mt-4" data-curve><p class="text-xs font-bold text-foreground mb-3">Gradation Curve — '+TYPES[ti].en+(ti>=4?' (user-entered limits)':'')+'</p><div class="recharts-responsive-container" style="width:100%;height:200px"><div class="recharts-wrapper" style="position:relative;width:100%;height:100%;max-height:200px;max-width:699px">'+chartSvg(names,series,200)+'</div></div></div>';
 }
 function blendTotal(){return blend.reduce(function(a,b){return a+(isFinite(b)?b:0)},0);}
@@ -143,7 +151,7 @@ function patch(){
  root.querySelector('[data-t1]').textContent='gm '+CC.fmt(res.total,2);root.querySelector('[data-t2]').textContent='gm '+CC.fmt(sumRet(res),2);
  root.querySelector('[data-chips]').innerHTML=chipsHtml(type);
  var cv=root.querySelector('[data-curve]');var names=res.rows.slice(0,NAMES[type].length).map(function(r){return r.name});
- var series=[{c:'hsl(var(--accent)/0.5)',w:1,v:res.rows.slice(0,names.length).map(function(r){return CC.num(r.max)})},{c:'hsl(var(--accent)/0.5)',w:1,v:res.rows.slice(0,names.length).map(function(r){return CC.num(r.min)})},{c:'hsl(var(--primary))',w:2,v:res.rows.slice(0,names.length).map(function(r){return r.pass})}];
+ var series=limSeries(res,names);
  cv.querySelector('.recharts-wrapper').innerHTML=chartSvg(names,series,200);
 }
 function wireTable(){
