@@ -55,19 +55,21 @@ function labPath(){return '/station_labs/'+encodeURIComponent(lab())}
 function role(){return ME&&ME.me.role||''}
 /* permission matrix (mockup r2, approved) */
 var PERM={
- registerPour:{manager:1,quality:1,technician:'sites'},
- editPour:{manager:1,quality:1,technician:'beforeApproval'},
- photos:{manager:1,quality:1,technician:'sites'},
+ registerPour:{manager:1,quality:1,technician:'sites',dispatcher:1,operator:1},
+ editPour:{manager:1,quality:1,technician:'beforeApproval',dispatcher:'beforeApproval'},
+ photos:{manager:1,quality:1,technician:'sites',dispatcher:1,operator:1},
  approvePour:{manager:1,quality:1},
  breakResults:{quality:1,manager:'view'},
  approveResults:{quality:1,manager:'view'},
- breakAlerts:{manager:1,quality:1,technician:'sitesView'},
- dashAll:{manager:1,quality:1,technician:'sitesView',consultant:'link'},
+ breakAlerts:{manager:1,quality:1,technician:'sitesView',dispatcher:1},
+ dashAll:{manager:1,quality:1,technician:'sitesView',consultant:'link',dispatcher:1},
  manageSites:{manager:1,quality:'view'},
  acceptLimits:{quality:1,manager:'view'},
  consultLinks:{manager:1,quality:1},
  manageUsers:{manager:1,quality:'view'},
  reports:{manager:1,quality:1,technician:'own',consultant:'link'},
+ truckBoard:{manager:1,quality:1,dispatcher:1,technician:'sitesView'},
+ tripSummary:{manager:1,quality:1,dispatcher:1},
  deleteRec:{manager:1}};
 function can(p){var r=role();var v=PERM[p]&&PERM[p][r];return v===1?1:(v||0)}
 function inSites(site){var m=ME&&ME.me;if(!m)return false;if(m.role==='manager'||m.role==='quality')return true;var s=m.sites||[];return s.indexOf(site)>=0}

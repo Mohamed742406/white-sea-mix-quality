@@ -3,7 +3,7 @@
 (function(){
 var root=document.getElementById('t-root');
 document.documentElement.setAttribute('dir','rtl');
-try{document.documentElement.classList.add((CCk.g('theme')||'dark')==='dark'?'dark':'light')}catch(e){document.documentElement.classList.add('dark')}
+try{if(window.WSM_THEME)WSM_THEME.apply()}catch(e){}
 function ls(k,d){try{var v=CCk.g(k);return v==null?d:JSON.parse(v)}catch(e){return d}}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
 var FIELDS=[['client','العميل*'],['project','المشروع*'],['consultant','الاستشاري*'],['ref','رقم المرجع REF'],['location','الموقع*'],['structure','المبنى / العنصر الإنشائي'],['source','المصدر / المحطة*'],['permit','رقم التصريح*'],['mix','نوع الخرسانة / رقم الخلطة'],['method','طريقة أخذ العينة*'],['tech','الفني'],['receipt','تاريخ استلام العينة','date'],['ambient','درجة حرارة الجو المحيط (°م)','number'],['cement','نوع الأسمنت*'],['cementContent','محتوى الأسمنت* (كجم/م٣)','number'],['spec28','مقاومة 28 يوم المطلوبة* (MPa)','number'],['tMin','حد أدنى لحرارة الخرسانة (°م)','number'],['tMax','حد أقصى لحرارة الخرسانة (°م)','number'],['sMin','حد أدنى للهبوط (مم)','number'],['sMax','حد أقصى للهبوط (مم)','number']];

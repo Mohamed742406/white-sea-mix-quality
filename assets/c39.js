@@ -1,6 +1,7 @@
 /* ASTM C39 compressive strength records (behaviour copied from the original by testing) */
 (function(){
-var rows=[];
+var rows=[];try{var __st=JSON.parse(CCk.g('cc-c39')||'null');if(__st&&Array.isArray(__st.rows))rows=__st.rows}catch(e){}
+var __fc0='';try{__fc0=(__st&&__st.fc)||''}catch(e){}
 var bodies=[].map.call(document.querySelectorAll('[data-section-id="compressive"] button'),function(b){return /إضافة عينة|Add sample/.test(b.textContent)?b:null}).filter(Boolean);
 var sec=document.querySelector('[data-section-id="compressive"]');
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -79,7 +80,7 @@ function chart(){var pts=rows.map(function(r){return{a:CC.num(r.age),s:sv(r)}}).
  var line=pts.map(function(p,i){return (i?'L':'M')+X(p.a)+' '+Y(p.s)}).join(' ');
  var dots=pts.map(function(p){return '<circle cx="'+X(p.a)+'" cy="'+Y(p.s)+'" r="4" fill="#f59e0b"/>'}).join('');
  return '<div class="recharts-responsive-container" style="width:100%;height:220px" data-dyn="chart"><svg viewBox="0 0 '+W+' '+H+'" width="100%" height="220" style="direction:ltr">'+g+'<path d="'+line+'" fill="none" stroke="#f59e0b" stroke-width="2"/>'+dots+'</svg></div>';}
-function saveStore(){try{CCk.s('cc-c39',JSON.stringify({rows:rows,sets:tests28(),groups:groupsLog(),at:Date.now()}));}catch(e){}}
+function saveStore(){try{CCk.s('cc-c39',JSON.stringify({rows:rows,fc:(function(){var q=sec.querySelector('input[placeholder="25"]');return q?q.value:''})(),sets:tests28(),groups:groupsLog(),at:Date.now()}));}catch(e){}}
 function render(){saveStore();
  var firstBtns=[].filter.call(sec.querySelectorAll('button'),function(b){return /إضافة عينة|Add sample/.test(b.textContent)});
  firstBtns.forEach(function(btn){
@@ -124,7 +125,7 @@ function badge(){
  var v=verdict();var b=document.createElement('span');b.setAttribute('data-badge','1');
  var c=v===null?'bg-muted/40 text-muted-foreground border-border':(v?'bg-emerald-500/10 text-emerald-500 border-emerald-500/25':'bg-destructive/10 text-destructive border-destructive/25');
  b.className='text-[9px] font-bold px-2 py-0.5 rounded-full border '+c;
- var EN=false;try{EN=CCk.g('wsm-lang')==='en'}catch(e){}b.textContent=EN?rows.filter(is28).length+' samples (28 days) — '+(v===null?'not evaluated (needs three consecutive tests, each of two or more cylinders)':(v?'✓ compliant':'✗ non-compliant')):rows.filter(is28).length+' عينة (28 يوم) — '+(v===null?'لم يُقيَّم (يلزم ثلاثة اختبارات متتالية، كل اختبار أسطوانتان أو أكثر)':(v?'✓ مطابق':'✗ غير مطابق'));host.appendChild(b);
+ var EN=false;try{EN=CCk.g('pq-lang')==='en'}catch(e){}b.textContent=EN?rows.filter(is28).length+' samples (28 days) — '+(v===null?'not evaluated (needs three consecutive tests, each of two or more cylinders)':(v?'✓ compliant':'✗ non-compliant')):rows.filter(is28).length+' عينة (28 يوم) — '+(v===null?'لم يُقيَّم (يلزم ثلاثة اختبارات متتالية، كل اختبار أسطوانتان أو أكثر)':(v?'✓ مطابق':'✗ غير مطابق'));host.appendChild(b);
 }
 function addRow(){
  var last=rows[rows.length-1];
@@ -172,8 +173,9 @@ sec.addEventListener('click',function(e){var b=e.target.closest&&e.target.closes
  var g=rows.filter(function(r){return (r.pour||'').trim()===ser&&r.cast})[0];if(!g)return;var bar=sec.querySelector('[data-g=n]'),k=Math.max(1,Math.floor(+(bar&&bar.value))||1);
  if(rows.some(function(r){return (r.pour||'').trim()===ser&&String(+r.age)===String(+v)}))return;
  for(var j=0;j<k;j++)rows.push({cast:g.cast,date:addDays(g.cast,+v),pour:ser,age:String(+v),dia:g.dia,load:'',len:'',hrs:'',mode:'',note:'',wt:''});render();});
-var fci=sec.querySelectorAll('input[placeholder="25"]');[].forEach.call(fci,function(i){i.addEventListener('input',function(){upd();});});
+var fci=sec.querySelectorAll('input[placeholder="25"]');if(__fc0)[].forEach.call(fci,function(i){i.value=__fc0});[].forEach.call(fci,function(i){i.addEventListener('input',function(){upd();saveStore();});});
 /* mirror the setup fields between the screen and the print copy */
 var setups=[].map.call(sec.querySelectorAll('input:not([type=date]),select'),function(e){return e}).filter(function(e){return !e.closest('table')&&!e.hasAttribute('data-cc-skip')&&!e.closest('[data-cc-skip]')&&!e.closest('[data-dyn-wrap]')});
 setups.forEach(function(el,i){var half=setups.length/2;var o=setups[(i+half)%setups.length];var h=function(){o.value=el.value;};el.addEventListener('input',h);el.addEventListener('change',h);});
+if(rows.length)render();
 })();

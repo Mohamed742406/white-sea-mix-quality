@@ -1,6 +1,7 @@
 /* BS EN 12390-3:2019 compressive strength of cubes. Cube area = designated size squared (clause 8, EN 12390-1 sizes 100/150/200/250/300 mm); f = F/Ac expressed to the nearest 0,1 MPa (clause 8); loading 0,6 +-0,2 MPa/s (7.2). Adapted from the C39 page. */
 (function(){
-var rows=[];
+var rows=[];try{var __st=JSON.parse(CCk.g('cc-cubes')||'null');if(__st&&Array.isArray(__st.rows))rows=__st.rows}catch(e){}
+var __fc0='';try{__fc0=(__st&&__st.fc)||''}catch(e){}
 var bodies=[].map.call(document.querySelectorAll('[data-section-id="compressive"] button'),function(b){return /إضافة عينة|Add sample/.test(b.textContent)?b:null}).filter(Boolean);
 var sec=document.querySelector('[data-section-id="compressive"]');
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -53,7 +54,7 @@ function chart(){var pts=rows.map(function(r){return{a:CC.num(r.age),s:sv(r)}}).
  var line=pts.map(function(p,i){return (i?'L':'M')+X(p.a)+' '+Y(p.s)}).join(' ');
  var dots=pts.map(function(p){return '<circle cx="'+X(p.a)+'" cy="'+Y(p.s)+'" r="4" fill="#f59e0b"/>'}).join('');
  return '<div class="recharts-responsive-container" style="width:100%;height:220px" data-dyn="chart"><svg viewBox="0 0 '+W+' '+H+'" width="100%" height="220" style="direction:ltr">'+g+'<path d="'+line+'" fill="none" stroke="#f59e0b" stroke-width="2"/>'+dots+'</svg></div>';}
-function saveStore(){try{CCk.s('cc-cubes',JSON.stringify({rows:rows,sets:tests28(),groups:groupsLog(),at:Date.now()}));}catch(e){}}
+function saveStore(){try{CCk.s('cc-cubes',JSON.stringify({rows:rows,fc:(function(){var q=sec.querySelector('input[placeholder="25"]');return q?q.value:''})(),sets:tests28(),groups:groupsLog(),at:Date.now()}));}catch(e){}}
 function render(){saveStore();
  var firstBtns=[].filter.call(sec.querySelectorAll('button'),function(b){return /إضافة عينة|Add sample/.test(b.textContent)});
  firstBtns.forEach(function(btn){
@@ -135,8 +136,9 @@ sec.addEventListener('click',function(e){var b=e.target.closest&&e.target.closes
  var g=rows.filter(function(r){return (r.pour||'').trim()===ser&&r.cast})[0];if(!g)return;var bar=sec.querySelector('[data-g=n]'),k=Math.max(1,Math.floor(+(bar&&bar.value))||1);
  if(rows.some(function(r){return (r.pour||'').trim()===ser&&String(+r.age)===String(+v)}))return;
  for(var j=0;j<k;j++)rows.push({cast:g.cast,date:addDays(g.cast,+v),pour:ser,age:String(+v),dia:g.dia,load:'',mode:'',note:'',wt:''});render();});
-var fci=sec.querySelectorAll('input[placeholder="25"]');[].forEach.call(fci,function(i){i.addEventListener('input',function(){upd();});});
+var fci=sec.querySelectorAll('input[placeholder="25"]');if(__fc0)[].forEach.call(fci,function(i){i.value=__fc0});[].forEach.call(fci,function(i){i.addEventListener('input',function(){upd();saveStore();});});
 /* mirror the setup fields between the screen and the print copy */
 var setups=[].map.call(sec.querySelectorAll('input:not([type=date]),select'),function(e){return e}).filter(function(e){return !e.closest('table')&&!e.hasAttribute('data-cc-skip')&&!e.closest('[data-cc-skip]')&&!e.closest('[data-dyn-wrap]')});
 setups.forEach(function(el,i){var half=setups.length/2;var o=setups[(i+half)%setups.length];var h=function(){o.value=el.value;};el.addEventListener('input',h);el.addEventListener('change',h);});
+if(rows.length)render();
 })();
