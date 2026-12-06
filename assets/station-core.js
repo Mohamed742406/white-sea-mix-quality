@@ -62,7 +62,7 @@ function clearDemo(D){D.cube=D.cube||{};D.cube.req=D.cube.req||{};D.cube.link=D.
  D.grades.forEach(function(g){if(g.rates)Object.keys(dm).forEach(function(k){delete g.rates[k]})});
  save(D);return true}
 function bar(D,kind,after){var el=document.getElementById('demobar');if(!el)return;
- function draw(){var dm=hasDemo(D);el.innerHTML='<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between"><span>'+(dm?'فيه بيانات مثال تجريبية معلّمة بكلمة [مثال]. مش بياناتك، وبتتمسح بزر "مسح المثال".':'عايز تجرب الصفحة؟ حمّل مثال تجريبي. هيتعلّم بكلمة [مثال] وتقدر تمسحه لوحده.')+'</span><span style="display:flex;gap:6px"><button class="btn" id="demo-load">تحميل مثال تجريبي</button>'+(dm?'<button class="btn" id="demo-clear" style="border-color:#ef4444;color:#fca5a5">مسح المثال</button>':'')+'</span></div>';
+ function draw(){var dm=hasDemo(D);el.innerHTML='<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-start"><span>'+(dm?'فيه بيانات مثال تجريبية معلّمة بكلمة [مثال]. مش بياناتك، وبتتمسح بزر "مسح المثال".':'عايز تجرب الصفحة؟ حمّل مثال تجريبي. هيتعلّم بكلمة [مثال] وتقدر تمسحه لوحده.')+'</span><span style="display:flex;gap:6px"><button class="btn" id="demo-load">تحميل مثال تجريبي</button>'+(dm?'<button class="btn" id="demo-clear" style="border-color:#ef4444;color:#fca5a5">مسح المثال</button>':'')+'</span></div>';
   el.querySelector('#demo-load').onclick=function(){if(addDemo(D,kind)){after();draw()}};
   var c=el.querySelector('#demo-clear');if(c)c.onclick=function(){if(clearDemo(D)){after();draw()}}}
  draw()}

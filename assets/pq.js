@@ -50,6 +50,7 @@ function whoAmI(force){var e=email();if(!e)return Promise.reject(new Error('not-
   if(r.status!==200)throw new Error('http '+r.status);
   var m=decDoc(r.j);m.email=e;ME={me:m,t:Date.now(),e:e};cacheSet('me:'+e,m);return m},function(err){
    var c=cacheGet('me:'+e);if(c&&netErr(err)){ME={me:c,t:Date.now(),e:e};return c}throw err})}
+function setEarly(){var e=email();if(!e||ME)return false;var c=cacheGet('me:'+e);if(!c)return false;c.email=e;ME={me:c,t:0,e:e};return true}
 function lab(){return ME&&ME.me.lab||''}
 function labPath(){return '/station_labs/'+encodeURIComponent(lab())}
 function role(){return ME&&ME.me.role||''}
@@ -165,7 +166,7 @@ function seedSources(){return listColl(labPath()+'/pq_sources',500).then(functio
  var chain=Promise.resolve();SEED_SOURCES.forEach(function(p2){chain=chain.then(function(){return createDoc(labPath()+'/pq_sources',null,{mat:p2[0],name:p2[1],at:Date.now()})})});
  return chain.then(function(){return listColl(labPath()+'/pq_sources',500)})})}
 
-window.PQ={fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,can:can,inSites:inSites,PERM:PERM,
+window.PQ={setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,can:can,inSites:inSites,PERM:PERM,
  getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,
