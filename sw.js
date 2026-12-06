@@ -1,5 +1,5 @@
 /* Offline-first shell cache: pages, assets and fonts load instantly from cache and refresh in the background. API calls always go to the network (the app queues writes when offline). */
-var CACHE='pq-shell-v18';
+var CACHE='pq-shell-v22';
 self.addEventListener('install',function(e){self.skipWaiting()});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CACHE&&k.indexOf('pq-shell')===0}).map(function(k){return caches.delete(k)}))}).then(function(){return clients.claim()}))});
 self.addEventListener('fetch',function(e){

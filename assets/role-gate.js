@@ -1,0 +1,19 @@
+/* Page gate for the lab / design pages that have no side menu of their own (and for pages opened as tabs inside another page).
+   Same keys and same role matrix as the side menu (pq-ui.js allow() / nav.js allow()), so menu and access agree.
+   Signed out = standalone use, no gate. Signed in with no known role = back to the home page. */
+(function(){
+var PAGE=(location.pathname.split('/').pop()||'');
+var K={'mix.html':'dash','bs.html':'dash','stats.html':'dash','quality.html':'dash','cubes.html':'dash','clients.html':'mgr','sync.html':'mgr','tech.html':'reg','stcubes.html':'all'};
+var k=K[PAGE];if(!k&&/^[cd]\d+\.html$/.test(PAGE))k='dash';
+if(!k||k==='all')return;
+var P={reg:{manager:1,quality:1,technician:1,dispatcher:1,operator:1},dash:{manager:1,quality:1},mgr:{manager:1,quality:1}};
+var RN={manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مراقب التوزيع',technician:'فني موقع',operator:'مشغل'};
+function run(){var role='',signed=false;
+ try{var em=((JSON.parse(CCk.g('cc_fb_auth')||'{}')||{}).e||'').toLowerCase();signed=!!em;var c=JSON.parse(localStorage.getItem('cc-pq-cache:me:'+em)||'null');role=c&&c.v&&c.v.role||''}catch(e){}
+ if(!signed)return;
+ if(!role){if(!/[?&]embed=1/.test(location.search))location.replace('pq-home.html');return}
+ if(P[k][role])return;
+ var emb=/[?&]embed=1/.test(location.search);
+ document.body.innerHTML='<div style="font-family:Cairo,system-ui,sans-serif;direction:rtl;max-width:520px;margin:60px auto;background:#fff;border:1px solid #d7deea;border-radius:14px;padding:28px;text-align:center;color:#1e293b"><div style="font-size:40px">\ud83d\udd12</div><h2>الصفحة دي مش متاحة لدورك</h2><p style="color:#64748b">دورك الحالي: <b>'+(RN[role]||role)+'</b>. الصفحة دي لأدوار تانية. لو محتاج صلاحية اطلبها من مدير المحطة.</p>'+(emb?'':'<a href="pq-home.html" style="display:inline-block;background:#1e3a5f;color:#fff;border-radius:8px;padding:9px 18px;text-decoration:none;font-weight:700">الرجوع للرئيسية</a>')+'</div>';
+ document.body.style.background='#eef1f6';document.body.style.display='block'}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run()})();

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Concrete Pour Report</title>
-<link rel="stylesheet" href="assets/pq.css?v=wsm34">
+<link rel="stylesheet" href="assets/pq.css?v=wsm38">
 <style>
 body{background:#e9edf3}
 .rep{max-width:820px;margin:0 auto;color:#111;font-size:12.5px;font-family:Cairo,Arial,sans-serif}
@@ -33,14 +33,14 @@ body{background:#e9edf3}
 @media print{.no-print{display:none!important}body{background:#fff}.page{margin:0;padding:10px 4px;page-break-after:always}}
 </style>
 </head><body>
-<script>window.PQ_NOBTN=1</script><script src="assets/pq-i18n.js?v=wsm34"></script><script>document.documentElement.dir="ltr";document.documentElement.lang="en"</script>
+<script>window.PQ_NOBTN=1</script><script src="assets/pq-i18n.js?v=wsm38"></script><script>document.documentElement.dir="ltr";document.documentElement.lang="en"</script>
 <div class="no-print" style="max-width:820px;margin:10px auto;display:flex;gap:8px;padding:0 12px"><button class="pq-btn" onclick="window.print()">طباعة / حفظ PDF</button><button class="pq-btn ghost" onclick="history.back()">رجوع</button></div>
 <div id="rep" class="rep">Loading…</div>
 <script src="assets/brand.js"></script><script src="assets/cckeys.js"></script>
 <script src="fbconfig.js"></script>
 <script src="assets/qrcode.js"></script>
 <script src="assets/ccver.js"></script>
-<script src="assets/pq.js?v=wsm34"></script>
+<script src="assets/pq.js?v=wsm38"></script>
 <script>
 (function(){
 var params=new URLSearchParams(location.search),pid=params.get('p')||params.get('id'),share=params.get('s'),ANON=false;
@@ -78,7 +78,7 @@ getPour().then(function(p){
    /* page 1: header + meta + summary + first trucks */
    h+='<div class="page">'+head();
    h+='<div style="border-top:2.5px solid #1e3a5f;margin:10px 0 0"></div><div class="kv">'
-    +[['STRUCTURAL ELEMENT',esc(f.structure||p.element||'—')],['POUR DATE',fmtD(p.date)],['POUR ID',rno],['SITE / PLANT',esc(p.site||(site&&site.name)||'—')],['CONCRETE TYPE / MIX',esc(f.mix||'—')],['REQUIRED STRENGTH','fcu '+esc(f.spec28||st.minStrength||'—')+' MPa (project spec)'],['TECHNICIAN',esc(((p.techs||[]).map(function(t){return(p.techNames&&p.techNames[t])||t.split('@')[0]}).join('، '))||'—')],['WEATHER',esc(f.weather||(f.ambient?'Clear · '+f.ambient+'°C':'—'))]].map(function(x){return '<div><div class="l">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>'}).join('')+'</div>';
+    +[['CLIENT',esc(f.client||(site&&site.client)||'')||'<span style="display:inline-block;min-width:160px;border-bottom:1px solid #000">&nbsp;</span>'],['STRUCTURAL ELEMENT',esc(f.structure||p.element||'—')],['POUR DATE',fmtD(p.date)],['POUR ID',rno],['SITE / PLANT',esc(p.site||(site&&site.name)||'—')],['CONCRETE TYPE / MIX',esc(f.mix||'—')],['REQUIRED STRENGTH','fcu '+esc(f.spec28||st.minStrength||'—')+' MPa (project spec)'],['TECHNICIAN',esc(((p.techs||[]).map(function(t){return(p.techNames&&p.techNames[t])||t.split('@')[0]}).join('، '))||'—')],['WEATHER',esc(f.weather||(f.ambient?'Clear · '+f.ambient+'°C':'—'))]].map(function(x){return '<div><div class="l">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>'}).join('')+'</div>';
    h+='<div class="band">POUR SUMMARY</div><div class="sums">'+[[trucks.length,'TRUCKS'],[vol,'TOTAL QTY (m³)'],[trucks.length?(Math.round(vol/trucks.length*100)/100):'—','AVG QTY / TRUCK (m³)'],[avgt,'AVG TEMP (°C)'],[avgs,'AVG SLUMP (MM)'],[within,'TRUCKS WITHIN LIMITS'],[out,'TRUCKS OUTSIDE LIMITS'],[rej,'TRUCKS REJECTED'],[sets.length,'CUBE SETS TAKEN'],[span,'POUR START – END']].map(function(x){return '<div class="b"><div class="n">'+x[0]+'</div><div class="t">'+x[1]+'</div></div>'}).join('')+'</div>';
    function truckRows(from,to){var s='';var q=0;
     for(var i=from;i<to&&i<trucks.length;i++){var t=trucks[i];var stt=stat[i];q+=+t.vol||0;
@@ -125,7 +125,7 @@ getPour().then(function(p){
    h+=foot(totalPages,totalPages)+'</div>';
    rep.innerHTML=h;
    var url=location.origin+location.pathname+'?p='+encodeURIComponent(pid);
-   CCVer.wrap(url).then(function(w){var boxes=rep.querySelectorAll('.rep-qr');if(boxes.length&&window.qrcode){var q=qrcode(0,'M');q.addData(w);q.make();var img=q.createImgTag(3);[].forEach.call(boxes,function(box){box.innerHTML=img;box.title='Scan to verify'})}}).catch(function(){});
+   (function(){function drawQr(w){try{var boxes=rep.querySelectorAll('.rep-qr');if(boxes.length&&window.qrcode){var q=qrcode(0,'M');q.addData(w);q.make();var img=q.createImgTag(3);[].forEach.call(boxes,function(box){box.innerHTML=img;box.title='Scan to verify'})}}catch(e){}}var r=null;try{r=window.CCVer&&CCVer.wrap?CCVer.wrap(url):null}catch(e){}if(r&&typeof r.then==='function')r.then(drawQr).catch(function(){});else drawQr(url)})();
   })})}).catch(function(e){rep.innerHTML='<div class="pq-note red" style="margin:20px">'+esc(e.message||e)+'</div>'});
 })();
 </script>
