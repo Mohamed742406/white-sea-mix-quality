@@ -1,3 +1,4 @@
+window.wsmBack=window.wsmBack||function(f){var r=document.referrer;if(history.length>1&&r&&r.indexOf(location.origin)===0)history.back();else location.href=f||'pq-home.html'};
 /* Shared paper-print helpers for the plant's official forms (SMC-PR-08-F16..F23) and the loading ticket.
    Always light (these print on paper). Plant name/logo from assets/brand.js; address/phone come from
    plant settings (pq_meta/settings -> plantAddr/plantPhone), cached in localStorage 'pq-plant-info'
@@ -12,7 +13,7 @@ var CSS=''
 +'.fp-tools select,.fp-tools input{border:1px solid #cbd5e1;border-radius:7px;padding:6px 8px;font:13px Cairo,system-ui;background:#fff}'
 +'.fp-tools .lb{font-size:12px;color:#475569;font-weight:700}'
 +'.fp-page{background:#fff;margin:8px auto 18px;padding:10mm 9mm;box-shadow:0 3px 18px rgba(0,0,0,.16);width:210mm;min-height:280mm;position:relative}'
-+'.fp-page.land{width:297mm;min-height:200mm}'
++'.fp-page.land{width:297mm;min-height:200mm}.fp-page{direction:rtl}'
 +'.fp-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:2.5px solid #1e3a5f;padding-bottom:6px}'
 +'.fp-hd .co{display:flex;gap:10px;align-items:center}'
 +'.fp-hd .co img{height:52px;border-radius:6px;background:#fff}'
@@ -44,7 +45,7 @@ var CSS=''
 +'.fp-mono{font-family:"Courier New",monospace;font-weight:700}'
 +'@media screen and (max-width:760px){.fp-page{zoom:.42}.fp-page.land{zoom:.38}}'
 +'@media print{.fp-tools,.no-print{display:none!important}body{background:#fff}.fp-page{margin:0;box-shadow:none;width:auto;min-height:0;page-break-after:always}.fp-page:last-child{page-break-after:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4 portrait;margin:8mm}.fp-page.land{size:A4 landscape}}'
-+'@media print{.fp-page.land{page:land}}@page land{size:A4 landscape}';
++'@media print{.fp-page.land{page:land;width:auto;min-height:0}.fp-page{overflow:hidden}}@page land{size:A4 landscape}';
 function ensure(){if(document.getElementById('fp-css'))return;var st=document.createElement('style');st.id='fp-css';st.textContent=CSS;document.head.appendChild(st)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function cacheInfo(o){try{var c=JSON.parse(localStorage.getItem('pq-plant-info')||'{}');if(o)Object.keys(o).forEach(function(k){if(o[k]!==undefined)c[k]=o[k]});localStorage.setItem('pq-plant-info',JSON.stringify(c))}catch(e){}}
@@ -61,6 +62,8 @@ function head(o){ensure();o=o||[];return info().then(function(i){
  h+='<div class="fp-code"><b>'+(o.code?'SMC-PR-08-F'+esc(o.code):esc(o.codeText||''))+'</b><small>'+esc(o.codeTitle||'')+'</small></div></div>';
  return h})}
 function sig(roles,cols){var h='<div class="fp-sig" style="grid-template-columns:repeat('+(cols||roles.length)+',1fr)">';roles.forEach(function(r){h+='<div><b>'+esc(r)+'</b><div>الاسم: </div><div class="ln" style="margin-top:12px">التوقيع والتاريخ</div></div>'});return h+'</div>'}
-function tools(inner){return '<div class="fp-tools no-print"><button class="p" onclick="window.print()">طباعة / حفظ PDF</button><button onclick="history.back()">رجوع</button>'+(inner||'')+'</div>'}
-window.FP={ensure:ensure,esc:esc,info:info,head:head,sig:sig,tools:tools,cacheInfo:cacheInfo};
+window.wsmPrint=function(){var p=window.__printParts;if(window.PQ&&PQ.printAs&&p&&p.length)PQ.printAs(p);else{var po=window.PQ&&PQ.printOnly;if(po)po(true);var dn=0;function bk(){if(dn)return;dn=1;if(po)po(false);window.removeEventListener('afterprint',bk)}window.addEventListener('afterprint',bk);window.print();setTimeout(bk,1500)}};
+function pbar(id){return '<div class="fp-tools no-print"><button class="p" onclick="wsmPrint()">طباعة / حفظ PDF</button><button onclick="document.getElementById(\''+id+'\').innerHTML=\'\'">إغلاق المعاينة</button></div>'}
+function tools(inner){return '<div class="fp-tools no-print"><button class="p" onclick="wsmPrint()">طباعة / حفظ PDF</button><button onclick="wsmBack()">رجوع</button>'+(inner||'')+'</div>'}
+window.FP={pbar:pbar,ensure:ensure,esc:esc,info:info,head:head,sig:sig,tools:tools,cacheInfo:cacheInfo};
 })();

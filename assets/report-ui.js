@@ -22,7 +22,7 @@ window.CC_report=function(opts){opts=opts||{};var tx=T[L()],style=ls('cc-style',
    +'<label style="display:flex;gap:6px;align-items:center;margin:10px 0;cursor:pointer;font-weight:700"><input id=rn type=checkbox data-cc-skip '+(ls('cc-hideno','0')==='1'?'':'checked')+'>'+tx.hideno+'</label>'
    +'<div style="font-weight:700;margin:12px 0 4px">'+tx.sig+'</div><div id=rg></div>'
    +'<div style="font-weight:700;margin:12px 0 4px">'+tx.rem+'</div><textarea id=rr rows=3 style="width:100%;border:1px solid #bbb;border-radius:6px;padding:6px;font:inherit"></textarea>'
-   +'<button id=rqd type=button style="width:100%;margin-top:10px;background:#0f766e;color:#fff;border:0;border-radius:8px;padding:9px;font-weight:700;cursor:pointer">⬇ تحميل الكيو ار كصورة (PNG)</button>'
+   +'<button id=rqd type=button style="width:100%;margin-top:10px;background:#0f766e;color:#fff;border:0;border-radius:8px;padding:9px;font-weight:700;cursor:pointer">⬇ تحميل رمز QR كصورة (PNG)</button>'
    +'<div style="margin-top:6px;display:flex;gap:6px;align-items:flex-start"><div id=rq data-cc-skip style="flex:1;font-size:12px;color:#444;font-weight:700"></div><button id=rqs type=button title="QR settings" style="background:#eee;border:0;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:15px">⚙</button></div>'
    +'<div style="display:flex;gap:8px;margin-top:12px"><button id=rp style="flex:1;background:#2563eb;color:#fff;border:0;border-radius:8px;padding:9px;font-weight:700;cursor:pointer">'+tx.print+'</button><button id=rc style="background:#eee;border:0;border-radius:8px;padding:9px 12px;cursor:pointer">'+tx.close+'</button></div></div>'
    +'<iframe id=rf style="width:100%;height:100%;border:0;background:#e8ecf0"></iframe></div>';

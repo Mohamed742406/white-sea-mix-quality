@@ -35,13 +35,13 @@ function totals(){var cols=tk.mats.length,n=num(tk.batches)||0;var act=[],tar=[]
  var dif=act.map(function(a,i){return(a!=null&&tar[i]!=null)?a-tar[i]:null});
  var tol=dif.map(function(d,i){return(d!=null&&tar[i])?d*100/tar[i]:null});
  return{act:act,tar:tar,dif:dif,tol:tol}}
-function drawPick(){var h='<div class="pq-card"><h2>تذكرة التحميل</h2><p class="pq-mut">التذكرة بتتعمل لكل عربية: اختار الصبة ثم العربية. الهدف لكل باتش بيتجاب من صفحة «الخلطات والمعدلات» حسب كود الخلطة، والفعلي بتكتبه من شاشة الخلاطة. التذكرة بتتحفظ على العربية وبتظهر للفني في اللوحة الحية، وعليها QR بيفتح العربية مباشرة.</p>';
+function drawPick(){var h='<div class="pq-card"><h2>تذكرة التحميل</h2><p class="pq-mut">التذكرة تُنشأ لكل خلاطة: اختر الصبة ثم الخلاطة. الهدف لكل باتش يُجلب من صفحة «الخلطات والمعدلات» حسب كود الخلطة، والفعلي تكتبه من شاشة الخلاطة. التذكرة تُحفظ على الخلاطة وتظهر للفني في اللوحة الحية، وعليها QR يفتح الخلاطة مباشرة.</p>';
  if(!pours.length){h+='<p class="pq-mut">لا صبات مسجلة.</p>'}
  h+='<div class="pq-grid c3">'+pours.map(function(p){return '<button class="pq-btn ghost sm" data-p="'+p._id+'" style="text-align:right"><b>'+esc(p.disp||p._id)+'</b> · '+esc(p.site||'')+'<br><span class="pq-mut">'+esc(p.date||'')+' · '+esc((p.f&&p.f.client)||'')+'</span></button>'}).join('')+'</div></div>';
  root.innerHTML=h;
  [].forEach.call(root.querySelectorAll('[data-p]'),function(b){b.onclick=function(){curP=pours.filter(function(x){return x._id===b.dataset.p})[0];loadTrucks(curP).then(drawTrucks)}})}
-function drawTrucks(){var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">صبة '+esc(curP.disp||curP._id)+' — اختار العربية</h2><button class="pq-btn ghost sm" id="bk">رجوع</button></div>';
- if(!trucks.length)h+='<p class="pq-mut" style="margin-top:8px">لا عربيات مسجلة على الصبة دي.</p>';
+function drawTrucks(){var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">صبة '+esc(curP.disp||curP._id)+' — اختر الخلاطة</h2><button class="pq-btn ghost sm" id="bk">رجوع</button></div>';
+ if(!trucks.length)h+='<p class="pq-mut" style="margin-top:8px">لا توجد خلاطات مسجلة على هذه الصبة.</p>';
  h+='<div class="pq-grid c3" style="margin-top:8px">'+trucks.map(function(t){return '<button class="pq-btn ghost sm" data-t="'+t.no+'" style="text-align:right"><b>#'+esc(t.no)+' · '+esc(t.plate||'')+'</b><br><span class="pq-mut">'+esc(t.qty||'')+' م³ · '+esc(t.mixId||(curP.f&&curP.f.mix)||'')+(t.loadTicket?' · تذكرة محفوظة':'')+'</span></button>'}).join('')+'</div></div>';
  root.innerHTML=h;
  root.querySelector('#bk').onclick=drawPick;
@@ -51,13 +51,13 @@ function drawTrucks(){var h='<div class="pq-card"><div style="display:flex;justi
   drawForm()}})}
 function drawForm(){var n=num(tk.batches)||0,T=totals();
  var canE=PQ.can('registerPour')===1;
- var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">تذكرة تحميل — عربية #'+esc(curT.no)+' · '+esc(curT.plate||'')+'</h2><button class="pq-btn ghost sm" id="bk2">رجوع</button></div>';
+ var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">تذكرة تحميل — خلاطة #'+esc(curT.no)+' · '+esc(curT.plate||'')+'</h2><button class="pq-btn ghost sm" id="bk2">رجوع</button></div>';
  h+='<div class="pq-grid c4" style="margin-top:8px"><div class="pq-f"><label>رقم التذكرة</label><input id="lt-no" value="'+esc(tk.no||'')+'" '+(canE?'':'disabled')+'></div>'
   +'<div class="pq-f"><label>سعة الخلاطة للباتش (م³)</label><input id="lt-vol" type="number" step="any" inputmode="decimal" value="'+esc(tk.vol)+'" '+(canE?'':'disabled')+'></div>'
   +'<div class="pq-f"><label>عدد الباتشات</label><input id="lt-b" type="number" step="1" inputmode="numeric" value="'+esc(tk.batches)+'" '+(canE?'':'disabled')+'></div>'
   +'<div class="pq-f"><label>الكمية/باتش (تلقائي)</label><input readonly class="ro" value="'+(num(tk.vol)||'')+'"></div></div>';
- h+='<div class="pq-mut" style="margin:4px 0 8px">الخلطة: <b>'+esc(curT.mixId||(curP.f&&curP.f.mix)||'—')+'</b>'+(gradeOf(curT.mixId||(curP.f&&curP.f.mix))?'':' — الكود مش موجود في «الخلطات والمعدلات»، اكتب الهدف يدوي')+'. الكمية: '+esc(curT.qty||'—')+' م³ · السائق: '+esc(curT.driver||'—')+'</div>';
- if(!tk.mats.length){h+='<p class="pq-mut">لا خامات معرفة في صفحة المحطة. عرّف الخامات والمعدلات الأول.</p>'}
+ h+='<div class="pq-mut" style="margin:4px 0 8px">الخلطة: <b>'+esc(curT.mixId||(curP.f&&curP.f.mix)||'—')+'</b>'+(gradeOf(curT.mixId||(curP.f&&curP.f.mix))?'':' — الكود غير موجود في «الخلطات والمعدلات»، اكتب الهدف يدويا')+'. الكمية: '+esc(curT.qty||'—')+' م³ · السائق: '+esc(curT.driver||'—')+'</div>';
+ if(!tk.mats.length){h+='<p class="pq-mut">لا خامات معرفة في صفحة المحطة. عرّف الخامات والمعدلات أولا.</p>'}
  else{
   h+='<div class="pq-tw"><table class="pq-tbl"><thead><tr><th>Batches</th>'+tk.mats.map(function(m){return '<th>'+esc(m.name)+'</th>'}).join('')+'</tr></thead><tbody>';
   h+='<tr><td data-h="Batches"><b>0</b><div class="pq-mut" style="font-size:10px">هدف/باتش</div></td>'+tk.mats.map(function(m,i){return '<td>'+(canE?'<input class="tbl-in" data-tar="'+i+'" type="number" step="any" value="'+esc(tk.tar[i])+'">':esc(tk.tar[i]||'—'))+'</td>'}).join('')+'</tr>';
@@ -69,7 +69,7 @@ function drawForm(){var n=num(tk.batches)||0,T=totals();
   h+='</tbody></table></div>';
  }
  h+='<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">'+(canE?'<button class="pq-btn gr sm" id="lt-save">حفظ التذكرة</button>':'')+'<button class="pq-btn sm" id="lt-print">معاينة الطباعة</button></div>';
- h+='<div class="pq-mut" style="margin-top:6px">الطباعة بنفس شكل ورقة المحطة: بيانات العميل والخلطة والعربية والسائق، وجدول الباتشات ACT / TAR / DIF / Tole%‎، وQR يفتح العربية في اللوحة الحية لتأكيد الوصول.</div></div>';
+ h+='<div class="pq-mut" style="margin-top:6px">الطباعة بنفس شكل ورقة المحطة: بيانات العميل والخلطة والخلاطة والسائق، وجدول الباتشات ACT / TAR / DIF / Tole%‎، وQR يفتح الخلاطة في اللوحة الحية لتأكيد الوصول.</div></div>';
  h+='<div id="lt-paper"></div>';
  root.innerHTML=h;
  root.querySelector('#bk2').onclick=function(){loadTrucks(curP).then(drawTrucks)};
@@ -79,13 +79,13 @@ function drawForm(){var n=num(tk.batches)||0,T=totals();
   [].forEach.call(root.querySelectorAll('[data-tar]'),function(inp){inp.onchange=function(){tk.tar[+inp.dataset.tar]=inp.value;drawForm()}});
   [].forEach.call(root.querySelectorAll('[data-act]'),function(inp){inp.onchange=function(){var p=inp.dataset.act.split(':');tk.act[p[0]][+p[1]]=inp.value;drawForm()}});
   root.querySelector('#lt-save').onclick=function(){collect();var rec={loadTicket:Object.assign({},tk,{by:PQ.email(),byName:(me&&me.name)||PQ.email(),at:Date.now()})};
-   PQ.patchDoc(PQ.labPath()+'/pq_pours/'+curP._id+'/trucks/'+curT.no,rec).then(function(){return PQ.audit('load-ticket',curP._id+'/'+curT.no,'تذكرة تحميل عربية '+(curT.plate||curT.no)+' ('+(curP.disp||curP._id)+')')}).then(function(){curT.loadTicket=rec.loadTicket;alert('اتحفظت التذكرة.')},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}}
+   PQ.patchDoc(PQ.labPath()+'/pq_pours/'+curP._id+'/trucks/'+curT.no,rec).then(function(){return PQ.audit('load-ticket',curP._id+'/'+curT.no,'تذكرة تحميل خلاطة '+(curT.plate||curT.no)+' ('+(curP.disp||curP._id)+')')}).then(function(){curT.loadTicket=rec.loadTicket;alert('حُفظت التذكرة.')},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}}
  root.querySelector('#lt-print').onclick=function(){collect();renderPaper()}
  function collect(){if(!canE)return;var v=root.querySelector('#lt-vol'),b=root.querySelector('#lt-b'),no=root.querySelector('#lt-no');if(v)tk.vol=v.value;if(b)tk.batches=b.value;if(no)tk.no=no.value;
   [].forEach.call(root.querySelectorAll('[data-tar]'),function(inp){tk.tar[+inp.dataset.tar]=inp.value});
   [].forEach.call(root.querySelectorAll('[data-act]'),function(inp){var p=inp.dataset.act.split(':');tk.act[p[0]][+p[1]]=inp.value});ensureShape()}
 }
-function renderPaper(){var n=num(tk.batches)||0,T=totals(),qB=num(tk.vol);
+function renderPaper(){var n=num(tk.batches)||0,T=totals(),qB=num(tk.vol);window.__printParts=[String(curP.disp||curP._id)+'-'+curT.no,(curP.f&&curP.f.client)||'','تذكرة تحميل'];
  FP.head({code:'',codeText:'LOADING TICKET',codeTitle:'تذكرة تحميل'}).then(function(hd){
  var now=new Date();var dt=now.getDate()+'-'+(now.getMonth()+1)+'-'+now.getFullYear();
  var tm=('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2)+':'+('0'+now.getSeconds()).slice(-2);
@@ -112,7 +112,7 @@ function renderPaper(){var n=num(tk.batches)||0,T=totals(),qB=num(tk.vol);
  h+='</tbody></table>';
  h+='<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px"><div><div style="font-size:11px;color:#475569">رقم التذكرة</div><div class="fp-mono" style="font-size:16px">'+esc(tk.no||'—')+'</div></div><div style="text-align:center"><div id="lt-qr"></div><div style="font-size:9.5px;color:#475569;margin-top:2px">امسح لتأكيد الوصول وفتح سجل الصبة</div></div></div>';
  h+='<div class="fp-ft"><span>White Sea Mix</span><span>تذكرة تحميل</span><span>'+dt+' '+tm+'</span></div></div>';
- document.getElementById('lt-paper').innerHTML=h;
+ document.getElementById('lt-paper').innerHTML=FP.pbar('lt-paper')+h;
  if(window.qrcode){try{var q=qrcode(0,'M');q.addData(url);q.make();document.getElementById('lt-qr').innerHTML=q.createImgTag(3)}catch(e){}}
  document.getElementById('lt-paper').scrollIntoView({behavior:'smooth'})})}
 PQui.boot('تذكرة التحميل',function(m){me=m;

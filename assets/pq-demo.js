@@ -10,7 +10,7 @@ function plan(){
  var P=[];function add(path,f){P.push({path:path,f:f})}
  add(L+'/pq_sites/demo-site1',{name:'موقع تجريبي 1',project:'مشروع تجريبي 1',client:'عميل تجريبي',consultant:'استشاري تجريبي',prefix:'DM',active:true,demo:true});
  add(L+'/pq_sites/demo-site2',{name:'موقع تجريبي 2',project:'مشروع تجريبي 2',client:'عميل تجريبي 2',consultant:'',prefix:'DN',active:true,demo:true});
- var f1={client:'عميل تجريبي',project:'مشروع تجريبي 1',consultant:'استشاري تجريبي',ref:'REF-DEMO',structure:'سقف الدور الثالث',source:'المحطة',permit:'PM-DEMO',mix:'C40 / MX-DEMO',method:'سكوب من العربية',receipt:d0,ambient:33,cement:'OPC',cementContent:380,spec28:40,tMin:25,tMax:35,sMin:100,sMax:140};
+ var f1={client:'عميل تجريبي',project:'مشروع تجريبي 1',consultant:'استشاري تجريبي',ref:'REF-DEMO',structure:'سقف الدور الثالث',source:'المحطة',permit:'PM-DEMO',mix:'C40 / MX-DEMO',method:'سكوب من الخلاطة',receipt:d0,ambient:33,cement:'OPC',cementContent:380,spec28:40,tMin:25,tMax:35,sMin:100,sMax:140};
  var f2=Object.assign({},f1,{structure:'أعمدة البدروم',mix:'C35 / MX-DEMO2',receipt:dm28,cementContent:360,spec28:35,ambient:30});
  add(L+'/pq_pours/demo-pourA',{pourId:'DM-0001',disp:'DM-0001',date:d0,siteId:'demo-site1',site:'موقع تجريبي 1',project:'مشروع تجريبي 1',status:'open',remarks:'',plannedVol:45,createdAt:N,createdBy:me,createdByName:nm,techs:[me],techNames:(function(){var o={};o[me]=nm;return o})(),truckCount:4,totalQty:36,code:cA,codeSeq:2,codeYear:yr,agesPlan:{3:3,7:3,28:3},f:f1,demo:true});
  add(L+'/pq_pours/demo-pourB',{pourId:'DM-0000',disp:'DM-0000',date:dm28,siteId:'demo-site1',site:'موقع تجريبي 1',project:'مشروع تجريبي 1',status:'approved',remarks:'',createdAt:N-28*D,createdBy:me,createdByName:nm,truckCount:4,totalQty:30,code:cB,codeSeq:1,codeYear:yr,agesPlan:{28:3},f:f2,demo:true});
@@ -29,7 +29,7 @@ function plan(){
  SA.forEach(function(s){var id=s.id;delete s.id;s.demo=true;var p=L+'/pq_pours/demo-pourA/sets/'+id;add(p,s);
   cubes(p,id==='sA1'?[{n:1,mpa:31.5,weight:8.12,loadKn:709},{n:2,mpa:32.4,weight:8.2,loadKn:729},{n:3,mpa:30.9,weight:8.08,loadKn:695}]:[{n:1},{n:2},{n:3}])});
  SB.forEach(function(s){var id=s.id;delete s.id;s.demo=true;var p=L+'/pq_pours/demo-pourB/sets/'+id;add(p,s);cubes(p,[{n:1,mpa:36.5,weight:8.1,loadKn:821},{n:2,mpa:37.2,weight:8.15,loadKn:837},{n:3,mpa:35.8,weight:8.05,loadKn:806}])});
- [{site:'موقع تجريبي 1',date:d0,type:'تأخير التوريد',status:'مفتوحة',text:'تأخير 45 دقيقة عن ميعاد وصول العربية الثالثة'},{site:'موقع تجريبي 1',date:dm1,type:'جودة الخرسانة',status:'قيد المعالجة',text:'ملاحظة استشاري على نعومة السطح بعد الفك'},{site:'موقع تجريبي 2',date:dm3,type:'أخرى',status:'مغلقة',text:'طلب تغيير ميعاد التوريد الصباحي'}].forEach(function(c,i){c.byName=nm;c.demo=true;add(L+'/pq_complaints/demo-c'+i,c)});
+ [{site:'موقع تجريبي 1',date:d0,type:'تأخير التوريد',status:'مفتوحة',text:'تأخير 45 دقيقة عن موعد وصول الخلاطة الثالثة'},{site:'موقع تجريبي 1',date:dm1,type:'جودة الخرسانة',status:'قيد المعالجة',text:'ملاحظة استشاري على نعومة السطح بعد الفك'},{site:'موقع تجريبي 2',date:dm3,type:'أخرى',status:'مغلقة',text:'طلب تغيير موعد التوريد الصباحي'}].forEach(function(c,i){c.byName=nm;c.demo=true;add(L+'/pq_complaints/demo-c'+i,c)});
  [{mat:'أسمنت',per:'يومي',date:d0,test:'القوام القياسي',result:27.5,limitMin:25,limitMax:30,note:''},{mat:'مياه',per:'شهري',date:dm1,test:'كلوريد المياه',result:420,limitMin:'',limitMax:500,note:'عينة خزان المحطة'},{mat:'إضافات',per:'يومي',date:d0,test:'نسبة الجرعة',result:1.2,limitMin:0.8,limitMax:1.0,note:'مراجعة المورد'}].forEach(function(m,i){m.byName=nm;m.demo=true;add(L+'/pq_mtests/demo-m'+i,m)});
  return P}
 function isDemoPath(p){return /\/(pq_sites|pq_pours|pq_complaints|pq_mtests)\/demo-[A-Za-z0-9]+(\/|$)/.test(p)}
@@ -41,14 +41,14 @@ function clear(){var P=plan().filter(function(x){return isDemoPath(x.path)}).rev
 function card(root,me){
  if(me.role!=='manager')return;
  var w=document.createElement('div');w.className='pq-card';w.style.marginTop='14px';
- w.innerHTML='<h3 style="margin:0 0 6px">بيانات تجريبية (ديمو)</h3><p class="pq-mut" style="margin:0 0 10px">للتجربة فقط: بيحمّل مواقع وصبة وعينات وشكاوى واختبارات مواد تجريبية، وبزر المسح بيتشال بتاعه هو بس. بياناتك الحقيقية مش بتتمس.</p><div id="dm-st" class="pq-mut" style="margin-bottom:8px"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pq-btn gr" id="dm-load">تحميل الديمو</button><button class="pq-btn ghost" id="dm-clear">مسح الديمو</button></div>';
+ w.innerHTML='<h3 style="margin:0 0 6px">بيانات تجريبية (ديمو)</h3><p class="pq-mut" style="margin:0 0 10px">للتجربة فقط: يحمّل مواقع وصبة وعينات وشكاوى واختبارات مواد تجريبية، وزر المسح يزيل الخاص به فقط. بياناتك الحقيقية لا تُمسّ.</p><div id="dm-st" class="pq-mut" style="margin-bottom:8px"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pq-btn gr" id="dm-load">تحميل الديمو</button><button class="pq-btn ghost" id="dm-clear">مسح الديمو</button></div>';
  root.appendChild(w);
  var st=w.querySelector('#dm-st'),bl=w.querySelector('#dm-load'),bc=w.querySelector('#dm-clear');
- function refresh(){loaded().then(function(on){st.textContent=on?'الديمو محمّل حاليا.':'الديمو غير محمّل، النظام نضيف.';bl.disabled=on;bc.disabled=!on})}
+ function refresh(){loaded().then(function(on){st.textContent=on?'الديمو محمّل حاليا.':'الديمو غير محمّل، النظام فارغ.';bl.disabled=on;bc.disabled=!on})}
  function busy(t){st.textContent=t;bl.disabled=true;bc.disabled=true}
- function guard(){if(!navigator.onLine){alert('لازم اتصال بالانترنت.');return false}return true}
+ function guard(){if(!navigator.onLine){alert('يجب اتصال بالإنترنت.');return false}return true}
  bl.onclick=function(){if(!guard())return;busy('جاري التحميل...');load().then(function(){location.reload()},function(e){alert('فشل التحميل: '+(e&&e.message||e));refresh()})};
- bc.onclick=function(){if(!guard())return;if(!confirm('مسح كل البيانات التجريبية؟ بياناتك الحقيقية مش هتتأثر.'))return;busy('جاري المسح...');clear().then(function(){location.reload()},function(e){alert('فشل المسح: '+(e&&e.message||e));refresh()})};
+ bc.onclick=function(){if(!guard())return;if(!confirm('مسح كل البيانات التجريبية؟ بياناتك الحقيقية لن تتأثر.'))return;busy('جاري المسح...');clear().then(function(){location.reload()},function(e){alert('فشل المسح: '+(e&&e.message||e));refresh()})};
  refresh()}
 window.PQDemo={plan:plan,isDemoPath:isDemoPath,load:load,clear:clear,card:card};
 })();

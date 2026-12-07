@@ -33,16 +33,16 @@ PQui.boot('لوحة مدير الجودة - كل المواقع',function(me){
   var h='<div class="pq-cards" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'+cards.map(function(c,i){return '<div class="pq-card" style="text-align:center"><div style="font-size:26px;font-weight:800;color:'+(c[1]===0&&i===3?'#16a34a':(i>=3?colors[i]:'inherit'))+'">'+c[1]+'</div><div class="pq-mut" style="font-size:12.5px">'+c[0]+'</div></div>'}).join('')+'</div>';
   /* latest results */
   var latest=broken.slice().sort(function(a,b){return(b.due||'').localeCompare(a.due||'')}).slice(0,6);
-  h+='<div class="pq-card"><h2>آخر النتائج</h2><div class="pq-tw"><table class="pq-tbl resp"><thead><tr><th>الموقع</th><th>العنصر</th><th>الرتبة</th><th>العمر (يوم)</th><th>المقاومة (MPa)</th><th>التقييم</th></tr></thead><tbody>';
+  h+='<div class="pq-card"><h2>آخر النتائج</h2><div class="pq-tw"><table class="pq-tbl resp"><thead><tr><th>الموقع</th><th>العنصر</th><th>الرتبة</th><th>العمر (يوم)</th><th>المقاومة (MPa)</th><th>kg/cm²</th><th>قراءة الجهاز MPa</th><th>التقييم</th></tr></thead><tbody>';
   h+=latest.map(function(s){var p=pourMap[s._pid]||{};var f=p.f||{};var a=setAvg(s);var ev=evalOf(s);
    var chip=(+s.age===28&&ev!=null)?(ev?'<span class="pq-chip g">مطابق</span>':'<span class="pq-chip r">غير مطابق</span>'):(+s.age===28?'<span class="pq-chip o">قيد المتابعة</span>':'<span class="pq-chip o">قيد المتابعة</span>');
-   return '<tr><td data-h="الموقع">'+esc(siteName(s))+'</td><td data-h="العنصر">'+esc(f.structure||'—')+'</td><td data-h="الرتبة">'+esc(f.mix||'—')+'</td><td data-h="العمر (يوم)">'+(s.age||'—')+'</td><td data-h="المقاومة (MPa)">'+(a!=null?a:'—')+'</td><td data-h="التقييم">'+chip+'</td></tr>'}).join('')||'<tr><td colspan="6" class="pq-mut">لا نتائج بعد.</td></tr>';
+   return '<tr><td data-h="الموقع">'+esc(siteName(s))+'</td><td data-h="العنصر">'+esc(f.structure||'—')+'</td><td data-h="الرتبة">'+esc(f.mix||'—')+'</td><td data-h="العمر (يوم)">'+(s.age||'—')+'</td><td data-h="المقاومة (MPa)">'+(a!=null?a:'—')+'</td><td data-h="kg/cm²">'+(a!=null?Math.round(a*10.197):'—')+'</td><td data-h="قراءة الجهاز MPa">'+((s.results||[]).some(function(x){return x.mpaDev})?(s.results||[]).map(function(x){return x.mpaDev?x.mpaDev+(x.mismatch?' *':''):'—'}).join(' / '):'—')+'</td><td data-h="التقييم">'+chip+'</td></tr>'}).join('')||'<tr><td colspan="8" class="pq-mut">لا نتائج بعد.</td></tr>';
   h+='</tbody></table></div></div>';
   /* due breaks alert */
   var dueToday=sets.filter(function(s){return s.stage!=='broken'&&s.stage!=='rejected'&&s.due===t});
   var dueTmr=sets.filter(function(s){return s.stage!=='broken'&&s.stage!=='rejected'&&s.due===PQ.addDays(t,1)});
   function grp(list){return list.map(function(s){return 'كسر '+(s.age||'')+' أيام - '+siteName(s)}).join(' | ')}
-  if(dueToday.length||dueTmr.length)h+='<div class="pq-card"><h2>كسر مستحق</h2><div class="pq-note" style="background:#ffedd5;border-color:#fdba74">'+[dueToday.length?('اليوم: '+grp(dueToday)):'',dueTmr.length?('بكرة: '+grp(dueTmr)):''].filter(function(x){return x}).join(' &nbsp;·&nbsp; ')+'</div></div>';
+  if(dueToday.length||dueTmr.length)h+='<div class="pq-card"><h2>كسر مستحق</h2><div class="pq-note" style="background:#ffedd5;border-color:#fdba74">'+[dueToday.length?('اليوم: '+grp(dueToday)):'',dueTmr.length?('غدا: '+grp(dueTmr)):''].filter(function(x){return x}).join(' &nbsp;·&nbsp; ')+'</div></div>';
   /* 7-day chart */
   var days=week.map(function(d){return pours.filter(function(p){return p.date===d}).length});
   var mx=Math.max.apply(null,days.concat([1]));
@@ -52,7 +52,7 @@ PQui.boot('لوحة مدير الجودة - كل المواقع',function(me){
   h+=sites.filter(function(s){return s.active!==false}).map(function(s){var op=pours.filter(function(p){return p.siteId===s._id&&(p.status==='open'||p.status==='planned')}).length;var ss=sets.filter(function(x){return x.siteId===s._id&&x.stage!=='broken'&&x.stage!=='rejected'}).length;var r28=sets.filter(function(x){return x.siteId===s._id&&x.stage==='broken'&&(+x.age===28)}).length;
    return '<tr><td data-h="الموقع"><b>'+esc(s.name)+'</b></td><td data-h="صبات مفتوحة">'+op+'</td><td data-h="عينات في الدورة">'+ss+'</td><td data-h="نتائج 28 يوم">'+r28+'</td></tr>'}).join('')||'<tr><td colspan="4" class="pq-mut">لا مواقع.</td></tr>';
   h+='</tbody></table></div></div>';
-  h+='<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="pq-btn" href="pq-samples.html">دورة العينات</a><a class="pq-btn" href="pq-break.html">نتائج الكسر</a><a class="pq-btn" href="pq-sched.html">الجدولة اليومية</a><a class="pq-btn" href="pq-live.html">الصبات الجارية</a></div>';
+  h+='<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="pq-btn" href="pq-samples.html">دورة العينات</a><a class="pq-btn" href="pq-break.html">نتائج الكسر</a><a class="pq-btn" href="pq-sched.html">الجدولة اليومية</a><a class="pq-btn" href="pq-live.html">مواقع الصب المتاحة</a></div>';
   root.innerHTML=h;
  }).catch(function(e){root.innerHTML='<div class="pq-note red">'+esc(e.message||e)+'</div>'});
 });

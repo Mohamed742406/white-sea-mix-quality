@@ -34,7 +34,7 @@ function uwt(m){m=+m;if(!(m>0))return '';var d=cubeDim();return Math.round(m/(d.
 function wc(){var cem=num(cur.rows.cem1.kg)+ (num(cur.rows.cem2.kg)||0);var wf=num(cur.rows.waterF.kg);return cem>0&&wf!=null?Math.round(wf/cem*100)/100:''}
 function trial(kg){var v=num(cur.trialVol);var k=num(kg);return v&&k!=null?(k*v).toFixed(3):''}
 function drawList(){var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">نموذج خلطة العميل (F18)</h2>'+(canE?'<button class="pq-btn gr sm" id="nw">+ تجربة خلطة جديدة</button>':'')+'</div>';
- h+='<p class="pq-mut">تجربة الخلطة المعملية (أوزان الباتش، فقدان الهبوط، المقاومة) ومنها بيتولد تقرير تصميم الخلطة اللي بيتبعت للعميل — من غير إعادة كتابة. الطباعة بنفس شكل الورقتين.</p>';
+ h+='<p class="pq-mut">تجربة الخلطة المعملية (أوزان الباتش، فقدان الهبوط، المقاومة) ومنها يُولَّد تقرير تصميم الخلطة الذي يُرسل للعميل — دون إعادة كتابة. الطباعة بنفس شكل الورقتين.</p>';
  h+=(list.map(function(t){return '<div class="pq-rowcard"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><span><b>'+esc(t.no||'(بدون رقم)')+'</b> · '+esc(t.company||t.refCust||'')+' · '+esc(t.mixDesc||'')+'</span><span class="pq-mut">'+esc(t.date||'')+'</span></div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="pq-btn sm" data-e="'+t._id+'">فتح</button><button class="pq-btn ghost sm" data-pt="'+t._id+'">طباعة التجربة</button><button class="pq-btn ghost sm" data-pc="'+t._id+'">طباعة تقرير العميل</button>'+(PQ.hasRole('manager')?'<button class="pq-btn rd sm" data-d="'+t._id+'">حذف</button>':'')+'</div></div>'}).join('')||'<p class="pq-mut">لا تجارب محفوظة بعد.</p>');
  h+='</div><div id="pp"></div>';
  root.innerHTML=h;
@@ -109,7 +109,7 @@ function drawForm(){var h='<div class="pq-card"><div style="display:flex;justify
  [].forEach.call(root.querySelectorAll('[data-sm]'),function(i){i.onchange=function(){var p=i.dataset.sm.split(':');cur.str[+p[0]].cubes[+p[1]].m=i.value;drawForm()}});
  [].forEach.call(root.querySelectorAll('[data-sl]'),function(i){i.onchange=function(){var p=i.dataset.sl.split(':');cur.str[+p[0]].cubes[+p[1]].l=i.value;drawForm()}});
  var sv=root.querySelector('#sv');if(sv)sv.onclick=function(){var o=JSON.parse(JSON.stringify(cur));delete o._id;delete o._path;o.updatedAt=Date.now();o.updatedBy=PQ.email();
-  (cur._id?PQ.patchDoc(PQ.labPath()+'/pq_f18/'+cur._id,o):PQ.createDoc(PQ.labPath()+'/pq_f18',null,Object.assign(o,{createdAt:Date.now(),createdBy:PQ.email()}))).then(function(d){return PQ.audit('f18-save',d._id||cur._id||'','حفظ تجربة خلطة '+(o.no||'')).then(function(){return d})}).then(function(d){cur._id=cur._id||(d&&d._id);alert('اتحفظت التجربة.');load().then(drawList)},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})};
+  (cur._id?PQ.patchDoc(PQ.labPath()+'/pq_f18/'+cur._id,o):PQ.createDoc(PQ.labPath()+'/pq_f18',null,Object.assign(o,{createdAt:Date.now(),createdBy:PQ.email()}))).then(function(d){return PQ.audit('f18-save',d._id||cur._id||'','حفظ تجربة خلطة '+(o.no||'')).then(function(){return d})}).then(function(d){cur._id=cur._id||(d&&d._id);alert('حُفظت التجربة.');load().then(drawList)},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})};
  root.querySelector('#pt').onclick=paperTrial;
  root.querySelector('#pc').onclick=paperClient}
 function paperTrial(){FP.head({code:'18',codeTitle:'تجربة خلطة'}).then(function(hd){
@@ -146,7 +146,7 @@ function paperTrial(){FP.head({code:'18',codeTitle:'تجربة خلطة'}).then(
   h+='<tr class="tot"><td style="text-align:left">Average Strength(kg/cm2)</td><td colspan="3">'+avg+'</td><td colspan="3"></td></tr>'});
  h+='<tr><td style="text-align:left;font-weight:700">Remarks</td><td colspan="6">'+esc(cur.remarks||'')+'</td></tr></tbody></table>';
  h+='<div class="fp-ft"><span>White Sea Mix Q.C</span><span>SMC-PR-08-F18 (1/2)</span><span>'+esc(cur.date||'')+'</span></div></div>';
- document.getElementById('pp').innerHTML=h;document.getElementById('pp').scrollIntoView({behavior:'smooth'})})}
+ window.__printParts=['SMC-PR-08-F18','تجربة خلطة',cur.no||'',cur.date||''];document.getElementById('pp').innerHTML=FP.pbar('pp')+h;document.getElementById('pp').scrollIntoView({behavior:'smooth'})})}
 function aggRows(){var ks=['a12','a20'];if(R9(cur.rows.a9))ks.push('a9');(cur.xagg||[]).forEach(function(k){if(R9(cur.rows[k]))ks.push(k)});
  return ks.map(function(k,i){return '<tr><td style="text-align:left">Aggregate '+(i+1)+' ('+esc(aggSize(k))+' mm) kg/m3</td><td colspan="3">'+esc(cur.rows[k].kg==null?'':cur.rows[k].kg)+'</td></tr>'}).join('')}
 function R9(r){return r&&r.kg!==''&&r.kg!=null&&+r.kg!==0}
@@ -169,6 +169,6 @@ function paperClient(){FP.head({code:'18',codeTitle:'تقرير خلطة الع�
   +crow('Admixture Type F   Liter / m3',R.adm2.kg)
   +'</tbody></table>';
  h+='<div style="margin-top:auto"></div><div class="fp-ft" style="margin-top:26px"><span>SMC-PR-08-F18 (2/2)</span><span>'+esc(cur.date||'')+'</span></div></div>';
- document.getElementById('pp').innerHTML=h;document.getElementById('pp').scrollIntoView({behavior:'smooth'})})}
+ window.__printParts=['SMC-PR-08-F18','تقرير خلطة العميل',cur.no||'',cur.date||''];document.getElementById('pp').innerHTML=FP.pbar('pp')+h;document.getElementById('pp').scrollIntoView({behavior:'smooth'})})}
 PQui.boot('نموذج خلطة العميل (F18)',function(m){me=m;var sy=document.createElement('style');sy.textContent='.pq-f .tbl-in{width:100%}#pq-root .pq-tbl td:first-child{direction:ltr;text-align:left}@media(max-width:700px){#pq-root .pq-tbl.resp td:first-child{text-align:right}}';document.head.appendChild(sy);canE=PQ.hasAny(['manager','quality']);PQ.settings().catch(function(){return null}).then(function(st){STG=st||{};return load()}).then(drawList)});
 })();

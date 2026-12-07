@@ -58,7 +58,7 @@ function secT(id,hi,ar,en,bd){var h=HEAD[hi].replace(/(font-bold text-base text-
 function lw(e){var w=ECP.limits(e).wc;return w==null?1:w}
 function lc(e){return ECP.limits(e).cem||0}
 function airOf(e){if(e.freezeThaw){var f=ECP.freezeAir(e.maxAggSize);if(f!=null)return f;return r1e[e.maxAggSize]!=null?r1e[e.maxAggSize]:5}return e.airEntrained?(r0e[e.maxAggSize]!=null?r0e[e.maxAggSize]:5):(t0e[e.maxAggSize]!=null?t0e[e.maxAggSize]:2)}
-function airSrc(e){return e.freezeThaw?(ECP.freezeAir(e.maxAggSize)!=null?'ECP 203 '+ECP.FREEZE_REF:'ACI 211.1 (لا قيمة بالكود لمقاس 10 مم أو أقل)'):e.airEntrained?'ACI 211.1 Table 6.3.3 (مرجع ACI، مش ECP)':'ACI 211.1 Table 6.3.3 هواء محبوس (مرجع ACI، مش ECP)'}
+function airSrc(e){return e.freezeThaw?(ECP.freezeAir(e.maxAggSize)!=null?'ECP 203 '+ECP.FREEZE_REF:'ACI 211.1 (لا قيمة بالكود لمقاس 10 مم أو أقل)'):e.airEntrained?'ACI 211.1 Table 6.3.3 (مرجع ACI وليس ECP)':'ACI 211.1 Table 6.3.3 هواء محبوس (مرجع ACI وليس ECP)'}
 function box(h,cls){return '<div class="px-3 py-2 rounded-lg border text-[11px] leading-6 '+(cls||'border-primary/20 bg-primary/5')+'">'+h+'</div>'}
 function strengthBox(){var T=ECP.target(S);if(!(T.fcu>0))return box('أدخل fcu لحساب fm.');
  return box('<b>fcu</b> على مكعب 150 مم = <b dir="ltr">'+T.fcu+'</b> N/mm² (جدول 2-14)<br>'+T.rule+'<br><b>fm = fcu + M = <span dir="ltr">'+T.fcu+' + '+T.M+' = '+T.fm+'</span> N/mm²</b> (معادلة 2-11 ص 2-43)<br><span class="text-muted-foreground">المرجع: '+T.ref+'</span>')}
@@ -94,7 +94,7 @@ function body(){
    +num('minCementUser','أقل محتوى مواد أسمنتية من مواصفات المشروع (اختياري)','Project min cementitious content',{unit:'kg/m³',hint:'يُؤخذ الأكبر بينه وبين حد جداول الكود. فارغ = حد الكود فقط'})+num('maxCementUser','أقصى محتوى مواد أسمنتية من مواصفات المشروع (اختياري)','Project max cementitious content',{unit:'kg/m³',hint:'تحذير ثابت من الكود: 450 كجم/م³ مع CEM I و500 مع المواد الأخرى (بند 2-3-4-2-4 ص 2-30)'})
    +'<div class="col-span-full">'+tog('freezeThaw','تعرض للتجمد والذوبان','ECP 203 cl. 2-3-4-2-15: هواء محبوس حسب الكود','AEA','blue')+'</div>'
    +'<div class="col-span-full">'+tog('abrasion','سطح معرض للبري والتآكل (رصف، أرضيات)','ECP 203 cl. 2-3-4-3-2','','blue')+'</div>'
-   +'<div class="col-span-full">'+tog('airEntrained','هواء محبوس بالطريقة الأولية ACI (بدون تجمد)','ACI 211.1 Table 6.3.3 (مرجع ACI، مش ECP)','AEA','blue')+'</div>'));
+   +'<div class="col-span-full">'+tog('airEntrained','هواء محبوس بالطريقة الأولية ACI (بدون تجمد)','ACI 211.1 Table 6.3.3 (مرجع ACI وليس ECP)','AEA','blue')+'</div>'));
   h+=secT('exp',1,'بيئة التعرض والتحمل مع الزمن','Exposure, ECP 203 Tables 2-21 to 2-24',bodyw(
    '<div class="col-span-full text-[11px] text-muted-foreground">الحدود مأخوذة من جداول 2-21 إلى 2-24 للتحمل مع الزمن. عند اختيار أكثر من بيئة يُؤخذ الأشد في كل عمود.</div>'
    +sel('carbClass','الكربنة: درجة الرطوبة، جدول 2-21 ص 2-32','Carbonation, Table 2-21',[['none','غير محدد']].concat(Object.keys(ECP.CARB).map(function(k){return [k,ECP.CARB[k].ar]})),1)
@@ -154,7 +154,7 @@ function body(){
   var w=ws[S.scmType]||{};
   var scm='<div class="col-span-full">'+tog('useSCM','استخدام إضافات معدنية (SCM)','Use Supplementary Cementitious Materials','SCM','orange')+'</div>';
   if(S.useSCM)scm+='<div class="col-span-full grid grid-cols-1 sm:grid-cols-2 gap-4">'+sel('scmType','نوع الإضافة المعدنية','SCM Type',[['fly_ash_F','رماد متطاير Class F (ACI 211.1-22 §4.7.6: 15–25%)'],['fly_ash_C','رماد متطاير Class C (§4.7.6: 15–35%)'],['slag','خبث أفران GGBFS (§4.7.6: 25–70%؛ §7.3.2: عادةً 20–50% وحتى 80%)'],['silica_fume','غبار السيليكا SF (§4.7.6 و§7.3.3: 5–10%)'],['metakaolin','ميتاكاولين (§7.3.4: 5–15%)'],['natural_pozzolan','بوزولان طبيعي (§4.7.6: 10–20%)'],['rice_husk_ash','رماد قشر الأرز (بدون نسبة في المرجع)'],['limestone_powder','مسحوق جيري (BS 8500-1 Table A.6: 6–20% في IIA؛ ACI بدون نسبة)']])
-   +num('scmPercent','نسبة الإحلال من الأسمنت','Replacement % of Cement',{unit:'%',hint:(w.maxPct?'المدى النموذجي '+w.minPct+'–'+w.maxPct+'% (ACI 211.1-22 '+(S.scmType==='metakaolin'?'§7.3.4 ص 20':'§4.7.6 ص 11')+'، للخلطة التجريبية الأولى فقط). ':'')+'ادخل النسبة بنفسك',min:0,max:100})
+   +num('scmPercent','نسبة الإحلال من الأسمنت','Replacement % of Cement',{unit:'%',hint:(w.maxPct?'المدى النموذجي '+w.minPct+'–'+w.maxPct+'% (ACI 211.1-22 '+(S.scmType==='metakaolin'?'§7.3.4 ص 20':'§4.7.6 ص 11')+'، للخلطة التجريبية الأولى فقط). ':'')+'أدخل النسبة بنفسك',min:0,max:100})
    +num('scmSpecificGravity','الكثافة النسبية للإضافة','SCM Specific Gravity',{hint:'مطلوبة: من نشرة المورد أو اختبار (لا قيمة افتراضية)',min:2,max:3})+(w.waterUser?num('scmWaterPct','تغيّر الماء بسبب الإضافة','Water change % (user-entered, negative = reduction)',{unit:'%',hint:'لا يوجد رقم في ACI لهذه الإضافة؛ تدخله أنت'}):'')+'</div>';
   h+=sec('scm',6,bodyw(scm));
  }else if(TAB==='admixtures'){
@@ -180,7 +180,7 @@ function checks(){var e=S,a=[];
  if(e.coarseSpecificGravity>0&&(e.coarseSpecificGravity<2.3||e.coarseSpecificGravity>3))a.push({l:'warn',t:"كثافة الخشن "+e.coarseSpecificGravity+" خارج المدى (2.3–3.0)"});
  if(e.fineSpecificGravity>0&&(e.fineSpecificGravity<2.2||e.fineSpecificGravity>2.9))a.push({l:'warn',t:"كثافة الناعم "+e.fineSpecificGravity+" خارج المدى (2.2–2.9)"});
  if(e.useSCM&&e.scmType!=="none"){var f={fly_ash_F:[15,25],fly_ash_C:[15,35],slag:[25,70],silica_fume:[5,10],metakaolin:[5,15],natural_pozzolan:[10,20]},r=f[e.scmType]||[0,100];
-  if(e.scmPercent<r[0]||e.scmPercent>r[1])a.push({l:'warn',t:"SCM "+e.scmPercent+"% خارج النطاق الموصى ("+r[0]+"–"+r[1]+"%) مرجع ACI/ASTM مش ECP"});
+  if(e.scmPercent<r[0]||e.scmPercent>r[1])a.push({l:'warn',t:"SCM "+e.scmPercent+"% خارج النطاق الموصى ("+r[0]+"–"+r[1]+"%) مرجع ACI/ASTM وليس ECP"});
 }
  if(e.useWRA&&e.useHRWRA)a.push({l:'warn',t:"WRA و HRWRA معاً — لا رقم في ACI للجمع بينهما: يُحسب HRWRA فقط"});
  if(e.useRetarder&&e.useAccelerator)a.push({l:'error',t:"المُبطِّئ والمُعجِّل لا يُستخدمان معاً — متضادان"});

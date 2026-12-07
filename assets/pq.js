@@ -53,6 +53,12 @@ function whoAmI(force){var e=email();if(!e)return Promise.reject(new Error('not-
 function setEarly(){var e=email();if(!e||ME)return false;var c=cacheGet('me:'+e);if(!c)return false;c.email=e;ME={me:c,t:0,e:e};return true}
 function lab(){return ME&&ME.me.lab||''}
 function labPath(){return '/station_labs/'+encodeURIComponent(lab())}
+function fname(parts){var s=(parts||[]).map(function(x){return String(x==null?'':x).trim()}).filter(Boolean).join(' - ');s=s.replace(/[\\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').replace(/^[ .]+|[ .]+$/g,'');return s.slice(0,120)||document.title}
+var __hid=[];function printOnly(on){if(!on){__hid.forEach(function(e){e.classList.remove('pq-nop')});__hid=[];return}
+ var pg=[].slice.call(document.querySelectorAll('.fp-page'));if(!pg.length)return;var keep=new Set();pg.forEach(function(p){var e=p;while(e&&e!==document.body){keep.add(e);e=e.parentElement}});
+ pg.forEach(function(p){var e=p;while(e&&e!==document.body){[].forEach.call(e.parentElement.children,function(s){if(!keep.has(s)&&!s.classList.contains('pq-nop')&&s.tagName!=='SCRIPT'&&s.tagName!=='STYLE'){s.classList.add('pq-nop');__hid.push(s)}});e=e.parentElement}});
+ [].forEach.call(document.body.children,function(s){if(!keep.has(s)&&!s.classList.contains('pq-nop')&&s.tagName!=='SCRIPT'&&s.tagName!=='STYLE'){s.classList.add('pq-nop');__hid.push(s)}})}
+function printAs(parts){var old=document.title,done=false;document.title=fname(parts);printOnly(true);function back(){if(done)return;done=true;document.title=old;printOnly(false);window.removeEventListener('afterprint',back)}window.addEventListener('afterprint',back);setTimeout(back,120000);try{window.print()}finally{setTimeout(back,1500)}}
 function role(){return ME&&ME.me.role||''}
 function roles(){var m=ME&&ME.me;if(!m)return[];var x=m.xroles;if(!Array.isArray(x))x=[];return[m.role].concat(x).filter(Boolean)}
 function hasRole(r){return roles().indexOf(r)>=0}
@@ -62,8 +68,11 @@ var PERM={
  registerPour:{manager:1,quality:1,technician:'sites',dispatcher:1,operator:1},
  editPour:{manager:1,quality:1,technician:'beforeApproval',dispatcher:'beforeApproval'},
  photos:{manager:1,quality:1,technician:'sites',dispatcher:1,operator:1},
+ samplePhotos:{manager:1,quality:1,sampler:1},
+ registerSets:{manager:1,quality:1,sampler:1},
+ groupSummary:{manager:1,quality:1},
  approvePour:{manager:1,quality:1},
- breakResults:{quality:1,manager:'view'},
+ breakResults:{quality:1,manager:'view',sampler:1},
  approveResults:{quality:1,manager:'view'},
  breakAlerts:{manager:1,quality:1,technician:'sitesView',dispatcher:1},
  dashAll:{manager:1,quality:1,technician:'sitesView',consultant:'link',dispatcher:1},
@@ -169,7 +178,7 @@ function seedSources(){return listColl(labPath()+'/pq_sources',500).then(functio
  var chain=Promise.resolve();SEED_SOURCES.forEach(function(p2){chain=chain.then(function(){return createDoc(labPath()+'/pq_sources',null,{mat:p2[0],name:p2[1],at:Date.now()})})});
  return chain.then(function(){return listColl(labPath()+'/pq_sources',500)})})}
 
-window.PQ={setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,PERM:PERM,
+window.PQ={fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,PERM:PERM,
  getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,

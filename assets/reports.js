@@ -81,19 +81,19 @@ function modelClient(name){var rows=D.deliveries.filter(function(r){return r.cn=
  var projs={};done.forEach(function(r){if(r.pn)projs[r.pn]=1});
  return {name:name,rows:rows,done:done.length,cancel:rows.length-done.length,grades:grades,tot:tot,projs:Object.keys(projs).sort()}}
 /* ---------- preview ---------- */
-function tbl(h,rows){return '<div class="tw"><table><thead><tr>'+h.map(function(x){return '<th>'+x+'</th>'}).join('')+'</tr></thead><tbody>'+(rows.length?rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+c+'</td>'}).join('')+'</tr>'}).join(''):'<tr><td colspan="'+h.length+'" class="empty">مفيش بيانات في الفترة.</td></tr>')+'</tbody></table></div>'}
+function tbl(h,rows){return '<div class="tw"><table><thead><tr>'+h.map(function(x){return '<th>'+x+'</th>'}).join('')+'</tr></thead><tbody>'+(rows.length?rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+c+'</td>'}).join('')+'</tr>'}).join(''):'<tr><td colspan="'+h.length+'" class="empty">لا توجد بيانات في الفترة.</td></tr>')+'</tbody></table></div>'}
 function kv(list){return '<div class="kv">'+list.map(function(k){return '<div><small>'+k[0]+'</small><b>'+k[1]+'</b></div>'}).join('')+'</div>'}
 function pvPeriod(){var M=modelPeriod();
  var h=kv([['إنتاج الفترة م٣',r3(M.pt)],['تسليمات (غير ملغاة)',M.del],['تسليمات ملغاة',M.cancel],['هالك م٣',r3(M.W.t)],['نسبة الهالك %',M.pct==null?'—':r2(M.pct)],['تكلفة الإنتاج',M.tc==null?'—':r2(M.tc)]]);
  h+='<div class="card"><h3>الإنتاج اليومي</h3>'+tbl(['التاريخ','الإنتاج م٣','عدد التسليمات','هالك م٣'],M.daily.map(function(r){return [E(r.d),r3(r.q),r.n,r3(r.w)]}))+'</div>';
  h+='<div class="card"><h3>التجميع الشهري</h3>'+tbl(['الشهر','الإنتاج م٣','هالك م٣','نسبة الهالك %'],M.monthly.map(function(r){return [r.m,r3(r.q),r3(r.w),r.pct==null?'—':r2(r.pct)]}))+'</div>';
  h+='<div class="card"><h3>الإنتاج بالدرجة</h3>'+tbl(['الدرجة','الإنتاج م٣','هالك م٣'],M.grades.map(function(g){return [E(g.name),r3(g.q),r3(g.w)]}))+'</div>';
- h+='<div class="card"><h3>استهلاك ووارد الخامات في الفترة</h3>'+tbl(['الخامة','الوحدة','المستهلك','الوارد'],M.mats.map(function(r){return [E(mName(r.m)),E(r.m.unit||''),r3(r.con),r3(r.inw)]}))+(M.unk?'<div class="sm">— فيه درجات من غير سعر كامل أو من غير درجة خارج حساب التكلفة.</div>':'')+'</div>';
+ h+='<div class="card"><h3>استهلاك ووارد الخامات في الفترة</h3>'+tbl(['الخامة','الوحدة','المستهلك','الوارد'],M.mats.map(function(r){return [E(mName(r.m)),E(r.m.unit||''),r3(r.con),r3(r.inw)]}))+(M.unk?'<div class="sm">— توجد درجات بلا سعر كامل أو بلا درجة خارج حساب التكلفة.</div>':'')+'</div>';
  return h}
 function pvManager(){var M=modelManager(),p=M.p;
  var h=kv([['إنتاج الفترة م٣',r3(p.pt)],['أيام الإنتاج',M.days],['أعلى يوم م٣',r3(M.mx.q)],['متوسط استغلال الطاقة %',M.avgU==null?'—':r2(M.avgU)],['نسبة الهالك %',p.pct==null?'—':r2(p.pct)],['تكلفة الإنتاج',p.tc==null?'—':r2(p.tc)]]);
  var al='';
- if(!M.alerts.length&&!M.overCap.length&&!M.noPrice.length)al='<div class="ok">مفيش تنبيهات في الفترة.</div>';
+ if(!M.alerts.length&&!M.overCap.length&&!M.noPrice.length)al='<div class="ok">لا توجد تنبيهات في الفترة.</div>';
  if(M.alerts.length)al+=M.alerts.map(function(r){return '<div class="'+(r.st==='neg'?'bad':'warn')+'">'+(r.st==='neg'?'⛔ ':'⚠ ')+E(mName(r.m))+': '+(r.st==='neg'?'رصيد سالب':'تحت حد التنبيه')+'، الرصيد '+r3(r.bal)+' '+E(r.m.unit||'')+'</div>'}).join('');
  if(M.overCap.length)al+='<div class="warn">⚠ أيام فوق الطاقة القصوى ('+r2(M.cap)+' م٣): '+M.overCap.map(function(r){return E(r.d)+' ('+r3(r.q)+')'}).join('، ')+'</div>';
  if(M.noPrice.length)al+='<div class="warn">⚠ درجات منتَجة من غير تكلفة كاملة (أسعار ناقصة): '+M.noPrice.map(function(g){return E(g.code||'(بدون كود)')}).join('، ')+'</div>';
@@ -103,7 +103,7 @@ function pvManager(){var M=modelManager(),p=M.p;
 function pvClient(){var nm=$('cl').value;if(!nm)return '<div class="card"><div class="empty">اختار عميل من القايمة فوق.</div></div>';
  var M=modelClient(nm);
  var h=kv([['العميل',E(M.name)],['تسليمات (غير ملغاة)',M.done],['تسليمات ملغاة',M.cancel],['إجمالي م٣',r3(M.tot)],['المشاريع',M.projs.length?M.projs.map(E).join('، '):'—']]);
- h+='<div class="card"><h3>التسليمات</h3>'+tbl(['الرقم','التاريخ','المشروع','الدرجة','الكمية م٣','الحالة','السيارة'],M.rows.map(function(r){return [E(r.no||''),E(r.date||''),E(r.pn||''),E(gName(r.grade)),r3(qtyOf(r)),E(r.status||''),E(r.veh||'')]}))+'</div>';
+ h+='<div class="card"><h3>التسليمات</h3>'+tbl(['الرقم','التاريخ','المشروع','الدرجة','الكمية م٣','الحالة','الخلاطة'],M.rows.map(function(r){return [E(r.no||''),E(r.date||''),E(r.pn||''),E(gName(r.grade)),r3(qtyOf(r)),E(r.status||''),E(r.veh||'')]}))+'</div>';
  h+='<div class="card"><h3>الإجمالي بالدرجة</h3>'+tbl(['الدرجة','م٣'],M.grades.map(function(g){return [E(g.name),r3(g.q)]}))+'</div>';
  return h}
 function render(){var t=TYPE();$('clw').style.display=t==='c'?'':'none';

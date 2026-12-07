@@ -47,6 +47,8 @@ service cloud.firestore {
     function mySites() { return get(stUser()).data.get('sites', []); }
     function pourDoc(lab, pid) { return get(/databases/$(database)/documents/station_labs/$(lab)/pq_pours/$(pid)); }
     function techOnPour(lab, pid) { return hasR('technician') && pourDoc(lab, pid).data.site in mySites(); }
+    // sampling technician: records cube sets, curing, breaking readings and device-screen photos on any pour. Cannot approve pours, touch settings, sites, users or reports.
+    function isSampler() { return hasR('sampler'); }
 
     // users: roles incl. 'quality' and 'dispatcher'. A manager only touches users of his own lab.
     match /station_users/{email} {
@@ -54,13 +56,13 @@ service cloud.firestore {
       allow list: if stSigned() && exists(stUser()) && resource.data.lab == get(stUser()).data.lab;
       allow create: if stSigned() && exists(stUser()) && hasR('manager')
         && request.resource.data.lab == get(stUser()).data.lab
-        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher']
-        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher']);
+        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']
+        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']);
       allow update: if stSigned() && exists(stUser()) && hasR('manager')
         && resource.data.lab == get(stUser()).data.lab
         && request.resource.data.lab == get(stUser()).data.lab
-        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher']
-        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher']);
+        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']
+        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']);
       allow delete: if stSigned() && exists(stUser()) && hasR('manager') && resource.data.lab == get(stUser()).data.lab && email != stEmail();
     }
 
@@ -112,21 +114,21 @@ service cloud.firestore {
       }
       match /m/{d} {
         allow read: if true;
-        allow create, update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid));
+        allow create, update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid) || isSampler());
       }
       match /sets/{s} {
         allow read: if true;
-        allow create, update: if stMember(lab) && (isMQ() || techOnPour(lab, pid));
+        allow create, update: if stMember(lab) && (isMQ() || techOnPour(lab, pid) || isSampler());
         allow delete: if stMember(lab) && hasR('manager');
       }
       match /sets/{s}/cubes/{c} {
         allow read: if true;
-        allow create, update: if stMember(lab) && (isMQ() || techOnPour(lab, pid));
+        allow create, update: if stMember(lab) && (isMQ() || techOnPour(lab, pid) || isSampler());
         allow delete: if stMember(lab) && hasR('manager');
       }
       match /photos/{ph} {
         allow read: if true;
-        allow create, update: if stMember(lab) && (isMQ() || hasAnyR(['dispatcher', 'operator']) || techOnPour(lab, pid));
+        allow create, update: if stMember(lab) && (isMQ() || hasAnyR(['dispatcher', 'operator']) || techOnPour(lab, pid) || isSampler());
         allow delete: if stMember(lab) && hasR('manager');
       }
     }

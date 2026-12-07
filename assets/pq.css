@@ -127,3 +127,8 @@ html.dark .pq-tbl.resp td>.tbl-in{background:#1a2230}
 /* RTL polish: date fields keep their own LTR order (no mixed Arabic/English placeholder), sidebar items align to the start */
 input[type=date],input[type=time],input[type=datetime-local],input[type=month]{direction:ltr;text-align:start;unicode-bidi:isolate}
 html[dir=rtl] .pq-side a,html[dir=rtl] .pq-side .sb{text-align:right}
+@media print{body.pq-ltp *{visibility:hidden}body.pq-ltp #lt-paper,body.pq-ltp #lt-paper *{visibility:visible}body.pq-ltp #lt-paper{position:absolute;inset:0;top:0}body.pq-ltp .fp-page{break-inside:avoid;page-break-inside:avoid;overflow:hidden}}
+
+@media print{.pq-nop{display:none!important}}
+@page{size:A4 portrait;margin:8mm}
+@media print{html,body,#pp,main,.pq-main{background:#fff!important}}

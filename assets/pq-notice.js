@@ -18,15 +18,20 @@ function vals(){var f=curP.f||{};var q=num(curT.qty),pv=prevQty();var d=curP.dat
  return{date:d,client:f.client||'',project:f.project||'',driver:curT.driver||'',cement:nt.cementType,conc:curT.mixId||f.mix||'',material:nt.material,element:f.structure||'',method:curT.castMethod||'',pump:nt.pumpNo,
   mixNo:curT.mixId||f.mix||'',truckNo:curT.plate?(curT.no+' · '+curT.plate):curT.no,dep:logAt(curT,'left'),arr:logAt(curT,'arrived'),ret:logAt(curT,'returned'),
   qty:q,prev:pv,total:q!=null?pv+q:null}}
-function drawPick(){var h='<div class="pq-card"><h2>اخطار تسليم خرسانة</h2><p class="pq-mut">الاخطار بيتطبع لكل عربية ويمشي مع السائق. اختار الصبة ثم العربية، والبيانات بتتعبى تلقائي من الصبة والعربية.</p>';
+function drawPick(){var h='<div class="pq-card"><h2>اخطار تسليم خرسانة</h2><p class="pq-mut">اختر الصبة، وسيظهر الاخطار تحتها لكل خلاطة للطباعة.</p>';
  if(!pours.length)h+='<p class="pq-mut">لا صبات مسجلة.</p>';
- h+='<div class="pq-grid c3">'+pours.map(function(p){return '<button class="pq-btn ghost sm" data-p="'+p._id+'" style="text-align:right"><b>'+esc(p.disp||p._id)+'</b> · '+esc(p.site||'')+'<br><span class="pq-mut">'+esc(p.date||'')+' · '+esc((p.f&&p.f.client)||'')+'</span></button>'}).join('')+'</div></div>';
- root.innerHTML=h;[].forEach.call(root.querySelectorAll('[data-p]'),function(b){b.onclick=function(){curP=pours.filter(function(x){return x._id===b.dataset.p})[0];loadT(curP).then(drawTrucks)}})}
-function drawTrucks(){var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">صبة '+esc(curP.disp||curP._id)+' - اختار العربية</h2><button class="pq-btn ghost sm" id="bk">رجوع</button></div>';
- if(!trucks.length)h+='<p class="pq-mut" style="margin-top:8px">لا عربيات مسجلة على الصبة دي.</p>';
- h+='<div class="pq-grid c3" style="margin-top:8px">'+trucks.map(function(t){return '<button class="pq-btn ghost sm" data-t="'+esc(t.no)+'" style="text-align:right"><b>#'+esc(t.no)+' · '+esc(t.plate||'')+'</b><br><span class="pq-mut">'+esc(t.qty||'')+' م³ · '+esc(t.driver||'')+'</span></button>'}).join('')+'</div></div>';
- root.innerHTML=h;root.querySelector('#bk').onclick=drawPick;
- [].forEach.call(root.querySelectorAll('[data-t]'),function(b){b.onclick=function(){curT=trucks.filter(function(x){return String(x.no)===b.dataset.t})[0];defaults();drawForm()}})}
+ h+='<div class="pq-grid c3">'+pours.map(function(p){var on=curP&&curP._id===p._id;return '<button class="pq-btn '+(on?'':'ghost ')+'sm" data-p="'+p._id+'" style="text-align:right"><b>'+esc(p.disp||p._id)+'</b> · '+esc(p.site||'')+'<br><span class="'+(on?'':'pq-mut')+'">'+esc(p.date||'')+' · '+esc((p.f&&p.f.client)||'')+'</span></button>'}).join('')+'</div></div><div id="nt-sec"></div>';
+ root.innerHTML=h;[].forEach.call(root.querySelectorAll('[data-p]'),function(b){b.onclick=function(){pickPour(pours.filter(function(x){return x._id===b.dataset.p})[0])}})}
+function msg(t,bad){var s=document.getElementById('nt-sec');if(s)s.innerHTML='<div class="pq-card"'+(bad?' style="border:1px solid #dc2626;background:#fef2f2;color:#991b1b"':'')+'><p style="margin:0">'+esc(t)+'</p></div>'}
+function pickPour(p,wantTruck){curP=p;curT=null;drawPick();msg('جاري تحميل خلاطات الصبة...');var s=document.getElementById('nt-sec');if(s)s.scrollIntoView({behavior:'smooth',block:'nearest'});
+ loadT(p).then(function(){showTrucks(wantTruck)}).catch(function(e){msg('تعذر تحميل خلاطات الصبة: '+((e&&e.message)||e),1)})}
+function showTrucks(want){var sec=document.getElementById('nt-sec');if(!sec)return;
+ if(!trucks.length){msg('الصبة '+(curP.disp||curP._id)+' لا توجد خلاطات مسجلة على هذه الصبة، ويُنشأ الاخطار لكل خلاطة. سجّل خلاطة على الصبة من «الصبات المباشرة» أو من ورقة الصبة ثم سيظهر هنا.');return}
+ var h='<div class="pq-card"><h3 style="margin:0 0 8px">خلاطات الخرسانة صبة '+esc(curP.disp||curP._id)+'</h3><div class="pq-grid c4" id="nt-tr">'+trucks.map(function(t){return '<button class="pq-btn ghost sm" data-t="'+esc(t.no)+'" style="text-align:right"><b>#'+esc(t.no)+' · '+esc(t.plate||'')+'</b><br><span class="pq-mut">'+esc(t.qty||'')+' م³ · '+esc(t.driver||'')+'</span></button>'}).join('')+'</div></div><div id="nt-form"></div>';
+ sec.innerHTML=h;
+ function sel(t){curT=t;defaults();[].forEach.call(sec.querySelectorAll('[data-t]'),function(b){b.className='pq-btn sm'+(String(t.no)===b.dataset.t?'':' ghost')});drawForm()}
+ [].forEach.call(sec.querySelectorAll('[data-t]'),function(b){b.onclick=function(){sel(trucks.filter(function(x){return String(x.no)===b.dataset.t})[0])}});
+ sel((want&&trucks.filter(function(x){return String(x.no)===String(want)})[0])||trucks[0])}
 function line(l,v,w){return '<div style="display:flex;gap:6px;align-items:baseline;border-bottom:1px dotted #555;padding:2px 0;'+(w?'flex:'+w:'')+'"><b style="white-space:nowrap">'+l+' :</b><span style="font-weight:700">'+esc(v==null?'':v)+'</span></div>'}
 function trow(l,v){return '<tr><td style="width:56%;background:#f6f8fb"><b>'+l+'</b></td><td class="fp-mono">'+esc(v==null?'':v)+'</td></tr>'}
 function paperHtml(url){var v=vals(),i=window.__fpi||{};var tk=curT.ticket;
@@ -47,25 +52,24 @@ function paperHtml(url){var v=vals(),i=window.__fpi||{};var tk=curT.ticket;
  +'<div style="font-size:9px;color:#64748b;margin-top:6px;display:flex;justify-content:space-between"><span>امسح الـ QR لتأكيد الوصول وفتح سجل الصبة</span><span>White Sea Mix</span></div></div>';
  return h}
 function drawForm(){var e=canE();
- var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">اخطار تسليم - عربية #'+esc(curT.no)+' · '+esc(curT.plate||'')+'</h2><button class="pq-btn ghost sm" id="bk2">رجوع</button></div>'
- +'<p class="pq-mut" style="margin:6px 0">الباقي (العميل، العملية، الخلطة، السائق، الأوقات، الكميات) بيتعبى تلقائي من الصبة والعربية واللوحة الحية.</p>'
+ var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">اخطار تسليم - خلاطة #'+esc(curT.no)+' · '+esc(curT.plate||'')+'</h2></div>'
+ +'<p class="pq-mut" style="margin:6px 0">الباقي (العميل، العملية، الخلطة، السائق، الأوقات، الكميات) يُعبَّأ تلقائيا من الصبة والخلاطة واللوحة الحية.</p>'
  +'<div class="pq-grid c4"><div class="pq-f"><label>رقم الاخطار</label><input id="n-no" value="'+esc(nt.no)+'" '+(e?'':'disabled')+'></div>'
  +'<div class="pq-f"><label>نوع الأسمنت</label><input id="n-ce" value="'+esc(nt.cementType)+'" '+(e?'':'disabled')+'></div>'
  +'<div class="pq-f"><label>نوع المادة</label><input id="n-ma" value="'+esc(nt.material)+'" '+(e?'':'disabled')+'></div>'
  +'<div class="pq-f"><label>رقم المضخة</label><input id="n-pu" value="'+esc(nt.pumpNo)+'" '+(e?'':'disabled')+'></div></div>'
  +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+(e?'<button class="pq-btn gr sm" id="n-save">حفظ</button>':'')+'<button class="pq-btn sm" id="n-print">طباعة الاخطار</button><a class="pq-btn ghost sm" style="text-decoration:none" href="pq-load.html?pour='+encodeURIComponent(curP._id)+'&truck='+encodeURIComponent(curT.no)+'">ورقة المحطة: الفعلي والمستهدف والفرق</a></div></div><div id="nt-paper"></div>';
- root.innerHTML=h;root.querySelector('#bk2').onclick=function(){loadT(curP).then(drawTrucks)};
+ document.getElementById('nt-form').innerHTML=h;
  function rd(){nt.no=root.querySelector('#n-no').value.trim();nt.cementType=root.querySelector('#n-ce').value.trim();nt.material=root.querySelector('#n-ma').value.trim();nt.pumpNo=root.querySelector('#n-pu').value.trim()}
  function paint(){rd();var url=location.href.replace(/[?#].*$/,'').replace(/[^\/]*$/,'pq-pour.html')+'?id='+encodeURIComponent(curP._id)+'&truck='+encodeURIComponent(curT.no);
   document.getElementById('nt-paper').innerHTML=paperHtml(url);
   if(window.qrcode){try{var q=qrcode(0,'M');q.addData(url);q.make();document.getElementById('nt-qr').innerHTML=q.createImgTag(2)}catch(x){}}}
  ['n-no','n-ce','n-ma','n-pu'].forEach(function(id){root.querySelector('#'+id).oninput=paint});
- if(e)root.querySelector('#n-save').onclick=function(){rd();PQ.patchDoc(PQ.labPath()+'/pq_pours/'+curP._id+'/trucks/'+curT.no,{notice:nt}).then(function(){curT.notice=JSON.parse(JSON.stringify(nt));return PQ.audit('notice-save',curP._id+'/'+curT.no,'حفظ اخطار تسليم عربية '+(curT.plate||curT.no))}).then(function(){alert('اتحفظ الاخطار.')})};
- root.querySelector('#n-print').onclick=function(){paint();window.print()};
+ if(e)root.querySelector('#n-save').onclick=function(){rd();PQ.patchDoc(PQ.labPath()+'/pq_pours/'+curP._id+'/trucks/'+curT.no,{notice:nt}).then(function(){curT.notice=JSON.parse(JSON.stringify(nt));return PQ.audit('notice-save',curP._id+'/'+curT.no,'حفظ اخطار تسليم خلاطة '+(curT.plate||curT.no))}).then(function(){alert('حُفظ الاخطار.')})};
+ root.querySelector('#n-print').onclick=function(){paint();PQ.printAs([nt.no,vals().client,'اخطار تسليم'])};
  paint()}
-function css(){var s=document.createElement('style');s.textContent='.nt-page{background:#fff;color:#111;font-family:Cairo,system-ui,sans-serif;width:210mm;min-height:148mm;margin:10px auto;padding:8mm 10mm;box-shadow:0 3px 18px rgba(0,0,0,.16)}@media screen and (max-width:760px){.nt-page{zoom:.42}}@media print{body *{visibility:hidden}.nt-page,.nt-page *{visibility:visible}.nt-page{position:absolute;inset:0;margin:0;box-shadow:none;width:auto;min-height:0}@page{size:A5 landscape;margin:6mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';document.head.appendChild(s)}
+function css(){var s=document.createElement('style');s.textContent='.nt-page{background:#fff;color:#111;font-family:Cairo,system-ui,sans-serif;width:210mm;min-height:148mm;margin:10px auto;padding:8mm 10mm;box-shadow:0 3px 18px rgba(0,0,0,.16)}@media screen and (max-width:760px){.nt-page{zoom:.42}}@media print{body *{visibility:hidden}.nt-page,.nt-page *{visibility:visible}.nt-page{position:absolute;inset:0;margin:0;box-shadow:none;width:auto;min-height:0}@page{size:A4 portrait;margin:8mm}.nt-page{break-inside:avoid;page-break-inside:avoid;overflow:hidden;height:auto}html,body{height:auto!important;overflow:hidden!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';document.head.appendChild(s)}
 PQui.boot('اخطار تسليم خرسانة',function(m){me=m;FP.ensure();css();
  FP.info().then(function(i){window.__fpi=i;var qp=new URLSearchParams(location.search);
-  return loadP().then(function(){if(qp.get('pour')){curP=pours.filter(function(x){return x._id===qp.get('pour')})[0];
-   if(curP)return loadT(curP).then(function(){if(qp.get('truck')){curT=trucks.filter(function(x){return String(x.no)===qp.get('truck')})[0];if(curT){defaults();return drawForm()}}drawTrucks()})}drawPick()})})});
+  return loadP().then(function(){var pp=qp.get('pour')&&pours.filter(function(x){return x._id===qp.get('pour')})[0];drawPick();if(pp)pickPour(pp,qp.get('truck'))})}).catch(function(e){root.innerHTML='<div class="pq-card" style="border:1px solid #dc2626;color:#991b1b">تعذر تحميل الصفحة: '+esc((e&&e.message)||e)+'</div>'})});
 })();
