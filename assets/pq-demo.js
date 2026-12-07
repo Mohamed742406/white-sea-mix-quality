@@ -49,6 +49,7 @@ function card(root,me){
  function guard(){if(!navigator.onLine){alert('يجب اتصال بالإنترنت.');return false}return true}
  bl.onclick=function(){if(!guard())return;busy('جاري التحميل...');load().then(function(){location.reload()},function(e){alert('فشل التحميل: '+(e&&e.message||e));refresh()})};
  bc.onclick=function(){if(!guard())return;if(!confirm('مسح كل البيانات التجريبية؟ بياناتك الحقيقية لن تتأثر.'))return;busy('جاري المسح...');clear().then(function(){location.reload()},function(e){alert('فشل المسح: '+(e&&e.message||e));refresh()})};
+ if(window.WSM_LIVE){bl.style.display='none';w.style.display='none';loaded().then(function(on){if(on){w.style.display='';st.textContent='توجد بيانات تجريبية قديمة في النظام. امسحها قبل بدء التشغيل الفعلي.'}})}
  refresh()}
 window.PQDemo={plan:plan,isDemoPath:isDemoPath,load:load,clear:clear,card:card};
 })();

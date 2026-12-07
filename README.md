@@ -6,7 +6,7 @@ Pages: pq-*.html are the plant quality pages (open pq-home.html). The material t
 1. fbconfig.js: put your Firebase project values.
 2. firestore_rules_pq.txt: replace ADMIN_EMAIL_HERE with the first manager email, publish the rules.
 3. Firebase console, Authentication: enable Email/Password (and Google if wanted).
-4. Create the first manager document in station_users (document id = the manager email in lowercase, fields: role="manager" (string), lab="wsm-test" (string), name (string), active=true (boolean)).
+4. Create the first manager document in station_users (document id = the manager email in lowercase, fields: role="manager" (string), lab="wsm-main" (string), name (string), active=true (boolean)).
 5. Firebase console, Authentication, Settings, Authorized domains: add the GitHub Pages domain (needed for Google sign-in).
 
 Password accounts: after pressing activate, the person gets a verification email, taps the link, then signs in. The Firestore rules need a verified email.
