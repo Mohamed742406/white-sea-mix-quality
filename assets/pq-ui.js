@@ -74,6 +74,7 @@ function boot(title,fn){document.title=title+' - '+(window.PQ_BRAND||'');if(wind
  PQ.whoAmI().then(function(me){if(me.active===false){gate('حسابك موقوف. راجع مدير المحطة.<br><br><button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');return}
   document.body.classList.add('pq-main');head(title,me);addHelp();side();if(pageDenied()){denyPage(me);return}fn(me)},function(e){if(e&&e.noRole)gate('الحساب <b>'+PQ.esc(PQ.email())+'</b> غير مسجل في المحطة. يضيفك مدير المحطة من شاشة "المستخدمون والأدوار"، وبعدها افتح هذه الصفحة مرة أخرى.<br><br><button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');
   else if(e&&e.unverified)gate('البريد الإلكتروني <b>'+PQ.esc(PQ.email())+'</b> لم يتأكد بعد. افتح رسالة التأكيد التي وصلتك واضغط على الرابط، وبعدها سجل خروج وادخل مرة أخرى.<br><br><button class="pq-btn" onclick="CCVer.sendVerify().then(function(){alert(\'أُرسلت رسالة تأكيد جديدة\')},function(x){alert(x.message)})">أعد إرسال رسالة التأكيد</button> <button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');
+  else if(e&&/not signed in|session expired/.test(String(e.message||e))&&!sessionStorage.getItem('pq-relog')){sessionStorage.setItem('pq-relog','1');try{CCVer.signOut()}catch(x){}location.reload()}
   else gate('مشكلة في الاتصال: '+PQ.esc(e&&e.message||e)+'<br><br><button class="pq-btn" onclick="location.reload()">إعادة المحاولة</button>')})}
 window.PQui={boot:boot,head:head,esc:PQ.esc};
 })();

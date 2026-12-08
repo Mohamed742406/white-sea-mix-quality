@@ -128,8 +128,8 @@ function enqueueOrCommit(writes){if(!navigator.onLine)return Promise.resolve(obP
  return commit(writes).catch(function(e){if(netErr(e))return obPush({writes:writes});throw e})}
 function enqueueOrApi(method,path,query,body){if(!navigator.onLine)return Promise.resolve(obPush({method:method,path:path,query:query,body:body}));
  return api(method,path,query,body).catch(function(e){if(netErr(e))return obPush({method:method,path:path,query:query,body:body});throw e})}
-window.addEventListener('online',function(){flush().then(function(n){if(n)try{location.reload()}catch(e){}})});
-if(navigator.onLine&&outbox().length)flush().then(function(n){if(n)try{location.reload()}catch(e){}});
+window.addEventListener('online',function(){flush().then(function(n){if(n&&!busy())try{location.reload()}catch(e){}})});
+if(navigator.onLine&&outbox().length)flush().then(function(n){if(n&&!busy())try{location.reload()}catch(e){}});
 /* ---- domain: counters, ids ---- */
 /* ---- sample group codes: one counter per year at pq_meta/codeseq (field y<year>) ---- */
 function codeLetters(i){var s='';i=Math.floor(i);do{s=String.fromCharCode(65+i%26)+s;i=Math.floor(i/26)-1}while(i>=0);return s}
@@ -163,9 +163,16 @@ function createShare(scope){var tok=newToken();var doc={lab:lab(),at:Date.now(),
 function settings(){return getDoc(labPath()+'/pq_meta/settings').then(function(s){return s||{ages:[3,7,28],curing:''}})}
 function saveSettings(o){return patchDoc(labPath()+'/pq_meta/settings',o)}
 /* ---- polling helper ---- */
-function poll(fn,ms,immediate){var t=null,run=function(){if(document.hidden)return;fn().catch(function(){})};
+function busy(){try{var a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.type!=='button')return true;
+ if(document.querySelector('#pq-planform,.pq-modal,.pq-dlg,dialog[open],[role=dialog]'))return true;
+ var c=document.querySelectorAll('input,select,textarea');for(var i=0;i<c.length;i++){var e=c[i];if(e.type==='hidden'||e.type==='button'||e.type==='file')continue;
+  if(e.type==='checkbox'||e.type==='radio'){if(e.checked!==e.defaultChecked)return true}else if(e.tagName==='SELECT'){var o=e.options[e.selectedIndex];if(o&&!o.defaultSelected&&e.options.length>1&&e.selectedIndex!==0&&!e.hasAttribute('data-filter'))return true}else if(e.value!==e.defaultValue&&e.value!=='')return true}}catch(x){}return false}
+var _pv=false;
+function poll(fn,ms,immediate){var t=null,run=function(){if(document.hidden||busy())return;var y=window.scrollY;fn().then(function(){if(Math.abs(window.scrollY-y)>2)window.scrollTo(0,y)},function(){})};
  if(immediate!==false)fn().catch(function(){});t=setInterval(run,ms||20000);
- document.addEventListener('visibilitychange',function(){if(!document.hidden)fn().catch(function(){})});return function(){clearInterval(t)}}
+ if(!_pv){_pv=true;window._pqRuns=[]}window._pqRuns.push(run);
+ if(!poll._v){poll._v=1;document.addEventListener('visibilitychange',function(){if(!document.hidden)(window._pqRuns||[]).forEach(function(r){r()})})}
+ return function(){clearInterval(t)}}
 /* ---- misc ---- */
 function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function fmtTime(ms){var d=new Date(ms);if(isNaN(d))return '—';return('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
@@ -183,5 +190,5 @@ window.PQ={fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmt
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,
  notify:notify,notifyRole:notifyRole,myInbox:myInbox,audit:audit,createShare:createShare,
- settings:settings,saveSettings:saveSettings,poll:poll,today:today,fmtTime:fmtTime,fmtDate:fmtDate,addDays:addDays,esc:esc,jget:jget,jset:jset};
+ settings:settings,saveSettings:saveSettings,poll:poll,busy:busy,today:today,fmtTime:fmtTime,fmtDate:fmtDate,addDays:addDays,esc:esc,jget:jget,jset:jset};
 })();

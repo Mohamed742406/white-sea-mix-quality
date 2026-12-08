@@ -3,6 +3,7 @@
 var root=document.getElementById('pq-root');
 function esc(s){return PQ.esc(s)}
 PQui.boot('الرئيسية',function(me){
+ try{var nx=sessionStorage.getItem('pq-next');if(nx){sessionStorage.removeItem('pq-next');if(/^[a-z0-9_-]+\.html$/i.test(nx)&&nx!=='pq-home.html'){location.replace(nx);return}}}catch(e){}
  var h='';
  if(me.role==='technician'){
   h+='<div class="pq-card" style="background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:0"><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:17px">'+esc(me.name||me.email)+'</b><br><span class="pq-chip" style="background:rgba(255,255,255,.25);color:#fff">فني موقع</span></div><div style="width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800">'+esc((me.name||'?')[0])+'</div></div><div style="font-size:12px;margin-top:8px;opacity:.9">شاشة فني الموقع: يرى مواقعه المسندة فقط ويسجّل الصبّات</div></div>';

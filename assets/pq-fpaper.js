@@ -53,7 +53,7 @@ function cachedInfo(){try{return JSON.parse(localStorage.getItem('pq-plant-info'
 /* info(): resolve plant name/address/phone. Uses PQ.settings when signed in (and caches it), else the cache. */
 function info(){return new Promise(function(res){
  var base={name:(window.PQ_BRAND||'White Sea Mix').split('—')[0].trim(),nameEn:'White Sea Mix',logo:window.PQ_LOGO||''};
- var c=cachedInfo();var out={name:base.name,nameEn:base.nameEn,logo:base.logo,addr:c.addr||'',phone:c.phone||''};
+ var c=cachedInfo();var out={name:base.name,nameEn:base.nameEn,logo:base.logo,addr:c.addr||window.PQ_ADDR||'',phone:c.phone||window.PQ_PHONE||''};
  if(window.PQ&&window.CCVer&&CCVer.signedIn&&CCVer.signedIn()){
   PQ.whoAmI().then(function(){return PQ.settings()}).then(function(st){if(st){out.addr=st.plantAddr||out.addr;out.phone=st.plantPhone||out.phone;cacheInfo({addr:out.addr,phone:out.phone})}res(out)},function(){res(out)});
  }else res(out)})}
