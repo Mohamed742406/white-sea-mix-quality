@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr"><head><script src="assets/live-mode.js?v=wsm59b"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<html lang="en" dir="ltr"><head><script src="assets/live-mode.js?v=wsm59c"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Concrete Pour Report</title>
-<link rel="stylesheet" href="assets/pq.css?v=wsm59b">
+<link rel="stylesheet" href="assets/pq.css?v=wsm59c">
 <style>
 body{background:#e9edf3}
 .rep{max-width:820px;margin:0 auto;color:#111;font-size:12.5px;font-family:Cairo,Arial,sans-serif}
@@ -33,14 +33,14 @@ body{background:#e9edf3}
 @media print{.no-print{display:none!important}body{background:#fff}.page{margin:0;padding:10px 4px;page-break-after:always}}
 </style>
 </head><body>
-<script>window.PQ_NOBTN=1</script><script src="assets/pq-i18n.js?v=wsm59b"></script><script>document.documentElement.dir="ltr";document.documentElement.lang="en"</script>
+<script>window.PQ_NOBTN=1</script><script src="assets/pq-i18n.js?v=wsm59c"></script><script>document.documentElement.dir="ltr";document.documentElement.lang="en"</script>
 <div class="no-print" style="max-width:820px;margin:10px auto;display:flex;gap:8px;padding:0 12px"><button class="pq-btn" onclick="(window.__repParts&&PQ.printAs)?PQ.printAs(window.__repParts):window.print()">طباعة / حفظ PDF</button><button class="pq-btn ghost" id="bk" onclick="wsmBack('pq-home.html')">رجوع</button></div>
 <div id="rep" class="rep">Loading…</div>
 <script src="assets/brand.js"></script><script src="assets/cckeys.js"></script>
 <script src="fbconfig.js"></script>
 <script src="assets/qrcode.js"></script>
 <script src="assets/ccver.js"></script>
-<script src="assets/pq.js?v=wsm59b"></script>
+<script src="assets/pq.js?v=wsm59c"></script>
 <script>
 (function(){
 window.wsmBack=function(f){var r=document.referrer;if(history.length>1&&r&&r.indexOf(location.origin)===0)history.back();else location.href=f||'pq-home.html'};
@@ -77,7 +77,7 @@ getPour().then(function(p){
    var PER=24,pages=Math.max(1,Math.ceil(trucks.length/PER)),lastExtra=true;
    function plantName(){var c={};try{c=JSON.parse(localStorage.getItem('pq-plant-info')||'{}')}catch(e){}return c.name||c.plantName||window.PQ_PLANT_NAME||PQ_BRAND_EN}
    function plantAd(){var c={};try{c=JSON.parse(localStorage.getItem('pq-plant-info')||'{}')}catch(e){}var ad=c.addr||window.PQ_ADDR||'',ph=c.phone||window.PQ_PHONE||'';if(!ad&&!ph)return '';return '<div dir="auto" style="font-size:9px;color:#334155;margin-top:3px;max-width:190px;line-height:1.35">'+esc(ad)+(ad&&ph?'<br>':'')+(ph?'Tel: '+esc(ph):'')+'</div>'}
-   function head(){return '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="lh"><b>'+esc(plantName())+'</b>'+(window.PQ_LOGO?'<img src="'+PQ_LOGO+'" alt="logo" style="max-width:150px;max-height:64px;margin-top:4px">':'Letterhead / logo (set in settings)')+plantAd()+'</div><div style="flex:1"><h1>CONCRETE POUR REPORT</h1><div class="sub">Placement record · all delivery trucks</div></div><div style="text-align:center"><div class="rep-qr" data-pg="1"></div><div style="font-size:9.5px;color:#555;margin-top:2px">'+rno+'</div></div></div>'}
+   function head(){return '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="lh">'+(window.PQ_LOGO?'<img src="'+PQ_LOGO+'" alt="logo" style="max-width:150px;max-height:64px;margin-top:4px">':'Letterhead / logo (set in settings)')+plantAd()+'</div><div style="flex:1"><h1>CONCRETE POUR REPORT</h1><div class="sub">Placement record · all delivery trucks</div></div><div style="text-align:center"><div class="rep-qr" data-pg="1"></div><div style="font-size:9.5px;color:#555;margin-top:2px">'+rno+'</div></div></div>'}
    function foot(i,n){return '<div class="foot"><span>Report No. '+rno+' · Issued '+fmtD(p.date)+'</span><span>Page '+i+' of '+n+'</span></div>'}
    var totalPages=pages+1; /* truck pages + closing page */
    var h='';
