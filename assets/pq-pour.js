@@ -189,13 +189,13 @@ function savePour(){var f={};[].forEach.call(root.querySelectorAll('input[data-f
   var seqP=siteP.then(function(site2){site=site2;return navigator.onLine?PQ.nextPourSeq():Promise.resolve(Date.now()%100000)});
   var codeP=seqP.then(function(seq){return(navigator.onLine?PQ.allocCodes(date,1).catch(function(){return null}):Promise.resolve(null)).then(function(cd){return{seq:seq,cd:cd}})});
   return codeP.then(function(sc){var seq=sc.seq,cd=sc.cd||{};var disp=PQ.pourDisplayId(site,seq);var plan={};Object.keys(agesPlan).forEach(function(a){if(agesPlan[a]>0)plan[a]=agesPlan[a]});
-   return PQ.createDoc(PQ.labPath()+'/pq_pours',null,{disp:disp,seq:seq,site:site.name,siteId:site._id,project:site.project||f.project,date:date,f:f,agesPlan:plan,status:'open',createdBy:me.email,createdByName:me.name||me.email,createdAt:Date.now(),updatedAt:Date.now(),truckCount:0,totalQty:0,techs:(PQ.hasRole('technician')?[me.email]:[]),code:(cd.codes||[])[0]||'',codeSeq:(cd.codeSeqs||[])[0]||null,codeYear:cd.codeYear||null})}).then(function(p){
+   return PQ.withSpec(f).then(function(ff){return PQ.createDoc(PQ.labPath()+'/pq_pours',null,{disp:disp,seq:seq,site:site.name,siteId:site._id,project:site.project||ff.project,date:date,f:ff,agesPlan:plan,status:'open',createdBy:me.email,createdByName:me.name||me.email,createdAt:Date.now(),updatedAt:Date.now(),truckCount:0,totalQty:0,techs:(PQ.hasRole('technician')?[me.email]:[]),code:(cd.codes||[])[0]||'',codeSeq:(cd.codeSeqs||[])[0]||null,codeYear:cd.codeYear||null})})}).then(function(p){
    return PQ.audit('new-pour',p.disp,'تسجيل الصبة '+p.disp+' في '+p.site).then(function(){
     var plan2=agesPlan,chain=Promise.resolve();var any=Object.keys(plan2).some(function(a){return plan2[a]>0});
     if(any)chain=PQ.incr(PQ.labPath()+'/pq_pours/'+p._id+'/m/meta','setSeq',0).then(function(){return makeSetsOn(p._id,0,plan2,p.disp,date,p.code)});
     return chain.then(function(){location.href='pq-pour.html?id='+p._id})})},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}
- var np={f:f,date:date,agesPlan:pour.agesPlan||{},updatedAt:Date.now()};if(pour.status==='planned')np.status='open';
- PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,np).then(function(){alert('حُفظت.')},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}
+ PQ.withSpec(f).then(function(ff){var np={f:ff,date:date,agesPlan:pour.agesPlan||{},updatedAt:Date.now()};if(pour.status==='planned')np.status='open';
+ return PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,np)}).then(function(){alert('حُفظت.')},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}
 function makeSetsOn(pid,truckNo,ageCnt,disp,date,code){var save=pour;pour={disp:disp,date:date,code:code||''};PID=pid;var r=makeSets(truckNo,ageCnt);return r}
 /* QR scan from the delivery notice: any number of technicians can scan the same truck. All open the same pour/truck record.
    Arrival is recorded once (first scan, never overwritten). Every scan (name + time) is appended to t.scans, and each technician

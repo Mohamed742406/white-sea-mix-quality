@@ -158,9 +158,14 @@ function audit(act,ref,label){return createDoc(labPath()+'/pq_audit',null,{at:Da
 /* ---- share links (consultant) ---- */
 function newToken(){var a=new Uint8Array(16),s='',A='abcdefghijkmnpqrstuvwxyz23456789';crypto.getRandomValues(a);for(var i=0;i<16;i++)s+=A[a[i]%A.length];return s}
 function getDocAnon(path){return apiAnon(path).then(function(r){if(r.status!==200)return null;return decDoc(r.j)})}
+/* the pour is the single source for everything printed: fill the plant minimum strength into a new pour
+   when the engineer leaves spec28 blank, so the printed report never depends on settings the public link cannot read. */
+function withSpec(f){f=f||{};if(f.spec28)return Promise.resolve(f);
+ return settings().catch(function(){return null}).then(function(s){if(s&&s.minStrength&&!f.spec28)f.spec28=String(s.minStrength);return f})}
 function createShare(scope){var tok=newToken();var doc={lab:lab(),at:Date.now(),by:email(),active:true};
  if(scope.site)doc.site=scope.site;if(scope.pourId)doc.pourId=scope.pourId;if(scope.pourIds)doc.pourIds=scope.pourIds;doc.items=scope.items||['pours','results'];
- return createDoc('/pq_shares',tok,doc).then(function(){return tok})}
+ /* snapshot of the plant values a printed report needs, so the read-only link prints the same as inside the platform */
+ return settings().catch(function(){return null}).then(function(s){doc.snap={minStrength:(s&&s.minStrength)||''};return createDoc('/pq_shares',tok,doc)}).then(function(){return tok})}
 /* ---- settings (acceptance limits, curing, ages) ---- */
 function settings(){return getDoc(labPath()+'/pq_meta/settings').then(function(s){return s||{ages:[3,7,28],curing:''}})}
 function saveSettings(o){return patchDoc(labPath()+'/pq_meta/settings',o)}
@@ -191,6 +196,6 @@ window.PQ={fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmt
  getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,
- notify:notify,notifyRole:notifyRole,myInbox:myInbox,audit:audit,createShare:createShare,
+ notify:notify,notifyRole:notifyRole,myInbox:myInbox,audit:audit,createShare:createShare,withSpec:withSpec,
  settings:settings,saveSettings:saveSettings,poll:poll,busy:busy,today:today,fmtTime:fmtTime,fmtDate:fmtDate,addDays:addDays,esc:esc,jget:jget,jset:jset};
 })();

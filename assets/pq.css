@@ -15,6 +15,10 @@ html,body{margin:0;padding:0;background:var(--pq-bg);color:var(--pq-txt);font-fa
 .pq-card{background:var(--pq-card);border:1px solid var(--pq-line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px rgba(15,23,42,.06)}
 .pq-card h2{font-size:15px;margin:0 0 10px;font-weight:800}
 .pq-card h3{font-size:13.5px;margin:0 0 8px;font-weight:800;color:var(--pq-navy)}
+.pq-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;align-items:stretch}
+.pq-cards>.pq-card{margin-bottom:0;height:100%}
+@media(max-width:480px){.pq-cards{grid-template-columns:1fr 1fr}}
+@media(min-width:1200px){.pq-cards{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
 .pq-grid{display:grid;gap:10px}
 .pq-grid>*{min-width:0}
 .pq-grid.rsp{grid-template-columns:1fr}

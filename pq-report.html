@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr"><head><script src="assets/live-mode.js?v=wsm60"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<html lang="en" dir="ltr"><head><script src="assets/live-mode.js?v=wsm61"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Concrete Pour Report</title>
-<link rel="stylesheet" href="assets/pq.css?v=wsm60">
+<link rel="stylesheet" href="assets/pq.css?v=wsm61">
 <style>
 @page{size:A4;margin:8mm}
 body{background:#e9edf3;margin:0}
@@ -58,7 +58,7 @@ body{background:#e9edf3;margin:0}
 @media print{.no-print{display:none!important}body{background:#fff}.page{box-shadow:none;margin:0;page-break-after:always}.page:last-of-type{page-break-after:auto}}
 </style>
 </head><body>
-<script>window.PQ_NOBTN=1</script><script src="assets/pq-i18n.js?v=wsm60"></script><script>document.documentElement.dir="ltr";document.documentElement.lang="en"</script>
+<script>window.PQ_NOBTN=1</script><script src="assets/pq-i18n.js?v=wsm61"></script><script>document.documentElement.dir="ltr";document.documentElement.lang="en"</script>
 <div class="no-print" style="max-width:194mm;margin:10px auto;display:flex;gap:8px;padding:0 12px"><button class="pq-btn" onclick="(window.__repParts&&PQ.printAs)?PQ.printAs(window.__repParts):window.print()">طباعة / حفظ PDF</button><button class="pq-btn ghost" id="bk" onclick="wsmBack('pq-home.html')">رجوع</button></div>
 <div id="rep" class="rep">Loading…</div>
 <div id="measure" style="position:absolute;left:-99999px;top:0;width:194mm;zoom:1"></div>
@@ -66,11 +66,12 @@ body{background:#e9edf3;margin:0}
 <script src="fbconfig.js"></script>
 <script src="assets/qrcode.js"></script>
 <script src="assets/ccver.js"></script>
-<script src="assets/pq.js?v=wsm60"></script>
+<script src="assets/pq.js?v=wsm61"></script>
 <script>
 (function(){
 window.wsmBack=function(f){var r=document.referrer;if(history.length>1&&r&&r.indexOf(location.origin)===0)history.back();else location.href=f||'pq-home.html'};
 var params=new URLSearchParams(location.search),pid=params.get('p')||params.get('id'),share=params.get('s'),QLAB=params.get('l'),ANON=false;
+var SH=null;/* the share doc, when this is a read-only link */
 var rep=document.getElementById('rep'),meas=document.getElementById('measure');
 function esc(s){return PQ.esc(s)}
 function num(x){return x==null?'':x}
@@ -83,15 +84,16 @@ function r1(v){return Math.round(v*10)/10}
 function mmPx(mm){var d=document.createElement('div');d.style.cssText='position:absolute;visibility:hidden;height:'+mm+'mm;width:1px';document.body.appendChild(d);var h=d.getBoundingClientRect().height;document.body.removeChild(d);return h}
 function signed(){if(!CCVer.signedIn||!CCVer.signedIn())return Promise.reject(new Error('سجّل دخولك أولا من المنصة ثم افتح التقرير.'));return CCVer.getToken().then(function(){return PQ.whoAmI()}).then(function(){return ''})}
 function getPour(){
- if(share){return PQ.getDocAnon('/pq_shares/'+share).then(function(sh){if(!sh||sh.revoked||sh.active===false)throw new Error('Link expired or revoked.');var want=params.get('id')||params.get('p');pid=(want&&((sh.pourIds||[]).indexOf(want)>=0||sh.pourId===want))?want:(sh.pourId||(sh.pourIds&&sh.pourIds[0]));return PQ.getDocAnon('/station_labs/'+encodeURIComponent(sh.lab)+'/pq_pours/'+pid)}).then(function(p){ANON=true;return p})}
+ if(share){return PQ.getDocAnon('/pq_shares/'+share).then(function(sh){if(!sh||sh.revoked||sh.active===false)throw new Error('Link expired or revoked.');SH=sh;var want=params.get('id')||params.get('p');pid=(want&&((sh.pourIds||[]).indexOf(want)>=0||sh.pourId===want))?want:(sh.pourId||(sh.pourIds&&sh.pourIds[0]));return PQ.getDocAnon('/station_labs/'+encodeURIComponent(sh.lab)+'/pq_pours/'+pid)}).then(function(p){ANON=true;return p})}
  if(QLAB&&params.get('v')&&pid){return PQ.getDocAnon('/station_labs/'+encodeURIComponent(QLAB)+'/pq_pours/'+encodeURIComponent(pid)).then(function(p){ANON=true;return p})}
  return signed().then(function(){return PQ.getDoc(PQ.labPath()+'/pq_pours/'+pid)})}
 getPour().then(function(p){
  if(!p)throw new Error('Pour not found.');if(ANON){var b=document.getElementById('bk');if(b)b.style.display='none'}
  var pp=p._path;var lp=pp.slice(0,pp.indexOf('/pq_pours'));
  var L=ANON?PQ.listCollAnon:PQ.listColl,G=ANON?PQ.getDocAnon:PQ.getDoc;
- return Promise.all([L(pp+'/trucks',1000),L(pp+'/sets',50),L(pp+'/photos',20),G(lp+'/pq_meta/settings').then(function(s){return s||{ages:[3,7,28],curing:''}}),p.siteId?G(lp+'/pq_sites/'+p.siteId):null]).then(function(r){
-  var trucks=r[0].sort(function(a,b){return(+a.no)-(+b.no)}),sets=r[1],photos=r[2],st=r[3],site=r[4];
+ /* only the pour and (for a share link) its snapshot: nothing the public link cannot read */
+ return Promise.all([L(pp+'/trucks',1000),L(pp+'/sets',50),L(pp+'/photos',20)]).then(function(r){
+  var trucks=r[0].sort(function(a,b){return(+a.no)-(+b.no)}),sets=r[1],photos=r[2],st={minStrength:(SH&&SH.snap&&SH.snap.minStrength)||''},site=null;
   return Promise.all(sets.map(function(s){return L(s._path+'/cubes',12).then(function(cs){s._cubes=cs;return s})})).then(function(){
    var f=p.f||{};
    var vol=r1(trucks.reduce(function(a,t){return a+qn(t)},0));
