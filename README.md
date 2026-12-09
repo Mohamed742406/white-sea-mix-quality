@@ -1,10 +1,12 @@
+> **قواعد Firestore: الملف اللي يتنشر هو `firestore_rules_pq.PUBLISH.txt`** (فيه إيميل المدير الحقيقي). `firestore_rules_pq.txt` قالب فيه ADMIN_EMAIL_HERE ومينفعش يتنشر زي ما هو. قبل أي نشر شغّل `sh check_rules.sh firestore_rules_pq.PUBLISH.txt` ولازم يطلع OK.
+
 # White Sea Mix, Plant Quality section
 
 Pages: pq-*.html are the plant quality pages (open pq-home.html). The material tests, mix design (ACI 211, BS) and plant management pages (c*.html, d*.html, mix.html, bs.html, station.html, inward, deliveries, balance, waste, reports, stats, quality, lab.html) are part of the same system and share one side menu (assets/wsm-nav.js). Station forms SMC-PR-08-Fxx are in pq-mtests.html (assets/pq-forms.js).
 
 ## Setup
 1. fbconfig.js: put your Firebase project values.
-2. firestore_rules_pq.txt: replace ADMIN_EMAIL_HERE with the first manager email, publish the rules.
+2. Publish firestore_rules_pq.PUBLISH.txt (the template firestore_rules_pq.txt still has ADMIN_EMAIL_HERE and must not be published as is). Run check_rules.sh first.
 3. Firebase console, Authentication: enable Email/Password (and Google if wanted).
 4. Create the first manager document in station_users (document id = the manager email in lowercase, fields: role="manager" (string), lab="wsm-main" (string), name (string), active=true (boolean)).
 5. Firebase console, Authentication, Settings, Authorized domains: add the GitHub Pages domain (needed for Google sign-in).

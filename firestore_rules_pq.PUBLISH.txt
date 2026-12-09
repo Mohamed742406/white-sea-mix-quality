@@ -1,0 +1,207 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // === existing QR report rules (unchanged) ===
+    match /reports/{tok} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.keys().hasAll(['id','fp','hfp','html','at','status']);
+      allow update: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','supersededBy']);
+      allow delete: if false;
+    }
+    match /concrete_reports/{tok} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.keys().hasAll(['id','fp','hfp','html','at','status']);
+      allow update: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','supersededBy']);
+      allow delete: if false;
+    }
+
+    // === Station sync rules ===
+    function stEmail() { return request.auth.token.email.lower(); }
+    function stUser() { return /databases/$(database)/documents/station_users/$(stEmail()); }
+    function stSigned() { return request.auth != null && request.auth.token.email_verified == true; }
+    // member = signed in + listed in station_users for this lab + not deactivated (active:false blocks access)
+    function stMember(lab) { return stSigned() && exists(stUser()) && get(stUser()).data.lab == lab && get(stUser()).data.get('active', true) != false; }
+    function stRole() { return get(stUser()).data.role; }
+    // extra roles granted by the manager on top of the main role (field xroles, list of role names)
+    function stX() { return get(stUser()).data.get('xroles', []); }
+    function hasR(r) { return stRole() == r || r in stX(); }
+    function hasAnyR(l) { return stRole() in l || stX().hasAny(l); }
+    function stCanWrite(bucket) {
+      return hasR('manager')
+        || (hasR('operator') && (bucket.matches('(inward|deliveries|production|waste|adj)_.*') || bucket in ['over', 'inFields', 'dlFields', 'clientsraw']))
+        || (hasR('technician') && bucket in ['cube', 'cubesraw']);
+    }
+    // plant quality helpers (call only after stMember(lab))
+    function isMQ() { return hasAnyR(['manager', 'quality']); }
+    function mySites() { return get(stUser()).data.get('sites', []); }
+    function pourDoc(lab, pid) { return get(/databases/$(database)/documents/station_labs/$(lab)/pq_pours/$(pid)); }
+    // a technician reaches a pour when its site is on his user doc OR he is assigned to the pour itself (pour.techs, set from the daily schedule)
+    function techOnPour(lab, pid) { return hasR('technician') && (pourDoc(lab, pid).data.site in mySites() || stEmail() in pourDoc(lab, pid).data.get('techs', [])); }
+    // sampling technician: records cube sets, curing, breaking readings and device-screen photos on any pour. Cannot approve pours, touch settings, sites, users or reports.
+    function isSampler() { return hasR('sampler'); }
+
+    // users: roles incl. 'quality' and 'dispatcher'. A manager only touches users of his own lab.
+    match /station_users/{email} {
+      allow get: if stSigned() && stEmail() == email;
+      allow list: if stSigned() && exists(stUser()) && resource.data.lab == get(stUser()).data.lab;
+      allow create: if stSigned() && exists(stUser()) && hasR('manager')
+        && request.resource.data.lab == get(stUser()).data.lab
+        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']
+        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']);
+      allow update: if stSigned() && exists(stUser()) && hasR('manager')
+        && resource.data.lab == get(stUser()).data.lab
+        && request.resource.data.lab == get(stUser()).data.lab
+        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']
+        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']);
+      allow delete: if stSigned() && exists(stUser()) && hasR('manager') && resource.data.lab == get(stUser()).data.lab && email != stEmail();
+    }
+
+    match /station_labs/{lab}/m/{doc} {
+      allow read, create, update: if stMember(lab);
+    }
+
+    match /station_labs/{lab}/b/{bucket} {
+      allow read: if stMember(lab);
+      allow create, update: if stMember(lab) && stCanWrite(bucket);
+      allow delete: if false;
+    }
+
+    match /station_labs/{lab}/audit/{id} {
+      allow create: if stMember(lab) && request.resource.data.by == stEmail();
+      allow read: if stMember(lab) && hasR('manager');
+      allow update, delete: if false;
+    }
+
+    // === Plant quality section ===
+    // Doc ids are random auto-ids. Share links let a consultant READ one pour + its
+    // subcollections without sign-in: the random ids are the access secret.
+
+    match /pq_shares/{token} {
+      allow get: if true;
+      allow list: if stSigned() && exists(stUser()) && hasAnyR(['manager', 'quality']);
+      allow create: if stMember(request.resource.data.lab) && isMQ();
+      allow update: if stMember(resource.data.lab) && isMQ() && request.resource.data.lab == resource.data.lab;
+      allow delete: if false;
+    }
+
+    // pours. Registering: manager/quality/dispatcher/operator anywhere, technician only on his own sites.
+    // Editing: manager/quality always; technician (own sites) and dispatcher only while open/planned.
+    match /station_labs/{lab}/pq_pours/{pid} {
+      allow get: if true;
+      allow list: if stMember(lab);
+      allow create: if stMember(lab) && (isMQ() || hasAnyR(['dispatcher', 'operator'])
+        || (hasR('technician') && request.resource.data.site in mySites()));
+      allow update: if stMember(lab) && (isMQ()
+        || (resource.data.status in ['open', 'planned'] && request.resource.data.site == resource.data.site
+            && (hasR('dispatcher') || (hasR('technician') && (resource.data.site in mySites() || stEmail() in resource.data.get('techs', []))))));
+      allow delete: if stMember(lab) && hasR('manager');
+
+      // subcollections: readable with the random pour id (share links), writes by role
+      match /trucks/{t} {
+        allow read: if true;
+        allow create, update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid));
+        allow delete: if stMember(lab) && (isMQ() || (techOnPour(lab, pid) && resource.data.by == stEmail()));
+      }
+      match /m/{d} {
+        allow read: if true;
+        allow create, update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid) || isSampler());
+      }
+      match /sets/{s} {
+        allow read: if true;
+        allow create, update: if stMember(lab) && (isMQ() || techOnPour(lab, pid) || isSampler());
+        allow delete: if stMember(lab) && hasR('manager');
+      }
+      match /sets/{s}/cubes/{c} {
+        allow read: if true;
+        allow create, update: if stMember(lab) && (isMQ() || techOnPour(lab, pid) || isSampler());
+        allow delete: if stMember(lab) && hasR('manager');
+      }
+      match /photos/{ph} {
+        allow read: if true;
+        allow create, update: if stMember(lab) && (isMQ() || hasAnyR(['dispatcher', 'operator']) || techOnPour(lab, pid) || isSampler());
+        allow delete: if stMember(lab) && hasR('manager');
+      }
+    }
+
+    // manager/quality-only pages: complaints, F18, material tests
+    match /station_labs/{lab}/pq_complaints/{id} {
+      allow read, create, update: if stMember(lab) && isMQ();
+      allow delete: if stMember(lab) && isMQ();
+    }
+    match /station_labs/{lab}/pq_f18/{id} {
+      allow read, create, update: if stMember(lab) && isMQ();
+      allow delete: if stMember(lab) && isMQ();
+    }
+    match /station_labs/{lab}/pq_mtests/{id} {
+      allow read, create, update: if stMember(lab) && isMQ();
+      allow delete: if stMember(lab) && hasR('manager');
+    }
+    match /station_labs/{lab}/pq_sources/{id} {
+      allow read: if stMember(lab);
+      allow create, update: if stMember(lab) && isMQ();
+      allow delete: if stMember(lab) && isMQ();
+    }
+
+    // collection-group queries (samples, breaks, dashboard). Firestore cannot check the lab of an
+    // unfiltered group query, so this is any listed user. Known limit: with a second lab, its users could read these two.
+    match /{path=**}/sets/{id} {
+      allow read: if stSigned() && exists(stUser());
+    }
+    match /{path=**}/trucks/{id} {
+      allow read: if stSigned() && exists(stUser());
+    }
+
+    match /station_labs/{lab}/pq_sites/{id} {
+      allow read: if stMember(lab);
+      allow create, update: if stMember(lab) && isMQ();
+      allow delete: if stMember(lab) && hasR('manager');
+    }
+
+    match /station_labs/{lab}/pq_sched/{date} {
+      allow read: if stMember(lab);
+      allow create, update: if stMember(lab) && isMQ();
+      allow delete: if stMember(lab) && hasR('manager');
+    }
+
+    match /station_labs/{lab}/pq_join/{id} {
+      allow read: if stMember(lab);
+      allow create: if stMember(lab) && request.resource.data.by == stEmail();
+      allow update: if stMember(lab) && isMQ();
+      allow delete: if false;
+    }
+
+    // meta: settings/limits by manager/quality. The two counters are bumped by anyone who registers a pour or a truck.
+    match /station_labs/{lab}/pq_meta/{id} {
+      allow read: if stMember(lab);
+      allow create, update: if stMember(lab) && (isMQ() || (id in ['counters', 'codeseq'] && hasAnyR(['technician', 'dispatcher', 'operator'])));
+      allow delete: if false;
+    }
+
+    // in-app inbox only. Nothing in the platform sends email.
+    match /station_labs/{lab}/pq_notify/{email}/items/{id} {
+      allow read: if stSigned() && stEmail() == email;
+      allow create: if stMember(lab) && request.resource.data.by == stEmail();
+      allow update: if stSigned() && ((stEmail() == email
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']))
+        || (stMember(lab) && resource.data.by == stEmail() && request.resource.data.by == stEmail()));
+      allow delete: if false;
+    }
+
+    match /station_labs/{lab}/pq_audit/{id} {
+      allow create: if stMember(lab) && request.resource.data.by == stEmail();
+      allow read: if stMember(lab) && isMQ();
+      allow update, delete: if false;
+    }
+  }
+}
