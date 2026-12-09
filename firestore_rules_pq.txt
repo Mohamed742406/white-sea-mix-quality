@@ -46,7 +46,8 @@ service cloud.firestore {
     function isMQ() { return hasAnyR(['manager', 'quality']); }
     function mySites() { return get(stUser()).data.get('sites', []); }
     function pourDoc(lab, pid) { return get(/databases/$(database)/documents/station_labs/$(lab)/pq_pours/$(pid)); }
-    function techOnPour(lab, pid) { return hasR('technician') && pourDoc(lab, pid).data.site in mySites(); }
+    // a technician reaches a pour when its site is on his user doc OR he is assigned to the pour itself (pour.techs, set from the daily schedule)
+    function techOnPour(lab, pid) { return hasR('technician') && (pourDoc(lab, pid).data.site in mySites() || stEmail() in pourDoc(lab, pid).data.get('techs', [])); }
     // sampling technician: records cube sets, curing, breaking readings and device-screen photos on any pour. Cannot approve pours, touch settings, sites, users or reports.
     function isSampler() { return hasR('sampler'); }
 
@@ -103,7 +104,7 @@ service cloud.firestore {
         || (hasR('technician') && request.resource.data.site in mySites()));
       allow update: if stMember(lab) && (isMQ()
         || (resource.data.status in ['open', 'planned'] && request.resource.data.site == resource.data.site
-            && (hasR('dispatcher') || (hasR('technician') && resource.data.site in mySites()))));
+            && (hasR('dispatcher') || (hasR('technician') && (resource.data.site in mySites() || stEmail() in resource.data.get('techs', []))))));
       allow delete: if stMember(lab) && hasR('manager');
 
       // subcollections: readable with the random pour id (share links), writes by role

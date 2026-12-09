@@ -26,7 +26,7 @@ PQui.boot('الرئيسية',function(me){
    document.getElementById('pq-mine').innerHTML=mine.map(function(p){var st=p.status==='open'?'<span class="pq-chip y">بانتظار الاعتماد</span>':(p.status==='closed'?'<span class="pq-chip y">بانتظار الاعتماد</span>':'<span class="pq-chip g">✓ معتمدة</span>');
     return '<a href="pq-pour.html?id='+p._id+'" style="text-decoration:none;color:inherit"><div class="pq-rowcard"><div style="display:flex;justify-content:space-between"><b>'+esc(p.disp)+' — '+esc(p.site)+'</b>'+st+'</div><div class="pq-mut" style="margin-top:3px">'+esc((p.f&&p.f.structure)||'')+' · '+esc((p.f&&p.f.mix)||'')+' · '+(p.truckCount||0)+' خلاطة</div></div></a>'}).join('')||'<p class="pq-mut">لا توجد صبات بعد.</p>';
    var sitesBox=document.getElementById('pq-sites');
-   PQ.listColl(PQ.labPath()+'/pq_sites',100).then(function(ss){var my=ss.filter(function(s){return(me.sites||[]).indexOf(s.name)>=0});
+   PQ.listColl(PQ.labPath()+'/pq_sites',100).then(function(ss){var as={};ps.forEach(function(p){if((p.techs||[]).indexOf(me.email)>=0)as[p.site]=1});var my=ss.filter(function(s){return(me.sites||[]).indexOf(s.name)>=0||as[s.name]});
     sitesBox.innerHTML=my.map(function(s){var last=ps.filter(function(p){return p.siteId===s._id})[0];
      return '<div class="pq-rowcard"><div style="display:flex;justify-content:space-between"><b>'+esc(s.name)+'</b><span class="pq-chip g">نشط</span></div><div class="pq-mut" style="margin-top:3px">'+(last?'آخر صبة: '+esc(last.disp)+' — '+(last.date===PQ.today()?'اليوم':esc(last.date)):'لا صبات بعد')+'</div></div>'}).join('')||'<p class="pq-mut">مدير المحطة لم يسند لك مواقع بعد.</p>'})}
   else{var open=ps.filter(function(p){return p.status==='open'});

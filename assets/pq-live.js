@@ -5,7 +5,7 @@ var me=null,pours=[],cur=null,trucks=[],sets=[],filter='open';
 function esc(s){return PQ.esc(s)}
 function loadPours(){return PQ.listColl(PQ.labPath()+'/pq_pours',500).then(function(ps){
  ps.sort(function(a,b){return(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0)});
- if(me.role==='technician')ps=ps.filter(function(p){return PQ.inSites(p.site)});
+ if(me.role==='technician')ps=ps.filter(function(p){return PQ.onPour(p)});
  pours=ps})}
 function openPours(){return pours.filter(function(p){return p.status==='open'})}
 function closedPours(){return pours.filter(function(p){return p.status!=='open'})}

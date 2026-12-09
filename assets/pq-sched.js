@@ -61,7 +61,7 @@ function wire(){var q=function(s){return root.querySelector(s)};
  [].forEach.call(root.querySelectorAll('[data-assign]'),function(b){b.onclick=function(){assignForm(+b.dataset.assign)}});
  [].forEach.call(root.querySelectorAll('[data-okj]'),function(b){b.onclick=function(){var j=joins.filter(function(x){return x._id===b.dataset.okj})[0];if(!j)return;
   var p=pours.filter(function(x){return x._id===j.pid})[0];var t=(p&&p.techs||[]).concat([j.by]);var tn=Object.assign({},p&&p.techNames);tn[j.by]=j.byName;
-  PQ.patchDoc(PQ.labPath()+'/pq_pours/'+j.pid,{techs:t,techNames:tn}).then(function(){return PQ.patchDoc(PQ.labPath()+'/pq_join/'+j._id,{status:'approved',by2:me.email,at2:Date.now()})}).then(function(){return PQ.notify(j.by,'join-ok','وافق مدير الجودة على انضمامك للصبة '+j.disp,{ref:j.pid})}).then(function(){load().then(draw)})}});
+  PQ.patchDoc(PQ.labPath()+'/pq_pours/'+j.pid,{techs:t,techNames:tn}).then(function(){var u=techs.filter(function(x){return x._id===j.by})[0];if(u&&p&&p.site&&(u.sites||[]).indexOf(p.site)<0)return PQ.patchDoc('/station_users/'+encodeURIComponent(j.by),{sites:(u.sites||[]).concat([p.site])}).then(function(){u.sites=(u.sites||[]).concat([p.site])},function(){})}).then(function(){return PQ.patchDoc(PQ.labPath()+'/pq_join/'+j._id,{status:'approved',by2:me.email,at2:Date.now()})}).then(function(){return PQ.notify(j.by,'join-ok','وافق مدير الجودة على انضمامك للصبة '+j.disp,{ref:j.pid})}).then(function(){load().then(draw)})}});
  [].forEach.call(root.querySelectorAll('[data-noj]'),function(b){b.onclick=function(){var j=joins.filter(function(x){return x._id===b.dataset.noj})[0];if(!j)return;
   PQ.patchDoc(PQ.labPath()+'/pq_join/'+j._id,{status:'rejected',by2:me.email,at2:Date.now()}).then(function(){return PQ.notify(j.by,'join-no','رُفض طلب انضمامك للصبة '+j.disp,{ref:j.pid})}).then(function(){load().then(draw)})}});
  [].forEach.call(root.querySelectorAll('[data-join]'),function(b){b.onclick=function(){PQ.createDoc(PQ.labPath()+'/pq_join',null,{pid:b.dataset.join,disp:b.dataset.disp,by:me.email,byName:me.name||me.email,status:'pending',at:Date.now()}).then(function(){return PQ.notifyRole('quality','join-req',(me.name||me.email)+' يطلب الانضمام للصبة '+b.dataset.disp,{ref:b.dataset.join})}).then(function(){load().then(draw)})}});
@@ -89,12 +89,23 @@ function assignForm(gi){var e=(sched.entries||[])[gi];if(!e)return;
  w.innerHTML='<h3>تعيين فنيين على '+esc(e.disp)+' — '+esc(e.site)+' · '+esc(e.element||'')+'</h3><div class="pq-mut">اسحب فنيا متاحا إلى هنا لإضافته (أو اضغط عليه). لا يوجد حد أقصى: من فني واحد إلى 10 فنيين أو أكثر.</div><div id="af-list" style="margin-top:8px">'+techs.map(function(t){var st=t.leave?['إجازة — لا يمكن إسناده','r']:(busyMap[t._id]?['مشغول — '+busyMap[t._id],'o']:['متاح','g']);
   var on=(e.techs||[]).indexOf(t._id)>=0;return '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 4px;border-bottom:1px solid var(--pq-line)"><span>'+esc(t.name||t._id)+' <span class="pq-chip '+st[1]+'">'+st[0]+'</span></span>'+(t.leave?'':(on?'<button class="pq-btn rd sm" data-rm="'+t._id+'">× إزالة</button>':'<button class="pq-btn ghost sm" data-add="'+t._id+'" data-nm="'+esc(t.name||'')+'">'+(busyMap[t._id]?'إضافة رغم ذلك':'+ إضافة')+'</button>'))+'</div>'}).join('')+'</div><div style="display:flex;gap:8px;margin-top:10px"><button class="pq-btn sm" id="af-done">حفظ وإشعار الفنيين</button><button class="pq-btn ghost sm" id="af-no">إلغاء</button></div>';
  root.insertBefore(w,root.firstChild);
- e.techs=e.techs||[];e.techNames=e.techNames||{};var added=[],removed=[];
+ e.techs=e.techs||[];e.techNames=e.techNames||{};var added=[],removed=[],removedEmails=[];
  w.querySelector('#af-no').onclick=function(){load().then(draw)};
  [].forEach.call(w.querySelectorAll('[data-add]'),function(b){b.onclick=function(){if(e.techs.indexOf(b.dataset.add)<0){e.techs.push(b.dataset.add);e.techNames[b.dataset.add]=b.dataset.nm;added.push(b.dataset.nm)}b.outerHTML='<button class="pq-btn rd sm" data-rm="'+b.dataset.add+'">× إزالة</button>';wireRm()}});
- function wireRm(){[].forEach.call(w.querySelectorAll('[data-rm]'),function(b){b.onclick=function(){e.techs=e.techs.filter(function(t){return t!==b.dataset.rm});removed.push(e.techNames[b.dataset.rm]||b.dataset.rm);delete e.techNames[b.dataset.rm];b.outerHTML='<span class="pq-mut">أزيل — سيُحفظ عند الضغط على حفظ</span>'}})}
+ function wireRm(){[].forEach.call(w.querySelectorAll('[data-rm]'),function(b){b.onclick=function(){e.techs=e.techs.filter(function(t){return t!==b.dataset.rm});removed.push(e.techNames[b.dataset.rm]||b.dataset.rm);removedEmails.push(b.dataset.rm);delete e.techNames[b.dataset.rm];b.outerHTML='<span class="pq-mut">أزيل — سيُحفظ عند الضغط على حفظ</span>'}})}
  wireRm();
  w.querySelector('#af-done').onclick=function(){save('عدّل فنيين الصبة '+e.disp+(added.length?' — أضاف: '+added.join('، '):'')+(removed.length?' — أزال: '+removed.join('، '):'')).then(function(){
-  var chain=Promise.resolve();e.techs.forEach(function(t){if(added.length)chain=chain.then(function(){return PQ.notify(t,'assign','تم تكليفك: صبة '+e.disp+' — '+e.site+' ('+(e.time||'')+')',{ref:e.disp})})});return chain}).then(function(){load().then(draw)})}}
+  var chain=syncPourTechs(e,removedEmails);e.techs.forEach(function(t){if(added.length)chain=chain.then(function(){return PQ.notify(t,'assign','تم تكليفك: صبة '+e.disp+' — '+e.site+' ('+(e.time||'')+')',{ref:e.disp})})});return chain}).then(function(){load().then(draw)})}}
+/* Assignment is only real when it reaches the pour and the technician: copy the entry's technicians to the pour record
+   (pour.techs/techNames, keeping the pour's creator) and add the pour's site to each assigned technician's user doc,
+   so his screens list the pour and the security rules let him record on it. Best effort: a failure here never blocks the schedule save. */
+function syncPourTechs(e,removedEmails){var p=pours.filter(function(x){return x.disp===e.disp})[0];if(!p)return Promise.resolve();
+ var cur=(p.techs||[]).slice();(e.techs||[]).forEach(function(t){if(cur.indexOf(t)<0)cur.push(t)});
+ cur=cur.filter(function(t){return t===p.createdBy||(removedEmails||[]).indexOf(t)<0});
+ var tn=Object.assign({},p.techNames);Object.keys(e.techNames||{}).forEach(function(k){tn[k]=e.techNames[k]});(removedEmails||[]).forEach(function(t){if(t!==p.createdBy)delete tn[t]});
+ var chain=PQ.patchDoc(PQ.labPath()+'/pq_pours/'+p._id,{techs:cur,techNames:tn,updatedAt:Date.now()}).then(function(){p.techs=cur;p.techNames=tn},function(){});
+ (e.techs||[]).forEach(function(t){var u=techs.filter(function(x){return x._id===t})[0];if(!u)return;if((u.sites||[]).indexOf(e.site)>=0)return;
+  chain=chain.then(function(){return PQ.patchDoc('/station_users/'+encodeURIComponent(t),{sites:(u.sites||[]).concat([e.site])}).then(function(){u.sites=(u.sites||[]).concat([e.site])},function(){})})});
+ return chain}
 PQui.boot('جدول توزيع العمل اليومي',function(m){me=m;load().then(function(){draw();PQ.poll(function(){return load().then(draw)},30000)})});
 })();

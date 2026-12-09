@@ -9,7 +9,7 @@ function num(v){var x=parseFloat(String(v==null?'':v).replace(',','.'));return i
 function esc(s){return PQ.esc(s)}
 function chk(v,mn,mx){v=num(v);if(!isFinite(v))return null;mn=num(mn);mx=num(mx);if(!isFinite(mn)&&!isFinite(mx))return null;return !((isFinite(mn)&&v<mn)||(isFinite(mx)&&v>mx))}
 function tStatus(t){if(t.rejected)return'مرفوضة';var f=pour.f||{};var a=chk(t.temp,f.tMin,f.tMax),b=chk(t.slump,f.sMin,f.sMax);if(a==null&&b==null)return'—';return(a===false||b===false)?'خارج':'ضمن'}
-function editable(){if(!pour)return true;if(PQ.hasAny(['manager','quality']))return pour.status!=='approved';return(pour.status==='open'||pour.status==='planned')&&PQ.inSites(pour.site)}
+function editable(){if(!pour)return true;if(PQ.hasAny(['manager','quality']))return pour.status!=='approved';if(pour.status!=='open'&&pour.status!=='planned')return false;if(PQ.hasRole('dispatcher'))return true;return PQ.inSites(pour.site)||(pour.techs||[]).indexOf(me.email)>=0}
 function loadAll(){if(!PID)return Promise.resolve();
  return PQ.getDoc(PQ.labPath()+'/pq_pours/'+PID).then(function(p){if(p&&!p.code&&navigator.onLine&&PQ.can('registerPour')&&p.status!=='approved'){return PQ.ensurePourCode(PID,p).then(function(){return p},function(){return p})}return p}).then(function(p){pour=p;
   return Promise.all([PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000),PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/sets',200)])}).then(function(r){trucks=r[0].sort(function(a,b){return(b.no||0)-(a.no||0)});sets=r[1]})}
@@ -189,7 +189,7 @@ function savePour(){var f={};[].forEach.call(root.querySelectorAll('input[data-f
   var seqP=siteP.then(function(site2){site=site2;return navigator.onLine?PQ.nextPourSeq():Promise.resolve(Date.now()%100000)});
   var codeP=seqP.then(function(seq){return(navigator.onLine?PQ.allocCodes(date,1).catch(function(){return null}):Promise.resolve(null)).then(function(cd){return{seq:seq,cd:cd}})});
   return codeP.then(function(sc){var seq=sc.seq,cd=sc.cd||{};var disp=PQ.pourDisplayId(site,seq);var plan={};Object.keys(agesPlan).forEach(function(a){if(agesPlan[a]>0)plan[a]=agesPlan[a]});
-   return PQ.createDoc(PQ.labPath()+'/pq_pours',null,{disp:disp,seq:seq,site:site.name,siteId:site._id,project:site.project||f.project,date:date,f:f,agesPlan:plan,status:'open',createdBy:me.email,createdByName:me.name||me.email,createdAt:Date.now(),updatedAt:Date.now(),truckCount:0,totalQty:0,techs:[me.email],code:(cd.codes||[])[0]||'',codeSeq:(cd.codeSeqs||[])[0]||null,codeYear:cd.codeYear||null})}).then(function(p){
+   return PQ.createDoc(PQ.labPath()+'/pq_pours',null,{disp:disp,seq:seq,site:site.name,siteId:site._id,project:site.project||f.project,date:date,f:f,agesPlan:plan,status:'open',createdBy:me.email,createdByName:me.name||me.email,createdAt:Date.now(),updatedAt:Date.now(),truckCount:0,totalQty:0,techs:(PQ.hasRole('technician')?[me.email]:[]),code:(cd.codes||[])[0]||'',codeSeq:(cd.codeSeqs||[])[0]||null,codeYear:cd.codeYear||null})}).then(function(p){
    return PQ.audit('new-pour',p.disp,'تسجيل الصبة '+p.disp+' في '+p.site).then(function(){
     var plan2=agesPlan,chain=Promise.resolve();var any=Object.keys(plan2).some(function(a){return plan2[a]>0});
     if(any)chain=PQ.incr(PQ.labPath()+'/pq_pours/'+p._id+'/m/meta','setSeq',0).then(function(){return makeSetsOn(p._id,0,plan2,p.disp,date,p.code)});

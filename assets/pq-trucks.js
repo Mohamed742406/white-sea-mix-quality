@@ -25,7 +25,7 @@ function lateBy(t){var st=cur(t);if(st==='done'||st==='returned'||t.rejected)ret
 function grp(t){if(t.rejected)return'done';var st=cur(t);if(st==='done'||st==='returned')return'done';if(st==='arrived'||st==='pouring')return'site';return'way'}
 function canHand(r){var t=r.t,st=cur(t);if(st==='loaded'||st==='left')return false;
  var rl=me.role;if(rl==='manager'||rl==='quality')return true;
- return rl==='technician'&&PQ.inSites(r.pour.site)}
+ return rl==='technician'&&PQ.onPour(r.pour)}
 function hand(key){var r=rows.filter(function(x){return x.pour._id+'|'+x.t.no===key})[0];if(!r)return;
  var t=r.t,p=r.pour;
  var w=document.createElement('div');w.className='pq-card';w.style.border='2px solid var(--pq-navy)';
@@ -38,13 +38,13 @@ function hand(key){var r=rows.filter(function(x){return x.pour._id+'|'+x.t.no===
 function canAct(r){var t=r.t;if(t.rejected)return null;var ns=NEXT[cur(t)];if(!ns)return null;
  var rl=me.role;if(rl==='manager'||rl==='quality')return ns;
  if((stageRoles[ns]||[]).indexOf(rl)<0)return null;
- if(rl==='technician'&&!PQ.inSites(r.pour.site))return null;
+ if(rl==='technician'&&!PQ.onPour(r.pour))return null;
  return ns}
 function toast(m){var d=document.createElement('div');d.style.cssText='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:9px 18px;border-radius:999px;font-size:13.5px;font-weight:700;z-index:99;box-shadow:0 4px 14px rgba(0,0,0,.25)';d.textContent=m;document.body.appendChild(d);setTimeout(function(){d.remove()},2600)}
 function load(){return PQ.listColl(PQ.labPath()+'/pq_pours',500).then(function(ps){
  var today=PQ.today();
  ps=ps.filter(function(p){return p.date===today||p.status==='open'});
- if(me.role==='technician')ps=ps.filter(function(p){return PQ.inSites(p.site)});
+ if(me.role==='technician')ps=ps.filter(function(p){return PQ.onPour(p)});
  return Promise.all(ps.map(function(p){return PQ.listColl(PQ.labPath()+'/pq_pours/'+p._id+'/trucks',1000).then(function(ts){return ts.map(function(t){return{pour:p,t:t}})})})).then(function(rr){
   rows=[].concat.apply([],rr);
   rows.sort(function(a,b){var la=lateBy(a.t),lb=lateBy(b.t);if(la!==lb)return lb-la;
