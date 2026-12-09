@@ -38,6 +38,35 @@ function drawSettings(){PQ.settings().then(function(st){var box=document.getElem
  +'<div class="pq-f"><label>هاتف المحطة</label><input id="st-tel" value="'+esc(st.plantPhone||'')+'" '+(canE?'':'disabled')+'></div>'
  +'<div class="pq-f"><label>الكود المختار للتقييم</label><input id="st-code" value="'+esc(st.code||'')+'" placeholder="يدخل من مواصفات المشروع" '+(canE?'':'disabled')+'></div></div>'
  +(canE?'<button class="pq-btn sm" id="st-ok" style="margin-top:10px">حفظ الإعدادات</button>':'<div class="pq-mut" style="margin-top:8px">الإعدادات يعدّلها مدير الجودة. لا توجد أرقام مسبقة من المنصة.</div>');
+ if(canE){var box2=document.getElementById('pq-set');
+  var pnl=document.createElement('div');pnl.className='pq-note';pnl.style.cssText='margin-top:12px;background:#f8fafc;border:1px solid var(--pq-line)';
+  pnl.innerHTML='<b>الصبات القديمة: مقاومة 28 يوم</b><div class="pq-mut" style="margin-top:4px">بعض الصبات القديمة اتسجلت من غير مقاومة 28 يوم، فبتطبع شرطة في التقرير. الزرار ده بيعدّها، وبيكتب فيها حد القبول الأدنى للمقاومة من الإعدادات. مبيشتغلش لوحده، ومحتاج تأكيد قبل الكتابة.</div><div id="pq-fixspec-msg" style="margin-top:8px;font-size:12.5px"></div><button class="pq-btn ghost sm" id="pq-fixspec-scan" style="margin-top:8px">عدّ الصبات الناقصة</button>';
+  if(box2)box2.appendChild(pnl);
+  var scan=document.getElementById('pq-fixspec-scan');
+  if(scan)scan.onclick=function(){
+   var msg=document.getElementById('pq-fixspec-msg');var val=String((document.getElementById('st-min')||{}).value||st.minStrength||'').trim();
+   if(!val){msg.innerHTML='<span style="color:#b91c1c">حدد حد القبول الأدنى للمقاومة واحفظ الإعدادات الأول.</span>';return}
+   scan.disabled=true;msg.textContent='بيعد …';
+   PQ.listColl(PQ.labPath()+'/pq_pours',1000).then(function(ps){
+    var miss=ps.filter(function(x){return !((x.f||{}).spec28)});
+    var note=ps.length>=1000?' (قرأنا أول 1000 صبة)':'';scan.disabled=false;
+    if(!miss.length){msg.innerHTML='<b>مفيش صبات ناقصها المقاومة.</b> العدد: 0 من '+ps.length+' صبة'+note+'.';return}
+    msg.innerHTML='<b>الصبات اللي ناقصها المقاومة: '+miss.length+'</b> من '+ps.length+' صبة'+note+'. هيتكتب '+PQ.esc(val)+' MPa في '+miss.length+' صبة. <button class="pq-btn sm" id="pq-fixspec-go" style="margin-top:8px;display:block">تأكيد وكتابة القيمة</button>';
+    var go=document.getElementById('pq-fixspec-go');if(!go)return;
+    go.onclick=function(){
+     if(!confirm('هتكتب '+val+' MPa في '+miss.length+' صبة. نكمل؟'))return;
+     go.disabled=true;scan.disabled=true;var done=0,fail=0,chain=Promise.resolve();
+     miss.forEach(function(x){chain=chain.then(function(){var nf=Object.assign({},(x.f||{}),{spec28:String(val)});
+      return PQ.patchDoc(x._path,{f:nf}).then(function(){done++},function(){fail++})})});
+     chain.then(function(){return PQ.listColl(PQ.labPath()+'/pq_pours',1000)}).then(function(ps2){
+      var left=ps2.filter(function(x){return !((x.f||{}).spec28)}).length;
+      PQ.audit('spec28-fill',val,'ملء مقاومة 28 يوم في '+done+' صبة');
+      msg.innerHTML='<b>تم.</b> قبل: '+miss.length+' · بعد: '+left+(fail?' · فشل: '+fail:'')+'.';scan.disabled=false
+     })
+    }
+   },function(e){scan.disabled=false;msg.innerHTML='<span style="color:#b91c1c">تعذر العد: '+PQ.esc((e&&e.message)||e)+'</span>'});
+  }
+ }
  var ok=document.getElementById('st-ok');if(ok)ok.onclick=function(){var ages=(document.getElementById('st-ages').value.split(/[,،]/).map(function(x){return parseInt(x)}).filter(function(x){return x>0}));
   PQ.saveSettings({ages:ages.length?ages:[3,7,28],curing:document.getElementById('st-curing').value.trim(),minStrength:document.getElementById('st-min').value,dims:document.getElementById('st-dims').value.trim(),code:document.getElementById('st-code').value.trim(),aggSizes:document.getElementById('st-agg').value.trim(),plantAddr:document.getElementById('st-addr').value.trim(),plantPhone:document.getElementById('st-tel').value.trim()}).then(function(){try{localStorage.setItem('pq-plant-info',JSON.stringify({addr:document.getElementById('st-addr').value.trim(),phone:document.getElementById('st-tel').value.trim()}))}catch(e){};alert('حُفظت الإعدادات.')})}})}
 PQui.boot('المواقع والمشاريع',function(m){me=m;load().then(draw)});
