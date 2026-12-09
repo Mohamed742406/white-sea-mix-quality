@@ -1,5 +1,5 @@
 /* Shell cache: pages, scripts and styles are fetched fresh first (3.5 s timeout, then cache so it still works offline); fonts and images come from cache. API calls always go to the network. */
-var CACHE='pq-shell-v45';
+var CACHE='pq-shell-v46';
 self.addEventListener('install',function(e){self.skipWaiting()});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CACHE&&k.indexOf('pq-shell')===0}).map(function(k){return caches.delete(k)}))}).then(function(){return clients.claim()}))});
 self.addEventListener('fetch',function(e){
