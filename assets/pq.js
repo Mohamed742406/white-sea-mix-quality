@@ -148,7 +148,17 @@ function pourDisplayId(site,seq){var p=(site&&site.prefix)||'P';return p+'-'+('0
 function notify(toEmail,kind,text,data){if(!toEmail)return Promise.resolve();
  var id=kind+'_'+(data&&data.ref||Date.now()+'_'+Math.random().toString(36).slice(2,7));
  var doc={at:Date.now(),kind:kind,text:text,read:false,by:email()};if(data)doc.data=data;
- return api('PATCH','/station_labs/'+encodeURIComponent(lab())+'/pq_notify/'+encodeURIComponent(toEmail)+'/items/'+encodeURIComponent(id),null,{fields:encF(doc)}).then(function(r){return r.status===200},function(){return false})}
+ return api('PATCH','/station_labs/'+encodeURIComponent(lab())+'/pq_notify/'+encodeURIComponent(toEmail)+'/items/'+encodeURIComponent(id),null,{fields:encF(doc)}).then(function(r){if(r.status===200)mailNotify(text).catch(function(){});return r.status===200},function(){return false})}
+/* optional email fan-out: EmailJS from the browser, only when the plant fills its settings and switches it on */
+function mailNotify(text,subject){return settings().catch(function(){return null}).then(function(st){
+ if(!st||!st.notifyOn||!st.ejsKey||!st.ejsService||!st.ejsTemplate)return false;
+ return listColl(labPath()+'/pq_recipients',50).catch(function(){return[]}).then(function(rs){
+  var to=(rs||[]).filter(function(r){return r.active!==false&&r.email}).map(function(r){return r.email});
+  if(!to.length)return false;
+  return fetch('https://api.emailjs.com/api/v1.0/email/send',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({service_id:st.ejsService,template_id:st.ejsTemplate,user_id:st.ejsKey,
+    template_params:{to_email:to.join(','),subject:subject||'إشعار من منصة المحطة',message:text,from_email:st.notifyFrom||''}})})
+   .then(function(r){return !!r.ok},function(){return false})})})}
 function notifyRole(roleName,kind,text,data){return listColl(labPath()+'/pq_users_cache',1).catch(function(){return[]}).then(function(){/* users live in station_users: query there */
   return query('station_users',[{f:'role',v:roleName},{f:'lab',v:lab()}],null,50).then(function(us){var chain=Promise.resolve();
    us.forEach(function(u){chain=chain.then(function(){return notify(u._id,kind,text,data)})});return chain})})}
@@ -196,6 +206,6 @@ window.PQ={fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmt
  getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,
- notify:notify,notifyRole:notifyRole,myInbox:myInbox,audit:audit,createShare:createShare,withSpec:withSpec,
+ notify:notify,notifyRole:notifyRole,myInbox:myInbox,mailNotify:mailNotify,audit:audit,createShare:createShare,withSpec:withSpec,
  settings:settings,saveSettings:saveSettings,poll:poll,busy:busy,today:today,fmtTime:fmtTime,fmtDate:fmtDate,addDays:addDays,esc:esc,jget:jget,jset:jset};
 })();

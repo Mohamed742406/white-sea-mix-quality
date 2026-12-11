@@ -78,6 +78,12 @@ function drawWaste(F){
  else{h='نسبة الهالك = '+r3(F.wt)+' ÷ '+r3(F.pt)+' = <b>'+r2(F.pct)+'%</b>';if(isNaN(F.lim))h+=' <span class="sm">(لا يوجد حد مراجعة. اكتبه في صفحة الخلطات والمعدلات.)</span>';else h+=F.over?' <b style="color:#fca5a5">⚠ فوق حد المراجعة ('+r2(F.lim)+'%)</b>':' <span style="color:#86efac">تحت حد المراجعة ('+r2(F.lim)+'%)</span>'}
  $('wsum').innerHTML=h;
  $('wt').innerHTML=F.W.length?F.W.map(function(r){return '<tr data-id="'+r.id+'"><td><input type="date" data-f="date" value="'+E(r.date)+'" style="min-width:130px"></td><td><select data-f="grade" style="'+SEL+'">'+gopts(r.grade||'')+'</select></td><td><input data-f="qty" value="'+E(r.qty)+'" inputmode="decimal"></td><td><input data-f="reason" value="'+E(r.reason)+'" style="min-width:160px"></td><td><input data-f="note" value="'+E(r.note)+'" style="min-width:140px"></td><td><button class="del" data-del="'+r.id+'">حذف</button></td></tr>'}).join(''):'<tr><td colspan="6" class="empty">لا يوجد هالك مسجل في الفترة.</td></tr>'}
+/* every material bought by m3 or by liter gets a real, editable density value saved with it:
+   the default is written once into the data (not only shown as a placeholder), so the plant can change it. */
+function seedDens(){var ch=false;
+ D.materials.forEach(function(m){var k=uKind(m.unit);if(k!=='vol'&&k!=='lit')return;
+  var v=densTyped(m);if(v!=null)return;D.cost.dens[m.id]=String(defDens(m));ch=true});
+ if(ch)save()}
 function drawPrices(){
  $('pt').innerHTML=D.materials.length?D.materials.map(function(m){var k=uKind(m.unit),q=perKg(m),needs=(k==='vol'||k==='lit');
   return '<tr data-m="'+m.id+'"><td>'+E(mName(m))+'</td><td>'+E(m.unit||'—')+'</td>'
@@ -103,7 +109,7 @@ function drawReview(){var box=$('rv');if(!box)return;var h='';
 function drawPeriod(F){
  var tot='';if(F.cr.length)tot='<tr><td><b>الإجمالي</b></td><td><b>'+r3(F.pt)+'</b></td><td><b>'+(F.unk?'—':r2(F.tc))+'</b></td><td><b>'+r3(F.wt)+'</b></td><td><b>'+(F.unk?'—':r2(F.tw))+'</b></td></tr>';
  $('ct').innerHTML=F.cr.length?F.cr.map(function(r){return '<tr><td>'+E(r.id?gName(r.id):'(بدون درجة)')+'</td><td>'+r3(r.q)+'</td><td>'+(r.pc==null?'—':r2(r.pc))+'</td><td>'+r3(r.wq)+'</td><td>'+(r.wc==null?'—':r2(r.wc))+'</td></tr>'}).join('')+tot+(F.unk?'<tr><td colspan="5" class="sm">— = درجة بلا سعر كامل أو بلا درجة، غير داخلة في الإجمالي.</td></tr>':''):'<tr><td colspan="5" class="empty">لا يوجد إنتاج أو هالك في الفترة.</td></tr>'}
-function drawCost(F){drawPrices();drawGrades(F);drawPeriod(F)}
+function drawCost(F){seedDens();drawPrices();drawGrades(F);drawPeriod(F)}
 function drawCost2(F){drawGrades(F);drawPeriod(F)}
 function drawCap(F){var C=capRows(F),cap=setting('cap'),tg=setting('tgt');
  var s='';if(isNaN(cap))s+='<span class="sm">الطاقة القصوى غير مكتوبة (صفحة الخلطات والمعدلات)، فلا يُحسب الاستغلال. </span>';

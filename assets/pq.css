@@ -63,7 +63,21 @@ html,body{margin:0;padding:0;background:var(--pq-bg);color:var(--pq-txt);font-fa
 .pq-side a.on,.pq-side a:hover{background:rgba(255,255,255,.14);color:#fff}
 .pq-side .sb{color:#9fb3cc;font-size:11px;padding:8px 12px 2px}
 .pq-main{margin-inline-start:190px}
-.pq-bell{position:relative}
+.pq-bell{position:relative;background:transparent;border:0;color:#fff;font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:8px}
+.pq-bell:hover,.pq-bell:focus-visible{background:rgba(255,255,255,.14)}
+.pq-head{position:relative}
+.pq-bellpanel{position:absolute;top:calc(100% + 6px);inset-inline-end:8px;z-index:9999;width:min(370px,calc(100vw - 16px));max-height:min(72vh,540px);display:flex;flex-direction:column;background:var(--pq-card);color:var(--pq-txt);border:1px solid var(--pq-line);border-radius:14px;box-shadow:0 14px 34px rgba(15,23,42,.22);overflow:hidden;text-align:start}
+.pq-bellhead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--pq-line);background:var(--pq-card)}
+.pq-bellhead b{font-size:14px}.pq-bellhead .pq-mut{font-size:11.5px;margin-inline-end:auto}
+.pq-belllist{overflow:auto;max-height:calc(min(72vh,540px) - 92px)}
+.pq-bellitem{padding:9px 12px;border-bottom:1px solid var(--pq-line)}
+.pq-bellitem.new{background:rgba(245,158,11,.10);border-inline-start:4px solid var(--pq-orange)}
+.pq-belltxt{font-size:13px;line-height:1.5}
+.pq-bellmeta{font-size:11px;color:var(--pq-mut);margin-top:3px}
+.pq-bellempty{padding:22px 12px;text-align:center;color:var(--pq-mut);font-size:13px}
+.pq-bellfoot{padding:8px 12px;border-top:1px solid var(--pq-line);font-size:12.5px}
+.pq-bellfoot a{color:var(--pq-navy);font-weight:700;text-decoration:none}
+@media(max-width:700px){.pq-bellpanel{position:fixed;top:auto;bottom:0;inset-inline:0;width:auto;border-radius:16px 16px 0 0;max-height:78vh}.pq-belllist{max-height:calc(78vh - 92px)}}
 .pq-bell .bdg{position:absolute;top:-6px;inset-inline-start:-8px;background:var(--pq-red);color:#fff;border-radius:999px;font-size:10.5px;font-weight:800;padding:1px 6px}
 @media(max-width:800px){.pq-side{display:none}.pq-main{margin-inline-start:0}}
 .pq-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
