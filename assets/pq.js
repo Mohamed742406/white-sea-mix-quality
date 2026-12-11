@@ -76,7 +76,7 @@ var PERM={
  approveResults:{quality:1,manager:'view'},
  breakAlerts:{manager:1,quality:1,technician:'sitesView',dispatcher:1},
  dashAll:{manager:1,quality:1,technician:'sitesView',consultant:'link',dispatcher:1},
- manageSites:{manager:1,quality:'view'},
+ manageSites:{manager:1,quality:1},
  acceptLimits:{quality:1,manager:'view'},
  consultLinks:{manager:1,quality:1},
  manageUsers:{manager:1,quality:'view'},

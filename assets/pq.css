@@ -136,3 +136,10 @@ html[dir=rtl] .pq-side a,html[dir=rtl] .pq-side .sb{text-align:right}
 @media print{.pq-nop{display:none!important}}
 @page{size:A4 portrait;margin:8mm}
 @media print{html,body,#pp,main,.pq-main{background:#fff!important}}
+
+.pq-acts{display:flex;gap:4px;flex-wrap:nowrap;align-items:center;white-space:nowrap}
+.pq-acts .pq-btn.rd{background:#fff;color:var(--pq-red);border:1.5px solid var(--pq-red)}
+.pq-acts .pq-btn.sm{padding:4px 10px;font-size:12px}
+.pq-plan{display:flex;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--pq-mut);margin-top:3px;line-height:1.4}
+.pq-plan>span{white-space:nowrap}
+.pq-plan-s{font-style:normal;color:#94a3b8;margin:0 5px}

@@ -2,7 +2,7 @@
    Both parts keep their own data, so nothing already saved is lost. Pages opened inside a tab (?embed=1) hide their own side menu and language button. */
 (function(){
 var CFG={
- 'pq-sites.html':[['المواقع والمشاريع'],['سجل العملاء ومتابعة الاختبارات','clients.html']],
+ 'pq-sites.html':[['سجل العملاء والمواقع'],['سجل العملاء ومتابعة الاختبارات','clients.html']],
  'pq-users.html':[['المستخدمون والصلاحيات'],['المزامنة والأدوار','sync.html']],
  'pq-samples.html':[['دورة العينات'],['مكعبات المحطة والتسليمات','stcubes.html']],
  'pq-pour.html':[['تسجيل الصبة'],['ورقة متابعة الفني (اسطوانات)','tech.html']]};
