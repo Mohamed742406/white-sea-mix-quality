@@ -116,14 +116,14 @@ tr.win td{background:#f0fdf4;font-weight:700}
   <div class="sub">المحرك بيجرب كل تركيبة (نوع ملدن × نوع إضافة معدنية × نسبة إحلال) ويحسب الماء وw/cm والمواد الأسمنتية والأسمنت والتكلفة، ويرتب بالتكلفة. كل رقم جنبه مصدره.</div>
   <div id="win"></div>
   <div class="tw"><table id="opts"><thead><tr>
-    <th>المولد</th><th>الإضافة المعدنية</th><th>إحلال %</th><th id="h-w">ماء كجم/م³</th><th>w/cm</th><th id="h-tot">مواد أسمنتية كجم/م³</th><th id="h-cem">أسمنت كجم/م³</th><th id="h-scm">معدنية كجم/م³</th><th id="h-cost">تكلفة ج.م/م³</th><th>توفير أسمنت</th><th>القرار</th>
+    <th>المولد</th><th>الإضافة المعدنية</th><th>إحلال %</th><th id="h-w">ماء كجم/م³</th><th>w/cm</th><th id="h-tot">مواد أسمنتية كجم/م³</th><th id="h-cem">أسمنت كجم/م³</th><th id="h-scm">معدنية كجم/م³</th><th id="h-cost">تكلفة ج.م/م³</th><th>توفير أسمنت</th><th style="white-space:nowrap">القرار</th>
   </tr></thead><tbody></tbody></table></div>
   <div id="engnote"></div>
 </div>
 
 <div class="card" id="sec4">
   <h2>5) تبرير كل قرار في الخلطة المختارة</h2>
-  <div class="tw"><table><thead><tr><th>القرار</th><th>القيمة</th><th>ليه</th><th>المصدر</th></tr></thead><tbody id="why"></tbody></table></div>
+  <div class="tw"><table><thead><tr><th style="white-space:nowrap">القرار</th><th>القيمة</th><th>ليه</th><th>المصدر</th></tr></thead><tbody id="why"></tbody></table></div>
   <div class="row"><button class="btn g" id="prt">طباعة / PDF</button></div>
 </div>
 
@@ -246,7 +246,7 @@ function engine(){
  var tb=document.querySelector('#opts tbody');
  tb.innerHTML=rows.slice(0,14).map(function(r,ix){
   var sav=base?(base.cement-r.cement)/base.cement*100:0;
-  return '<tr class="'+(ix===0?'win':'')+'"><td>'+r.a.n+'</td><td>'+(r.s.p>0?r.s.n:'بدون')+'</td><td>'+r.s.p+'</td><td>'+f(r.w,0)+'</td><td>'+f(r.wcm,2)+'</td><td>'+f(r.total*LB,0)+'</td><td>'+f(r.cement*LB,0)+'</td><td>'+f(r.scm*LB,0)+'</td><td>'+f(r.cost,2)+'</td><td>'+f(sav,0)+'%</td><td>'+(ix===0?'<b style="color:#15803d">الأرخص ويحقق المقاومة</b>':'—')+'</td></tr>';
+  return '<tr class="'+(ix===0?'win':'')+'"><td>'+r.a.n+'</td><td>'+(r.s.p>0?r.s.n:'بدون')+'</td><td>'+r.s.p+'</td><td>'+f(r.w,0)+'</td><td>'+f(r.wcm,2)+'</td><td>'+f(r.total*LB,0)+'</td><td>'+f(r.cement*LB,0)+'</td><td>'+f(r.scm*LB,0)+'</td><td>'+f(r.cost,2)+'</td><td>'+f(sav,0)+'%</td><td>'+(ix===0?'<b style="color:#15803d;white-space:nowrap">الأرخص</b>':'—')+'</td></tr>';
  }).join('');
  var win=rows[0];
  document.getElementById('win').innerHTML='<div class="ok"><b>الخلطة الاقتصادية:</b> '+win.a.n+' + '+(win.s.p>0?win.s.n+' بإحلال '+win.s.p+'%':'بدون إضافة معدنية')+
