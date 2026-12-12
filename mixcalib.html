@@ -285,4 +285,55 @@ window.applyCubes=function(c){
  return n;
 };
 </script>
-</main></div><script src="assets/cckeys.js"></script><script src="assets/report-tpl.js"></script><script src="assets/report-live.js"></script><script src="assets/station-core.js"></script><script src="assets/waste.js"></script><script src="fbconfig.js"></script><script src="assets/qrcode.js"></script><script src="assets/ccver.js"></script><script src="assets/sync.js"></script><script src="assets/report-ui.js"></script><script src="assets/wsm-nav.js?v=wsm65"></script><script src="assets/nav.js"></script><script src="assets/tabbar.js"></script><script src="assets/i18n-ecp.js"></script><script src="assets/langbtn.js"></script><script>window.PQ_NOBTN=1</script><script src="assets/pq-i18n.js?v=wsm65"></script><script src="assets/pg-help.js?v=wsm65"></script></body></html>
+<script>
+(function(){
+ var WC=[[7000,0.34],[6000,0.41],[5000,0.48],[4000,0.57],[3000,0.68],[2000,0.82]];
+ var NM={'9.5':0,'12.5':1,'19':2,'25':3,'37.5':4,'50':5};
+ var SL={'25-50':0,'75-100':1,'150-175':2,'>175':3};
+ var W=[[350,335,315,300,275,260,220],[385,365,340,325,300,285,245],[400,375,350,330,305,290,255],[410,385,360,340,315,300,270]];
+ function num(v){var x=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(x)?x:NaN}
+ window.pullPours=function(){
+  if(!window.PQ||!PQ.listColl)return Promise.resolve({n:0,msg:'محتاج تسجيل دخول للمنصة عشان تتسحب الصبات.'});
+  return PQ.listColl(PQ.labPath()+'/pq_pours',200).then(function(list){
+   var rows=[];
+   (list||[]).forEach(function(p){
+    var d=p.mix&&p.mix.design; if(!d)return;
+    var fc=num(d.targetStrength); if(!isFinite(fc)||fc<=0)return;
+    var fcr=fc*145.038; if(fcr<=5000)fcr+=1200; else fcr=1.1*fcr+700;
+    var wc=NaN; for(var i=WC.length-1;i>=0;i--){if(WC[i][0]>=fcr){wc=WC[i][1];break}}
+    if(!isFinite(wc))return;
+    var si=SL[String(d.slump)]!=null?SL[String(d.slump)]:1;
+    var ni=NM[String(d.maxAggSize)]!=null?NM[String(d.maxAggSize)]:2;
+    var w0=W[si][ni], k=1;
+    if(String(d.useWRA)==='true'||d.useWRA===true)k*=0.95;
+    if(String(d.useHRWRA)==='true'||d.useHRWRA===true)k*=0.88;
+    if(String(d.useRoundedAgg)==='true'||d.useRoundedAgg===true)k*=0.92;
+    var w=w0*k, binder=w/wc, cem=binder, fa=0,sl=0,sf=0;
+    var pct=num(d.scmPercent)||0;
+    if((String(d.useSCM)==='true'||d.useSCM===true)&&pct>0){
+     var t=String(d.scmType||'');
+     if(/(FA|fly)/i.test(t))fa=pct; else if(/(slag|GGBS)/i.test(t))sl=pct; else sf=pct;
+    }
+    rows.push({date:p.date||'',cem:Math.round(cem*0.5933),fa:fa,sl:sl,sf:sf,wcm:wc,dose:(d.hrwraDosage||d.wraDosage||''),type:(d.useHRWRA?'HRWRA':(d.useWRA?'WRA':'')),slump:(d.slump||''),f28:''});
+   });
+   var cubes=null;try{var raw=(window.CCk&&CCk.g)?CCk.g('cc-c39'):localStorage.getItem('cc-c39');if(raw)cubes=JSON.parse(raw)}catch(e){}
+   var byDate={};
+   if(cubes&&cubes.rows){cubes.rows.forEach(function(r){
+    var load=parseFloat(String(r.load||'').replace(',','.')),dia=parseFloat(String(r.dia||'').replace(',','.'))||150;
+    if(!isFinite(load)||load<=0)return; if(parseInt(String(r.age||''),10)!==28)return;
+    var f=load*1000/(Math.PI/4*Math.pow(dia,2));
+    byDate[String(r.date||'')]=Math.round(f*10)/10;
+   })}
+   rows.forEach(function(r){ if(byDate[r.date])r.f28=byDate[r.date] });
+   var tb=document.querySelector('#mx tbody');
+   if(tb){tb.innerHTML='';rows.forEach(function(r){if(window.addRow)addRow(r)});if(window.render)render()}
+   return {n:rows.length,msg:rows.length?('اتسحبت '+rows.length+' صبة بتركيبها المحفوظ من صفحة تسجيل الصبة.'):'مفيش صبات محفوظة بتركيب خلطة لحد دلوقتي.'};
+  }).catch(function(e){return {n:0,msg:'مش قادر أقرأ الصبات: '+(e&&e.message||e)}});
+ };
+ var btn=document.getElementById('pullbtn');
+ if(btn){btn.addEventListener('click',function(){
+  window.pullPours().then(function(r){var o=document.getElementById('pullout');if(o)o.innerHTML='<div class="note">'+r.msg+'</div>'});
+ },true)}
+})();
+</script>
+</main></div><script src="assets/cckeys.js"></script><script src="assets/report-tpl.js"></script><script src="assets/report-live.js"></script><script src="assets/station-core.js"></script><script src="assets/waste.js"></script><script src="fbconfig.js"></script><script src="assets/qrcode.js"></script><script src="assets/ccver.js"></script><script src="assets/sync.js"></script><script src="assets/report-ui.js"></script><script src="assets/wsm-nav.js?v=wsm65"></script><script src="assets/nav.js"></script><script src="assets/tabbar.js"></script><script src="assets/i18n-ecp.js"></script><script src="assets/langbtn.js"></script><script>window.PQ_NOBTN=1</script><script src="assets/pq-i18n.js?v=wsm65"></script><script src="assets/pg-help.js?v=wsm65"></script><script src="assets/pq.js"></script><script src="fbconfig.js"></script></body></html>
