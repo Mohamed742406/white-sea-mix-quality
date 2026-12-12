@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "catalogStatus": "preview_pending_tds_verification",
+  "products": [
+    {
+      "id": "sedrete-gnnplus",
+      "name": "Sedrete GNNplus",
+      "group": "mix",
+      "category": "ملدنات فائقة",
+      "workbookRow": 21,
+      "productType": "ملدن فائق عالي المدى (نفثالين سلفونيت)",
+      "useDisplay": "خرسانة عالية السيولة، كباري، صرف، خرسانة مسبقة الإجهاد، صب في الجو الحار",
+      "reportedReferences": "ASTM C494 Type G و F",
+      "engineRoute": "ordinary_concrete_admixture",
+      "astmC494Types": [
+        "G",
+        "F"
+      ],
+      "astmC494TypeDependsOnDose": false,
+      "dosage": {
+        "min": 0.6,
+        "max": 3.5,
+        "inputUnit": "litre",
+        "referenceBasis": "cement_kg",
+        "referenceAmount": 100,
+        "minKgPerM3": null,
+        "display": "0.6 – 3.5 لتر لكل 100 كجم أسمنت"
+      },
+      "densityKgL": null,
+      "waterReduction": {
+        "kind": "tds_upper_claim",
+        "upToPct": 35,
+        "autoApply": false
+      },
+      "settingEffect": null,
+      "computationEnabled": false,
+      "verification": "workbook_only_pending_original_tds",
+      "tdsPath": null
+    },
+    {
+      "id": "sedrete-gl-1",
+      "name": "Sedrete GL-1",
+      "group": "mix",
+      "category": "ملدنات فائقة",
+      "workbookRow": 22,
+      "productType": "ملدن فائق عالي المدى",
+      "useDisplay": "خرسانة عالية السيولة والانسيابية، عناصر كثيفة التسليح",
+      "reportedReferences": "ASTM C494 Type G",
+      "engineRoute": "ordinary_concrete_admixture",
+      "astmC494Types": [
+        "G"
+      ],
+      "astmC494TypeDependsOnDose": false,
+      "dosage": {
+        "min": 0.6,
+        "max": 2.5,
+        "inputUnit": "litre",
+        "referenceBasis": "cement_kg",
+        "referenceAmount": 100,
+        "minKgPerM3": null,
+        "display": "0.6 – 2.5 لتر لكل 100 كجم أسمنت"
+      },
+      "densityKgL": null,
+      "waterReduction": {
+        "kind": "tds_upper_claim",
+        "upToPct": 25,
+        "autoApply": false
+      },
+      "settingEffect": null,
+      "computationEnabled": false,
+      "verification": "workbook_only_pending_original_tds",
+      "tdsPath": null
+    },
+    {
+      "id": "sedrete-gnn-2",
+      "name": "Sedrete GNN-2",
+      "group": "mix",
+      "category": "ملدنات فائقة",
+      "workbookRow": 23,
+      "productType": "ملدن فائق (نفثالين سلفونيت)",
+      "useDisplay": "خرسانة عالية السيولة، كباري، صرف، مسبقة الإجهاد، صب في الجو الحار",
+      "reportedReferences": "ASTM C494 Types G و F",
+      "engineRoute": "ordinary_concrete_admixture",
+      "astmC494Types": [
+        "G",
+        "F"
+      ],
+      "astmC494TypeDependsOnDose": false,
+      "dosage": {
+        "min": 0.6,
+        "max": 3.8,
+        "inputUnit": "litre",
+        "referenceBasis": "cement_kg",
+        "referenceAmount": 100,
+        "minKgPerM3": null,
+        "display": "0.6 – 3.8 لتر لكل 100 كجم أسمنت"
+      },
+      "densityKgL": null,
+      "waterReduction": {
+        "kind": "tds_upper_claim",
+        "upToPct": 40,
+        "autoApply": false
+      },
+      "settingEffect": null,
+      "computationEnabled": false,
+      "verification": "workbook_only_pending_original_tds",
+      "tdsPath": null
+    },
+    {
+      "id": "sedrete-fs-3",
+      "name": "Sedrete Fs-3",
+      "group": "mix",
+      "category": "ملدنات فائقة",
+      "workbookRow": 24,
+      "productType": "ملدن فائق عالي المدى",
+      "useDisplay": "خرسانة عالية المرونة والقابلية للتشغيل، بلاطات وأساسات وحوائط وأعمدة وكباري",
+      "reportedReferences": "ASTM C494 Type F · BS 5075 Part 3",
+      "engineRoute": "ordinary_concrete_admixture",
+      "astmC494Types": [
+        "F"
+      ],
+      "astmC494TypeDependsOnDose": false,
+      "dosage": {
+        "min": 0.6,
+        "max": 4,
+        "inputUnit": "litre",
+        "referenceBasis": "cement_kg",
+        "referenceAmount": 100,
+        "minKgPerM3": null,
+        "display": "0.6 – 4.0 لتر لكل 100 كجم أسمنت"
+      },
+      "densityKgL": null,
+      "waterReduction": null,
+      "settingEffect": null,
+      "computationEnabled": false,
+      "verification": "workbook_only_pending_original_tds",
+      "tdsPath": null
+    },
+    {
+      "id": "sedrete-silica-l",
+      "name": "Sedrete Silica-L",
+      "group": "mix",
+      "category": "مواد أسمنتية تكميلية",
+      "workbookRow": 25,
+      "productType": "ميكرو سيليكا سائلة (سلاري)",
+      "useDisplay": "بديل لبودرة السيليكا فوم، للخرسانة عالية المقاومة والديمومة والأعمال البحرية.",
+      "reportedReferences": "ASTM C1240",
+      "engineRoute": "supplementary_cementitious_material",
+      "astmC494Types": [],
+      "astmC494TypeDependsOnDose": null,
+      "dosage": {
+        "min": 5,
+        "max": 20,
+        "inputUnit": "mass_percent",
+        "referenceBasis": "cement_kg",
+        "referenceAmount": null,
+        "minKgPerM3": null,
+        "display": "5 – 20% من وزن الأسمنت لكل م³"
+      },
+      "densityKgL": null,
+      "waterReduction": {
+        "kind": "slurry_water_content_needs_check",
+        "solidsPctAsReported": 54.23,
+        "autoApply": false
+      },
+      "settingEffect": null,
+      "computationEnabled": false,
+      "verification": "workbook_only_pending_original_tds",
+      "tdsPath": null
+    }
+  ]
+}
