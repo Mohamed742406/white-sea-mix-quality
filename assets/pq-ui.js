@@ -67,21 +67,36 @@ function gate(msg,btn){document.body.innerHTML='<div class="pq-wrap" style="max-
 function loginGate(){
  var f='<div style="text-align:right;margin-top:10px"><div class="pq-f"><label>البريد الإلكتروني</label><input id="lg-e" type="email" autocomplete="username" dir="ltr" style="text-align:left"></div><div class="pq-f"><label>كلمة السر</label><input id="lg-p" type="password" autocomplete="current-password" dir="ltr" style="text-align:left"></div>'
  +'<div id="lg-m" style="color:#b91c1c;font-size:13px;min-height:18px;margin:6px 0"></div><button class="pq-btn block" id="lg-in">دخول</button>'
- +'<div style="display:flex;justify-content:space-between;gap:8px;margin-top:12px;font-size:13px"><a href="#" id="lg-act" style="color:#1e3a5f;font-weight:700">تفعيل حسابي (اول مرة)</a><a href="#" id="lg-rs" style="color:#1e3a5f;font-weight:700">نسيت كلمة السر</a></div>'
+ +'<div id="lg-x" style="margin-top:6px"></div>'
+ +'<div style="display:flex;flex-direction:column;gap:5px;margin-top:12px;font-size:13px;align-items:flex-start"><a href="#" id="lg-act" style="color:#1e3a5f;font-weight:700">تفعيل حسابي (أول مرة) — أضع كلمة سر بنفسي</a><a href="#" id="lg-set" style="color:#1e3a5f;font-weight:700">تعيين كلمة سر لحساب دخلت به بجوجل قبل كده</a><a href="#" id="lg-rs" style="color:#1e3a5f;font-weight:700">نسيت كلمة السر</a></div>'
  +'<div style="margin-top:12px;text-align:center"><button class="pq-btn ghost sm" id="pq-g">دخول بحساب جوجل</button></div>'
- +'<p class="pq-mut" style="font-size:12px;margin-top:12px">كل مستخدم بحسابه. مدير المحطة يضيف بريدك الإلكتروني ودورك، وبعدها تدخل بحساب جوجل بنفس البريد الإلكتروني، أو تفعّل حسابك أول مرة وتضع كلمة مرور خاصة بك.</p></div>';
+ +'<p class="pq-mut" style="font-size:12px;margin-top:12px">مدير المحطة يضيف بريدك الإلكتروني ودورك أولا. أول مرة: اكتب بريدك وكلمة سر من اختيارك واضغط «تفعيل حسابي». ولو سبق دخلت بحساب جوجل، اضغط «تعيين كلمة سر لحساب جوجل» مرة واحدة، وبعدها تدخل بالبريد الإلكتروني وكلمة السر من أي جهاز.</p></div>';
  gate('سجّل دخولك بحسابك الشخصي.',f);
- var $=function(i){return document.getElementById(i)},msg=function(t,ok){var m=$('lg-m');m.style.color=ok?'#15803d':'#b91c1c';m.textContent=t};
- var go=function(fn,what){var e=$('lg-e').value.trim().toLowerCase(),p=$('lg-p').value;if(!e)return msg('اكتب البريد الإلكتروني');if(fn!=='reset'&&!p)return msg('اكتب كلمة السر');
-  if(fn==='reset'){CCVer.resetPassword(e).then(function(){msg('أُرسل رابط تغيير كلمة المرور إلى بريدك الإلكتروني.',1)},function(x){msg(x.message)});return}
-  msg('...',1);CCVer[fn](e,p).then(function(){
-   if(fn==='signUpEmail')return PQ.whoAmI(true).then(function(){location.reload()},function(x){if(x&&x.unverified){CCVer.signOut();msg('أُرسلت إليك رسالة تأكيد على '+e+'. افتح بريدك الإلكتروني (وتحقق من البريد المزعج Spam) واضغط على الرابط، ثم عد وسجّل الدخول بالبريد الإلكتروني وكلمة المرور.',1);return}if(x&&x.noRole){CCVer.signOut();msg('هذا البريد الإلكتروني غير مضاف في المحطة. اطلب من مدير المحطة إضافتك أولا.')}else location.reload()});
-   location.reload()},function(x){var t=x&&x.message||'';msg(t)})};
- $('lg-in').onclick=function(){go('signInEmail')};
- $('lg-act').onclick=function(ev){ev.preventDefault();go('signUpEmail')};
- $('lg-rs').onclick=function(ev){ev.preventDefault();go('reset')};
- ['lg-e','lg-p'].forEach(function(i){$(i).onkeydown=function(ev){if(ev.key==='Enter')go('signInEmail')}});
- $('pq-g').onclick=function(){CCVer.signInGoogle().then(function(){location.reload()},function(e){msg(e&&e.message||'فشل الدخول')})}}
+ var $=function(i){return document.getElementById(i)},msg=function(t,ok){var m=$('lg-m');if(!m)return;m.style.color=ok?'#15803d':'#b91c1c';m.textContent=t},extra=function(h){var d=$('lg-x');if(d)d.innerHTML=h};
+ var creds=function(){var e=$('lg-e').value.trim().toLowerCase(),p=$('lg-p').value;if(!e){msg('اكتب البريد الإلكتروني');return null}if(!p){msg('اكتب كلمة السر');return null}return{e:e,p:p}};
+ var NOACC='البريد الإلكتروني أو كلمة السر غير صحيحة. لو هذه أول مرة تدخل بهذا البريد، اضغط «تفعيل حسابي (أول مرة)» بنفس البريد وكلمة السر. ولو سبق دخلت بحساب جوجل، اضغط «تعيين كلمة سر لحساب جوجل».';
+ $('lg-in').onclick=function(){var c=creds();if(!c)return;extra('');msg('...',1);
+  CCVer.signInEmail(c.e,c.p).then(function(){location.reload()},function(x){var t=x&&x.message||'',k=x&&x.code||'';
+   if(/INVALID_LOGIN_CREDENTIALS|EMAIL_NOT_FOUND|INVALID_PASSWORD/.test(k)||/غير صحيحة|لا يوجد حساب|كلمة السر غلط/.test(t))msg(NOACC);else msg(t)})};
+ $('lg-act').onclick=function(ev){ev.preventDefault();var c=creds();if(!c)return;extra('');msg('جارٍ إنشاء الحساب...',1);
+  CCVer.signUpEmail(c.e,c.p).then(function(){
+   return PQ.whoAmI(true).then(function(){location.reload()},function(x){
+    if(x&&x.unverified){msg('تم إنشاء حسابك. أرسلنا رسالة تأكيد إلى '+c.e+' — افتحها (وشوف البريد المزعج Spam) واضغط الرابط، وبعدها ادخل بالبريد الإلكتروني وكلمة السر.',1);
+     extra('<button class="pq-btn ghost sm" id="lg-re">إعادة إرسال رسالة التأكيد</button> <button class="pq-btn ghost sm" id="lg-rl">تحققت بالفعل — تحديث</button>');
+     var r=$('lg-re');if(r)r.onclick=function(){msg('جارٍ الإرسال...',1);CCVer.sendVerify().then(function(){msg('أُرسلت رسالة تأكيد جديدة إلى '+c.e+'.',1)},function(y){msg(y&&y.message||'تعذّر الإرسال')})};
+     var l=$('lg-rl');if(l)l.onclick=function(){location.reload()};return}
+    if(x&&x.noRole){CCVer.signOut();msg('تم إنشاء الحساب، لكن هذا البريد غير مضاف في المحطة. اطلب من مدير المحطة إضافتك أولا ثم ادخل.');return}
+    location.reload()})},function(x){var k=x&&x.code||'';
+    if(/EMAIL_EXISTS/.test(k))msg('هذا البريد له حساب بالفعل — غالبا سبق دخلت بحساب جوجل. اكتب كلمة السر التي تريدها في خانة كلمة السر واضغط «تعيين كلمة سر لحساب جوجل»، وبعدها ادخل بالبريد الإلكتروني وكلمة السر.');
+    else msg(x&&x.message||'تعذّر إنشاء الحساب')})};
+ $('lg-set').onclick=function(ev){ev.preventDefault();var c=creds();if(!c)return;if(!CCVer.setPassword)return msg('حدّث الصفحة (Ctrl+F5) ثم حاول مرة أخرى.');extra('');msg('افتح نافذة جوجل واختر بريدك...',1);
+  CCVer.signInGoogle().then(function(em){
+   if(em&&String(em).toLowerCase()!==c.e){msg('دخلت بجوجل بحساب '+em+'، وهو مختلف عن البريد المكتوب ('+c.e+'). اضغط «تعيين كلمة سر لحساب جوجل» مرة أخرى واختر الحساب الصحيح.');return}
+   return CCVer.setPassword(c.p).then(function(){CCVer.signOut();msg('تم تعيين كلمة السر لحساب '+(em||c.e)+'. ادخل الآن بالبريد الإلكتروني وكلمة السر.',1)},function(x){msg(x&&x.message||'تعذّر تعيين كلمة السر')})},function(x){msg(x&&x.message||'تعذّر الدخول بحساب جوجل')})};
+ $('lg-rs').onclick=function(ev){ev.preventDefault();var e=$('lg-e').value.trim().toLowerCase();if(!e)return msg('اكتب البريد الإلكتروني');extra('');msg('...',1);
+  CCVer.resetPassword(e).then(function(){msg('أُرسل رابط تغيير كلمة المرور إلى بريدك الإلكتروني.',1)},function(x){msg(x&&x.message||'تعذّر الإرسال')})};
+ ['lg-e','lg-p'].forEach(function(i){$(i).onkeydown=function(ev){if(ev.key==='Enter')$('lg-in').click()}});
+ $('pq-g').onclick=function(){extra('');CCVer.signInGoogle().then(function(){location.reload()},function(e){msg(e&&e.message||'فشل الدخول')})}}
 /* boot: call with (title, readyFn). Handles sign-in, role check, chrome. */
 
 var RNAME={manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مشرف التوزيع',technician:'فني موقع',operator:'مشغل',sampler:'فني العينات'};
@@ -95,7 +110,7 @@ function boot(title,fn){document.title=title+' - '+(window.PQ_BRAND||'');if(wind
  try{if(PQ.setEarly()){document.body.classList.add('pq-main');side()}}catch(e){}
  PQ.whoAmI().then(function(me){if(me.active===false){gate('حسابك موقوف. راجع مدير المحطة.<br><br><button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');return}
   document.body.classList.add('pq-main');head(title,me);addHelp();side();if(pageDenied()){denyPage(me);return}fn(me)},function(e){if(e&&e.noRole)gate('الحساب <b>'+PQ.esc(PQ.email())+'</b> غير مسجل في المحطة. يضيفك مدير المحطة من شاشة "المستخدمون والأدوار"، وبعدها افتح هذه الصفحة مرة أخرى.<br><br><button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');
-  else if(e&&e.unverified)gate('البريد الإلكتروني <b>'+PQ.esc(PQ.email())+'</b> لم يتأكد بعد. افتح رسالة التأكيد التي وصلتك واضغط على الرابط، وبعدها سجل خروج وادخل مرة أخرى.<br><br><button class="pq-btn" onclick="CCVer.sendVerify().then(function(){alert(\'أُرسلت رسالة تأكيد جديدة\')},function(x){alert(x.message)})">أعد إرسال رسالة التأكيد</button> <button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');
+  else if(e&&e.unverified)gate('البريد الإلكتروني <b>'+PQ.esc(PQ.email())+'</b> لم يتأكد بعد. افتح رسالة التأكيد التي وصلتك واضغط على الرابط، وبعدها سجل خروج وادخل مرة أخرى.<br><br><button class="pq-btn" onclick="CCVer.sendVerify().then(function(){alert(\'أُرسلت رسالة تأكيد جديدة\')},function(x){alert(x.message)})">أعد إرسال رسالة التأكيد</button> <button class="pq-btn" onclick="location.reload()">تحققت من البريد — تحديث</button> <button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');
   else if(e&&/not signed in|session expired/.test(String(e.message||e))&&!sessionStorage.getItem('pq-relog')){sessionStorage.setItem('pq-relog','1');try{CCVer.signOut()}catch(x){}location.reload()}
   else gate('مشكلة في الاتصال: '+PQ.esc(e&&e.message||e)+'<br><br><button class="pq-btn" onclick="location.reload()">إعادة المحاولة</button>')})}
 window.PQui={boot:boot,head:head,esc:PQ.esc};
