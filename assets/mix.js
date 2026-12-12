@@ -15,11 +15,209 @@ var ee=function(a,b){return Object.assign(a,b)},de=function(a,b){return Object.a
 function MC(x){return x&&x.minCementUser>0?x.minCementUser:0}function MX(x){return x&&x.maxCementUser>0?x.maxCementUser:0}
 var Zme={"25-50":{9.5:208,12.5:199,19:187,25:178,37.5:163,50:154},"75-100":{9.5:228,12.5:217,19:202,25:193,37.5:178,50:169},"150-175":{9.5:243,12.5:228,19:214,25:202,37.5:187,50:178}},e0e={"25-50":{9.5:181,12.5:175,19:166,25:160,37.5:148,50:142},"75-100":{9.5:202,12.5:193,19:181,25:175,37.5:163,50:157},"150-175":{9.5:217,12.5:205,19:193,25:184,37.5:172,50:166}},t0e={9.5:3,12.5:2.5,19:2,25:1.5,37.5:1,50:.5},r0e={9.5:6,12.5:5.5,19:5,25:4.5,37.5:4.5,50:4},r1e={9.5:7.5,12.5:7,19:6,25:6,37.5:5.5,50:5},n0e=[[48.3,.34],[41.4,.41],[34.5,.48],[27.6,.57],[20.7,.68],[13.8,.82]],i0e=[[41.4,.32],[34.5,.4],[27.6,.48],[20.7,.59],[13.8,.74]],a0e={9.5:{"2.4":.5,"2.6":.48,"2.8":.46,"3.0":.44},12.5:{"2.4":.59,"2.6":.57,"2.8":.55,"3.0":.53},19:{"2.4":.66,"2.6":.64,"2.8":.62,"3.0":.6},25:{"2.4":.71,"2.6":.69,"2.8":.67,"3.0":.65},37.5:{"2.4":.75,"2.6":.73,"2.8":.71,"3.0":.69},50:{"2.4":.78,"2.6":.76,"2.8":.74,"3.0":.72}},ws={fly_ash_F:{sg:0,user:1,minPct:15,maxPct:25,nameAr:"رماد متطاير F",nameEn:"Fly Ash Class F"},fly_ash_C:{sg:0,user:1,minPct:15,maxPct:35,nameAr:"رماد متطاير C",nameEn:"Fly Ash Class C"},slag:{sg:0,user:1,minPct:25,maxPct:70,nameAr:"خبث أفران",nameEn:"Slag (GGBFS)"},silica_fume:{waterUser:1,sg:0,user:1,minPct:5,maxPct:10,nameAr:"غبار السيليكا",nameEn:"Silica Fume"},metakaolin:{waterUser:1,sg:0,minPct:5,maxPct:15,nameAr:"ميتاكاولين",nameEn:"Metakaolin",user:1},natural_pozzolan:{waterUser:1,sg:0,minPct:10,maxPct:20,nameAr:"بوزولان طبيعي",nameEn:"Natural Pozzolan",user:1},rice_husk_ash:{waterUser:1,sg:0,minPct:0,maxPct:0,nameAr:"رماد قشر الأرز",nameEn:"Rice Husk Ash",user:1},limestone_powder:{waterUser:1,sg:0,minPct:0,maxPct:0,nameAr:"مسحوق جيري",nameEn:"Limestone Powder",user:1},none:{sg:3.15,minPct:0,maxPct:0,nameAr:"بدون",nameEn:"None"}};function o0e(e){return e}function s0e(e,t){const r=[...t].sort((n,i)=>i[0]-n[0]);for(let n=0;n<r.length-1;n++){const[i,a]=r[n],[o,s]=r[n+1];if(e>=o&&e<=i)return a+(e-i)/(o-i)*(s-a)}return e>=r[0][0]?r[0][1]:r[r.length-1][1]}function l0e(e,t){const r=a0e[e];if(!r)return .62;const n=Object.keys(r).map(Number).sort((i,a)=>i-a);if(t<=n[0])return r[n[0].toFixed(1)];if(t>=n[n.length-1])return r[n[n.length-1].toFixed(1)];for(let i=0;i<n.length-1;i++)if(t>=n[i]&&t<=n[i+1]){const a=r[n[i].toFixed(1)],o=r[n[i+1].toFixed(1)];return a+(t-n[i])/(n[i+1]-n[i])*(o-a)}return .62}function A0e(e){var l,A;const r=(A=(l=(e.airEntrained?e0e:Zme)[e.slump])==null?void 0:l[e.maxAggSize])!=null?A:190,n=[],i=[];let a=0;if(e.aggShape==="rounded"||e.useRoundedAgg){const _p=(e.roundedWaterPct==null||e.roundedWaterPct===""?8:Math.abs(+e.roundedWaterPct)),f=Math.round(r*_p/100);_p>0&&(n.push({reason:"ركام مدور (−"+_p+"%)",percent:-_p,litersSaved:f}),a-=_p,i.push({factor:"شكل الركام",waterSavedLit:f,cementSavedKg:0,description:"الركام المدور يقلل الماء "+_p+"% (ACI 211.1-22 جدول 5.3.3.1 ص 15: −8%)"}))}if(e.useHRWRA){const c=Math.max(12,e.hrwraPercent||12),f=Math.round(r*c/100);n.push({reason:`HRWRA Superplasticizer (−${c}%)`,percent:-c,litersSaved:f}),a-=c,i.push({factor:"HRWRA / Superplasticizer",waterSavedLit:f,cementSavedKg:0,description:`يخفض الماء ${c}% — أعلى كفاءة في تقليل الأسمنت`})}if(e.useWRA&&!e.useHRWRA){const c=Math.max(5,e.wraPercent||5),f=Math.round(r*c/100);n.push({reason:`WRA Mid-Range (−${c}%)`,percent:-c,litersSaved:f}),a-=c,i.push({factor:"WRA Mid-Range",waterSavedLit:f,cementSavedKg:0,description:`يخفض الماء ${c}% — مناسب للخلطات العادية`})}if(e.useRetarder&&e.retarderPercent>0){const c=e.retarderPercent,f=Math.round(r*c/100);n.push({reason:`Retarder مُبطِّئ (−${c}%)`,percent:-c,litersSaved:f}),a-=c,i.push({factor:"Retarder",waterSavedLit:f,cementSavedKg:0,description:`مُبطِّئ الشك يقلل الماء ${c}%`})}if(e.useAccelerator&&e.acceleratorPercent>0){const c=e.acceleratorPercent,f=Math.round(r*c/100);n.push({reason:`Accelerator مُعجِّل (+${c}%)`,percent:+c,litersSaved:-f}),a+=c,i.push({factor:"Accelerator",waterSavedLit:-f,cementSavedKg:0,description:`مُعجِّل الشك يزيد الماء ${c}%`})}if(e.useWaterproofing&&n.push({reason:"Waterproofing (±0%)",percent:0,litersSaved:0}),e.useShrinkageReducer&&e.shrinkageWaterPct){const p=e.shrinkageWaterPct,c=Math.round(r*Math.abs(p)/100)*(p>0?-1:1);n.push({reason:`SRA (${p>0?"+":""}${p}% user-entered)`,percent:p,litersSaved:c}),a+=p,i.push({factor:"SRA",waterSavedLit:c,cementSavedKg:0,description:"تغيّر الماء من إدخال المستخدم (لا رقم في ACI)"})}if(e.useSCM&&e.scmType!=="none"){if(e.scmType==="fly_ash_F"||e.scmType==="fly_ash_C"){const c=Math.round(e.scmPercent*.3*10)/10,f=Math.round(r*c/100);n.push({reason:`Fly Ash ${e.scmPercent}% (−${c}%)`,percent:-c,litersSaved:f}),a-=c,i.push({factor:`Fly Ash ${e.scmPercent}%`,waterSavedLit:f,cementSavedKg:0,description:`رماد متطاير يقلل الماء ${c}% (0.3% لكل 1% FA)`})}else if(e.scmType==="slag"){const c=Math.round(e.scmPercent*.5*10)/10,f=Math.round(r*c/100);n.push({reason:`Slag ${e.scmPercent}% (−${c}%)`,percent:-c,litersSaved:f}),a-=c,i.push({factor:`Slag ${e.scmPercent}%`,waterSavedLit:f,cementSavedKg:0,description:`خبث الأفران يقلل الماء ${c}% (0.5% لكل 1% Slag — ACI 211.1-22 جدول 5.3.3.1)`})}if(ws[e.scmType]&&ws[e.scmType].waterUser&&e.scmWaterPct){const c=Math.round(e.scmWaterPct*10)/10,f=Math.round(r*Math.abs(c)/100)*(c<0?1:-1);n.push({reason:`${ws[e.scmType].nameEn} (${c>0?"+":""}${c}% user-entered)`,percent:c,litersSaved:f}),a+=c,i.push({factor:ws[e.scmType].nameAr,waterSavedLit:f,cementSavedKg:0,description:"تغيّر الماء من إدخال المستخدم (لا يوجد رقم في المراجع)"})}}const s=Math.round(r*(1+a/100));return{baseWater:r,adjustedWater:s,adjustments:n,steps:i,totalPct:a}}function c0e(e,t){var l;const r=e.airEntrained?i0e:n0e,n=s0e(t/ECP.CYL,r);let i=0,a=n;const o=lw(e),s=Math.min(Math.round(a*100)/100,o);return{wcRatio:s,wcRawFromStrength:n,wcAdjusted:s<a,cementQualityBonus:i}}function u0e(e,t,r){var l;const n=[],i=Math.max(MC(r),lc(r));let a=Math.round(e/t);const o=a<i;o&&(n.push(`⚠ الحساب أعطى ${a} kg/m³ لكن الحد الأدنى المدخل من مواصفات المشروع يطلب ${i} kg/m³ — تم تطبيق الحد الأدنى تلقائياً`),a=i);const s=d7(r.targetStrength,r);return s.max>0&&a>s.max&&n.push(`⚠ المحتوى الإسمنتي ${a} kg/m³ أعلى من الحد الأقصى المدخل من مواصفات المشروع (${s.max} kg/m³) — راجع المدخلات أو فعّل إضافات لتخفيضه`),{totalCem:a,minCemApplied:o,minCemRequired:i,warnings:n}}function d7(e,t){return{min:MC(t),max:MX(t)}}function f0e(e){const t=[];return e.useWRA&&t.push({nameAr:"مُخفِّض الماء WRA",nameEn:"Water Reducing Admixture",dosage:e.wraDosage>0?e.wraDosage:"—",unit:"ml/100kg cement",type:"ASTM C494 Type "+(e.wraType||"A"),effect:`−${Math.max(5,e.wraPercent||5)}% ماء`,waterEffect:-Math.max(5,e.wraPercent||5)}),e.useHRWRA&&t.push({nameAr:"ملدّن فائق HRWRA",nameEn:"Superplasticizer",dosage:e.hrwraDosage>0?e.hrwraDosage:"—",unit:"ml/100kg cement",type:"ASTM C494 Type "+(e.hrwraType||"F"),effect:`−${Math.max(12,e.hrwraPercent||12)}% ماء`,waterEffect:-Math.max(12,e.hrwraPercent||12)}),e.useRetarder&&t.push({nameAr:"مُبطِّئ الشك",nameEn:"Set Retarder",dosage:e.retarderDosage>0?e.retarderDosage:"—",unit:"ml/100kg cement",type:"ASTM C494 Type B/D",effect:e.retarderPercent>0?`−${e.retarderPercent}% ماء`:"—",waterEffect:-(e.retarderPercent>0?e.retarderPercent:0)}),e.useAccelerator&&t.push({nameAr:"مُعجِّل الشك",nameEn:"Set Accelerator",dosage:e.acceleratorDosage>0?e.acceleratorDosage:"—",unit:"ml/100kg cement",type:"ASTM C494 Type C/E",effect:e.acceleratorPercent>0?`+${e.acceleratorPercent}% ماء`:"—",waterEffect:(e.acceleratorPercent>0?e.acceleratorPercent:0)}),e.useWaterproofing&&t.push({nameAr:"مانع التسرب",nameEn:"Waterproofing Admixture",dosage:e.waterproofingDosage>0?e.waterproofingDosage:"—",unit:"kg/m³",type:"ASTM C494 Type D",effect:"نفاذية↓",waterEffect:0}),e.useCorrosionInhibitor&&t.push({nameAr:"مانع التآكل",nameEn:"Corrosion Inhibitor",dosage:e.corrosionInhibitorDosage>0?e.corrosionInhibitorDosage:"—",unit:"L/m³",type:"ASTM C1582",effect:"حماية حديد التسليح",waterEffect:0}),e.useShrinkageReducer&&t.push({nameAr:"مخفض الانكماش SRA",nameEn:"Shrinkage Reducing Admixture",dosage:e.shrinkageReducerDosage>0?e.shrinkageReducerDosage:"—",unit:"L/m³",type:"ASTM C494",effect:e.shrinkageWaterPct?`${e.shrinkageWaterPct>0?"+":""}${e.shrinkageWaterPct}% ماء`:"—",waterEffect:e.shrinkageWaterPct||0}),e.useAEA&&t.push({nameAr:"مُثبِّت الهواء AEA",nameEn:"Air Entraining Agent",dosage:e.aeaDosage>0?e.aeaDosage:"—",unit:"ml/100kg cement",type:"ASTM C260",effect:"مقاومة الصقيع",waterEffect:0}),t}function d0e(e,t,r,n,i,a,o,s,l,A){var F,E;const c=Math.min(Math.round(i*100)/100,lw(e)),f=Math.max(Math.round(t/(c||n)),MC(e),lc(e)),d=Math.max(0,t-r),h=t>0?Math.round(d/t*100):0,g=Math.max(0,f-a),p=f>0?Math.round(g/f*100):0,v=l.map(O=>de(ee({},O),{cementSavedKg:O.waterSavedLit>0?Math.round(O.waterSavedLit/n):0}));if(e.useSCM&&e.scmType!=="none"){const O=Math.round(a*e.scmPercent/100);v.push({factor:ws[e.scmType].nameAr,waterSavedLit:0,cementSavedKg:O,description:`${ws[e.scmType].nameAr} أحل محل ${O} kg/m³ أسمنت (${e.scmPercent}%)`})}const m=d7(e.targetStrength,e),y=e.cementUnitPrice||0,x=e.scmUnitPrice||0,w=f/1e3*y,C=e.useSCM&&e.scmType!=="none"?e.scmPercent/100:0,S=a*(1-C)/1e3*y+a*C/1e3*x;return{baselineCement:f,baselineWater:t,baselineWC:c,optimizedCement:a,optimizedWater:r,optimizedWC:n,cementReduction:g,cementReductionPct:p,waterReduction:d,waterReductionPct:h,cementInTargetRange:(m.min<=0||a>=m.min)&&(m.max<=0||a<=m.max),targetRangeMin:m.min,targetRangeMax:m.max,steps:v,costSavingPerM3:(y>0&&(C===0||x>0))?+(w-S).toFixed(1):'—',costSavingPct:(y>0&&(C===0||x>0))&&w>0?+((w-S)/w*100).toFixed(1):'—',warnings:A,minCementApplied:o}}function h0e(e0){var e=Object.assign({},e0,{airEntrained:!!(e0.airEntrained||e0.freezeThaw)});var M,$,z,X;if(!e.cementSpecificGravity||e.cementSpecificGravity<=0)throw new Error("الكثافة النوعية للأسمنت (Gs) مطلوبة ويجب أن تكون أكبر من صفر");if(!e.coarseSpecificGravity||e.coarseSpecificGravity<=0)throw new Error("الكثافة النوعية للركام الخشن مطلوبة ويجب أن تكون أكبر من صفر");if(!e.fineSpecificGravity||e.fineSpecificGravity<=0)throw new Error("الكثافة النوعية للركام الناعم مطلوبة ويجب أن تكون أكبر من صفر");if(!e.coarseUnitWeight||e.coarseUnitWeight<=0)throw new Error("كثافة الركام الخشن الظاهرية مطلوبة ويجب أن تكون أكبر من صفر");if(!e.targetStrength||e.targetStrength<=0)throw new Error("مقاومة الضغط المستهدفة f'c مطلوبة");const t=ECP.target(e).fm,r=airOf(e),{baseWater:n,adjustedWater:i,adjustments:a,steps:o}=A0e(e),{wcRatio:s,wcRawFromStrength:l,cementQualityBonus:A}=c0e(e,t),{totalCem:c,minCemApplied:f,minCemRequired:d,warnings:h}=u0e(i,s,e),g=[...h];e.useRetarder&&e.useAccelerator&&g.push("⚠ المُبطِّئ والمُعجِّل متضادان — راجع الاختيار"),e.useShrinkageReducer&&!e.useWRA&&!e.useHRWRA&&g.push("⚠ SRA يزيد الماء +2% — أضف WRA لتعويضه"),A>0&&g.push(`ℹ أسمنت عالي الجودة: تم رفع w/c بـ +${(A*100).toFixed(0)}% → أقل أسمنت`);let p=0,v=c,m=e.cementSpecificGravity;e.useSCM&&e.scmType!=="none"&&e.scmPercent>0&&(p=Math.round(c*e.scmPercent/100),v=c-p,!(e.scmSpecificGravity>0)&&(()=>{throw new Error("أدخل الكثافة النسبية للإضافة المعدنية (لا توجد قيمة في المراجع)")})(),m=e.scmSpecificGravity);const y=l0e(e.maxAggSize,e.finenessModulus),x=Math.round(y*e.coarseUnitWeight),w=v/(e.cementSpecificGravity*1e3),C=p>0?p/(m*1e3):0,S=i/1e3,F=x/(e.coarseSpecificGravity*1e3),E=r/100,O=1-(w+C+S+F+E);O<0&&g.push(`⚠ حجم الركام الناعم المحسوب سالب (${O.toFixed(4)} m³) — المدخلات غير متوافقة: الحجوم تتجاوز 1 m³. تحقق من كثافات الركام والأسمنت.`);const I=Math.round(Math.max(0,O)*e.fineSpecificGravity*1e3),N=w+C+S+F+E+Math.max(0,O),P=O>=0&&Math.abs(N-1)<=.005,L=(e.coarseMoistureContent-e.coarseAbsorption)/100,R=(e.fineMoistureContent-e.fineAbsorption)/100,W=Math.round(x*(1+e.coarseMoistureContent/100)),Q=Math.round(I*(1+e.fineMoistureContent/100)),D=Math.round(i-x*L-I*R),U=v+p+D+W+Q,j=f0e(e),V=d0e(e,n,i,s,l,c,f,d,o,g),Z={mixID:`MIX-${Date.now().toString(36).toUpperCase().slice(-6)}`,fc:e.targetStrength,fcr:Math.round(t*10)/10,wcRatio:s,totalCementitious:c,cementReductionPct:V.cementReductionPct,waterReductionPct:V.waterReductionPct,complianceOK:s<=lw(e)&&c>=d&&(!ECP.limits(e).fcu||ECP.target(e).fcu>=ECP.limits(e).fcu),cementInTargetRange:V.cementInTargetRange,activeAdmixtures:j.map(ne=>ne.nameAr)};var _L=ECP.limits(e),_T=ECP.target(e);if(!e.cemType||e.cemType==="CEM I"){if(v>450)g.push("⚠ محتوى الأسمنت CEM I "+v+" كجم/م³ يزيد على 450: يلزم اعتبارات إنشائية خاصة لتفادي الشروخ (بند 2-3-4-2-4 ص 2-30)")}if(c>500)g.push("⚠ إجمالي المواد الأسمنتية "+c+" كجم/م³ يزيد على 500: يلزم اعتبارات خاصة للشروخ الحرارية والانكماش (بند 2-3-4-2-4 ص 2-30)");return!P&&O>=0&&g.push(`⚠ مجموع الأحجام = ${N.toFixed(4)} m³ — تحقق من الكثافات المدخلة`),{designStrength:Math.round(t*10)/10,waterContent:n,waterAdjusted:i,airContent:r,wcRatio:s,cementContent:c,scmContent:p,pureCementContent:v,coarseAggDryWeight:x,fineAggDryWeight:I,cementVolume:+w.toFixed(4),scmVolume:+C.toFixed(4),waterVolume:+S.toFixed(4),coarseAggVolume:+F.toFixed(4),airVolume:+E.toFixed(4),fineAggVolume:+Math.max(0,O).toFixed(4),totalVolume:+N.toFixed(4),volumeBalanceOK:P,correctedWater:D,correctedCoarseAgg:W,correctedFineAgg:Q,totalWeight:U,waterAdjustments:a,admixtureDosages:j,optimization:V,reportSummary:Z,ecp:{fcu:_T.fcu,M:_T.M,fm:_T.fm,rule:_T.rule,ref:_T.ref,kind:_T.kind,wcACI:Math.round(l*1000)/1000,wcCode:_L.wc,wcGov:s,cemCode:_L.cem,cemUser:MC(e),limits:_L,airSrc:airSrc(e),cylEq:Math.round(t/ECP.CYL*10)/10}}};
 // ---- state ----
-var Cq={minCementUser:0,maxCementUser:0,targetStrength:0,slump:"75-100",maxAggSize:19,exposureCondition:"none",structure:"reinforced",steelFy:"420",specimen:"cube150",prevCount:0,stdDev:0,minDim:0,slabThk:0,barSpace:0,concTemp:0,freezeThaw:false,abrasion:false,carbClass:"none",chlClass:"none",seaClass:"none",sulfSoilTotal:0,sulfSoil21:0,sulfGW:0,mgSO4:0,phEnv:0,soilContact:false,cemType:"CEM I",cemGrade:"42.5",aggTypeC:"gravel",aggTypeF:"sand",finishType:"exposed",fines63C:0,fines63F:0,clayC:0,clayF:0,laLos:0,impactVal:0,flakiness:0,shapeIdx:0,orgC:0,orgF:0,clC:0,clF:0,so3C:0,so3F:0,mgC:0,mgF:0,naC:0,naF:0,asrBar:0,asrC1293:0,carbC586:0,waterSource:"potable",wTDS:0,wCl:0,wSO3:0,wCarb:0,wNaS:0,wOrg:0,wInorg:0,wPH:0,wSetI:0,wSetIdiff:0,wSetF:0,wSetFdiff:0,wMort7:0,airEntrained:false,cementQuality:"standard",aggShape:"crushed",aggGrading:"normal",coarseSpecificGravity:0,coarseAbsorption:0,coarseMoistureContent:0,coarseUnitWeight:0,fineSpecificGravity:0,fineAbsorption:0,fineMoistureContent:0,finenessModulus:0,cementSpecificGravity:0,useSCM:false,scmType:"fly_ash_F",scmPercent:20,scmWaterPct:0,wraType:"A",hrwraType:"F",scmSpecificGravity:0,useWRA:false,wraPercent:5,wraDosage:0,useHRWRA:false,hrwraPercent:5,hrwraDosage:0,useRoundedAgg:false,roundedWaterPct:8,useRetarder:false,retarderPercent:0,retarderDosage:0,useAccelerator:false,acceleratorPercent:0,acceleratorDosage:0,useWaterproofing:false,waterproofingDosage:0,useCorrosionInhibitor:false,corrosionInhibitorDosage:0,useShrinkageReducer:false,shrinkageReducerDosage:0,shrinkageWaterPct:0,useAEA:false,aeaDosage:0,cementUnitPrice:0,scmUnitPrice:0,cementType:"I",curingMethod:"moist_7d"};
+var Cq={minCementUser:0,maxCementUser:0,targetStrength:0,slump:"75-100",maxAggSize:19,exposureCondition:"none",structure:"reinforced",steelFy:"420",specimen:"cube150",prevCount:0,stdDev:0,minDim:0,slabThk:0,barSpace:0,concTemp:0,freezeThaw:false,abrasion:false,carbClass:"none",chlClass:"none",seaClass:"none",sulfSoilTotal:0,sulfSoil21:0,sulfGW:0,mgSO4:0,phEnv:0,soilContact:false,cemType:"CEM I",cemGrade:"42.5",aggTypeC:"gravel",aggTypeF:"sand",finishType:"exposed",fines63C:0,fines63F:0,clayC:0,clayF:0,laLos:0,impactVal:0,flakiness:0,shapeIdx:0,orgC:0,orgF:0,clC:0,clF:0,so3C:0,so3F:0,mgC:0,mgF:0,naC:0,naF:0,asrBar:0,asrC1293:0,carbC586:0,waterSource:"potable",wTDS:0,wCl:0,wSO3:0,wCarb:0,wNaS:0,wOrg:0,wInorg:0,wPH:0,wSetI:0,wSetIdiff:0,wSetF:0,wSetFdiff:0,wMort7:0,airEntrained:false,cementQuality:"standard",aggShape:"crushed",aggGrading:"normal",coarseSpecificGravity:0,coarseAbsorption:0,coarseMoistureContent:0,coarseUnitWeight:0,fineSpecificGravity:0,fineAbsorption:0,fineMoistureContent:0,finenessModulus:0,cementSpecificGravity:0,useSCM:false,scmType:"fly_ash_F",scmPercent:20,scmWaterPct:0,wraType:"A",hrwraType:"F",scmSpecificGravity:0,useWRA:false,wraPercent:5,wraDosage:0,useHRWRA:false,hrwraPercent:12,hrwraDosage:0,useRoundedAgg:false,roundedWaterPct:8,useRetarder:false,retarderPercent:0,retarderDosage:0,useAccelerator:false,acceleratorPercent:0,acceleratorDosage:0,useWaterproofing:false,waterproofingDosage:0,useCorrosionInhibitor:false,corrosionInhibitorDosage:0,useShrinkageReducer:false,shrinkageReducerDosage:0,shrinkageWaterPct:0,useAEA:false,aeaDosage:0,cementUnitPrice:0,scmUnitPrice:0,cementType:"I",curingMethod:"moist_7d"};
 var S=Object.assign({},Cq), TAB='requirements', LOCKED=false, OPEN={qr:false,req:true,cem:false,qual:false,coarse:true,fine:false,scm:false,adm:true,prices:true,exp:true,agg:false,wat:false};
 try{var __ms=JSON.parse(CCk.g('cc-mix')||'null');if(__ms&&__ms.s)Object.assign(S,__ms.s)}catch(e){}
 window.CCMIX={state:S,defaults:Cq,calc:h0e,ws:ws,d7:d7,f0e:f0e,onResult:null};
 function esc(x){return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
+
+/* كتالوج الإضافات (assets/admixtures-data.json): القائمة والمدى والجرعة الافتراضية من الكتالوج،
+   والربط بمعرّف المنتج id مش بالاسم. مفيش أي سعر افتراضي: التكلفة تتحسب بعد ما تدخل سعر اللتر. */
+var ADMCAT=null, ADMCATERR='', ADMUSER=[];
+function admProds(types){
+ var all=admAll();
+ return all.filter(function(p){
+  if(p.group!=='mix')return false;
+  if(p.engineRoute&&/supplementary/.test(p.engineRoute))return false;
+  var t=(p.astmC494Types||[]).join('');
+  return types.some(function(k){return t.indexOf(k)>=0});
+ });
+}
+function admAll(){
+ var out=[];if(ADMCAT&&ADMCAT.products)out=out.concat(ADMCAT.products);
+ (ADMUSER||[]).forEach(function(u){out.push(u)});
+ return out;
+}
+function admUserProds(){return (ADMUSER||[]).slice()}
+function admByKind(kind){
+ var map={WRA:['A','D'],HRWRA:['F','G'],RETARDER:['B','D'],ACCELERATOR:['C','E']};
+ return admProds(map[kind]||['F','G']);
+}
+function admProdById(id){
+ if(!id)return null;
+ var out=null;
+ admAll().forEach(function(p){if(p.id===id)out=p});
+ return out;
+}
+function admRangeText(p){return (p&&p.dosage&&p.dosage.display)||''}
+function admDoseMl(p){
+ if(!p||!p.dosage||p.dosage.inputUnit!=='litre')return null;
+ return Math.round(p.dosage.min*1000);
+}
+function admPick(k,types){
+ var key=k+'ProductId';
+ var list=admProds(types);
+ var head='<div class="col-span-full flex items-center justify-between gap-2">'
+  +'<span class="text-[10px] text-muted-foreground">'+(ADMCAT?'قائمة المنتجات (كتالوج + منتجاتك)':'كتالوج الإضافات بيتحمّل…')+(ADMCATERR?' — الكتالوج مش متاح ('+esc(ADMCATERR)+')، الإدخال يدوي':'')+'</span>'
+  +'<button type="button" data-adm-add="'+k+'" class="text-[10px] font-bold px-3 py-1.5 rounded-lg bg-primary text-primary-foreground">+ إضافة منتج</button></div>';
+ if(!list.length)return head+'<div class="col-span-full text-[10px] text-yellow-500">مفيش منتجات بنوع ASTM C494 '+types.join(' / ')+' — ضيف منتجك أو أدخل يدوي.</div>';
+ var opts=[['','— اختر منتج —']].concat(list.map(function(p){
+  var tail=p.userAdded?' · منتجك':(p.computationEnabled===false?' · المصدر ناقص (مفيش داتا شيت)':'');
+  return [p.id,p.name+' · '+admRangeText(p)+tail,p.computationEnabled===false];
+ }));
+ var h='<div class="space-y-1">'+lab('المنتج','Product')+'<select class="input-engineering w-full text-xs" data-k="'+key+'">'+opts.map(function(o){
+  return '<option value="'+o[0]+'"'+(String(S[key])===o[0]?' selected':'')+(o[2]?' disabled':'')+'>'+esc(o[1])+'</option>';
+ }).join('')+'</select></div>';
+ return head+h+admManage(k);
+}
+function admManage(k){
+ var mine=admUserProds().filter(function(p){return k==='scm'?p.kind==='SCM':p.kind!=='SCM'});
+ if(!mine.length)return '';
+ return '<div class="col-span-full rounded-xl border border-border/60 p-2 space-y-1"><div class="text-[10px] font-bold text-muted-foreground">منتجاتك ('+mine.length+')</div>'
+  +mine.map(function(p){
+   var st=p.computationEnabled?'<span class="text-emerald-500">داتا شيت مرفوعة — يدخل الحساب</span>':'<span class="text-yellow-500">مفيش داتا شيت — مش بيدخل الحساب</span>';
+   return '<div class="flex items-center gap-2 text-[11px]"><span class="font-bold">'+esc(p.name)+'</span><span class="text-muted-foreground">'+esc(admRangeText(p))+'</span><span class="mr-auto">'+st+'</span>'
+    +'<button type="button" data-adm-edit="'+p.id+'" class="px-2 py-1 rounded border border-border">تعديل</button>'
+    +'<button type="button" data-adm-del="'+p.id+'" class="px-2 py-1 rounded border border-destructive/40 text-destructive">حذف</button></div>';
+  }).join('')+'</div>';
+}
+
+function admInfo(k){
+ var p=admProdById(S[k+'ProductId']);if(!p)return '';
+ if(p.computationEnabled===false)return '<div class="col-span-full text-[10px] text-yellow-500 leading-relaxed">'+esc(p.name)+' — مفيش داتا شيت مرفوعة، فالمصدر ناقص والمنتج مش بيدخل أي حساب (computationEnabled = false). ارفع الداتا شيت من «تعديل» عشان يبقى قابل للاستخدام.</div>';
+ var bits=[esc(p.name)+' — المدى: '+esc(admRangeText(p))];
+ if(p.astmC494Types&&p.astmC494Types.length)bits.push('ASTM C494 '+esc(p.astmC494Types.join(' / ')));
+ bits.push(p.userAdded?'منتجك — الداتا شيت مرفوعة':'من الكتالوج');
+ bits.push('الجرعة الافتراضية = أقل قيمة في المدى');
+ return '<div class="col-span-full text-[10px] text-muted-foreground leading-relaxed">'+bits.join(' · ')+'</div>';
+}
+function num1(x){return (Math.round(x*100)/100).toLocaleString('en-US')}
+function admCost(k){
+ var p=admProdById(S[k+'ProductId']), price=S[k+'UnitPrice']||0, dose=S[k+'Dosage']||0;
+ if(!p)return '<div class="col-span-full text-[10px] text-muted-foreground">تكلفة الإضافة: اختر منتج الأول.</div>';
+ if(p.computationEnabled===false)return '<div class="col-span-full text-[10px] text-yellow-500">تكلفة الإضافة: مش محسوبة — المنتج مصدره ناقص (مفيش داتا شيت).</div>';
+ if(!(price>0)||!(dose>0))return '<div class="col-span-full text-[10px] text-muted-foreground">تكلفة الإضافة: محتاجة سعر اللتر (فارغ = مفيش حساب تكلفة).</div>';
+ var per100=dose/1000*price;
+ var r=(window.CCMIX&&CCMIX.results&&CCMIX.results.adm&&CCMIX.results.adm.r)||null;
+ var cem=r?r.cementContent:0;
+ var t=num1(per100)+' ج.م لكل 100 كجم مواد أسمنتية';
+ if(cem>0)t+=' · '+num1(per100*cem/100)+' ج.م/م³ على '+num1(cem)+' كجم/م³';
+ return '<div class="col-span-full text-[11px] font-bold text-emerald-500">تكلفة الإضافة: '+t+'</div>';
+}
+function admScmProds(){
+ var out=(ADMCAT&&ADMCAT.products?ADMCAT.products:[]).filter(function(p){return /supplementary/.test(p.engineRoute||'')});
+ (ADMUSER||[]).forEach(function(u){if(u.kind==='SCM')out.push(u)});
+ return out;
+}
+function admPickSCM(){
+ var list=admScmProds();
+ var head='<div class="col-span-full flex items-center justify-between gap-2">'
+  +'<span class="text-[10px] text-muted-foreground">قائمة الإضافات المعدنية (كتالوج + منتجاتك)</span>'
+  +'<button type="button" data-adm-add="scm" class="text-[10px] font-bold px-3 py-1.5 rounded-lg bg-primary text-primary-foreground">+ إضافة منتج</button></div>';
+ if(!list.length)return head;
+ var opts=[['','— اختر منتج —']].concat(list.map(function(p){
+  var tail=p.userAdded?' · منتجك':(p.computationEnabled===false?' · المصدر ناقص (مفيش داتا شيت)':'');
+  return [p.id,p.name+' · '+admRangeText(p)+tail,p.computationEnabled===false];
+ }));
+ var h='<div class="space-y-1">'+lab('المنتج المعدني','SCM product')+'<select class="input-engineering w-full text-xs" data-k="scmProductId">'+opts.map(function(o){
+  return '<option value="'+o[0]+'"'+(String(S.scmProductId)===o[0]?' selected':'')+(o[2]?' disabled':'')+'>'+esc(o[1])+'</option>';
+ }).join('')+'</select></div>';
+ return head+h+admManage('scm');
+}
+function loadAdmCat(){
+ var cat=fetch('assets/admixtures-data.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){
+  ADMCAT=d;ADMCATERR='';
+ }).catch(function(e){ADMCATERR=(e&&e.message)||'تعذر التحميل'});
+ var mine=(window.ADMP?ADMP.list():Promise.resolve([])).then(function(a){ADMUSER=a||[]}).catch(function(){ADMUSER=[]});
+ return Promise.all([cat,mine]).then(function(){try{render()}catch(e){}});
+}
+function admReload(){return loadAdmCat()}
+/* نافذة إضافة/تعديل منتج */
+function admForm(id,kindHint){
+ var p=id?admProdById(id):null;
+ var isNew=!p;
+ var KINDS=(window.ADMP?ADMP.KINDS:{WRA:'ملدن عادي WRA',HRWRA:'ملدن فائق HRWRA',RETARDER:'مؤخر شك',ACCELERATOR:'معجل شك',SCM:'إضافة معدنية'});
+ var kind=p?(p.kind||'HRWRA'):(kindHint==='scm'?'SCM':'HRWRA');
+ var wrap=document.createElement('div');
+ wrap.id='adm-modal';
+ wrap.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px;overflow:auto';
+ wrap.innerHTML='<div class="glass-card-elevated" style="max-width:640px;width:100%;padding:18px;direction:rtl">'
+  +'<div class="flex items-center justify-between mb-3"><b class="text-sm">'+(isNew?'إضافة منتج إضافة':'تعديل منتج إضافة')+'</b><button type="button" data-adm-close="1" class="px-2 py-1 rounded border border-border text-xs">إغلاق</button></div>'
+  +'<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">'
+  +'<label class="space-y-1"><span class="text-muted-foreground">الاسم</span><input id="adm-f-name" class="input-engineering w-full" value="'+esc(p?p.name:'')+'" placeholder="اسم المنتج"></label>'
+  +'<label class="space-y-1"><span class="text-muted-foreground">النوع</span><select id="adm-f-kind" class="input-engineering w-full">'
+   +Object.keys(KINDS).map(function(k){return '<option value="'+k+'"'+(k===kind?' selected':'')+'>'+KINDS[k]+'</option>'}).join('')+'</select></label>'
+  +'<label class="space-y-1"><span class="text-muted-foreground">نوع ASTM C494</span><select id="adm-f-astm" class="input-engineering w-full">'
+   +['A','B','C','D','E','F','G'].map(function(t){return '<option value="'+t+'"'+(p&&p.astm===t?' selected':'')+'>Type '+t+'</option>'}).join('')+'</select></label>'
+  +'<label class="space-y-1"><span class="text-muted-foreground">الوحدة</span><select id="adm-f-unit" class="input-engineering w-full">'
+   +'<option value="litre"'+(p&&p.unit==='litre'?' selected':'')+'>لتر لكل 100 كجم مواد أسمنتية</option>'
+   +'<option value="mass_percent"'+(p&&p.unit==='mass_percent'?' selected':'')+'>% من وزن المواد الأسمنتية</option></select></label>'
+  +'<label class="space-y-1"><span class="text-muted-foreground">من</span><input id="adm-f-min" inputmode="decimal" class="input-engineering w-full" value="'+(p?p.min:'')+'"></label>'
+  +'<label class="space-y-1"><span class="text-muted-foreground">إلى</span><input id="adm-f-max" inputmode="decimal" class="input-engineering w-full" value="'+(p?p.max:'')+'"></label>'
+  +'<label class="col-span-full space-y-1" id="adm-f-scmwrap"><span class="text-muted-foreground">نوع الإضافة المعدنية والمواصفة</span><div class="flex gap-2">'
+   +'<select id="adm-f-scmtype" class="input-engineering flex-1">'
+    +'<option value="silica_fume">غبار سيليكا (silica fume)</option><option value="fly_ash">رماد متطاير (fly ash)</option><option value="slag">خبث أفران (slag / GGBFS)</option></select>'
+   +'<select id="adm-f-spec" class="input-engineering flex-1">'
+    +'<option value="C1240">ASTM C1240</option><option value="C618">ASTM C618</option><option value="C989">ASTM C989</option></select></div></label>'
+  +'<label class="col-span-full space-y-1"><span class="text-muted-foreground">الداتا شيت (PDF)</span><input id="adm-f-pdf" type="file" accept="application/pdf" class="w-full text-xs"></label>'
+  +'<div id="adm-f-pdfstate" class="col-span-full text-[10px] text-muted-foreground">'+(p&&p.tdsName?('مرفوع: '+esc(p.tdsName)):'مفيش داتا شيت — المنتج هيتحفظ computationEnabled = false ومش هيدخل أي حساب')+'</div>'
+  +'<div id="adm-f-err" class="col-span-full text-[11px] text-destructive"></div>'
+  +'</div>'
+  +'<div class="flex gap-2 mt-4"><button type="button" id="adm-f-save" class="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold">حفظ</button>'
+  +'<button type="button" data-adm-close="1" class="px-4 py-2 rounded-lg border border-border text-xs">إلغاء</button></div></div>';
+ document.body.appendChild(wrap);
+ var curTds={name:(p&&p.tdsName)||'',size:(p&&p.tdsSize)||0,data:(p&&p.tdsData)||''};
+ if(p&&p.kind==='SCM'){
+  var st2=wrap.querySelector('#adm-f-scmtype');if(st2&&p.scmType)st2.value=p.scmType;
+  var sp2=wrap.querySelector('#adm-f-spec');if(sp2&&p.astm)sp2.value=p.astm;
+ }
+ wrap.querySelector('#adm-f-pdf').addEventListener('change',function(){
+  var f=this.files&&this.files[0];if(!f)return;
+  if(!/pdf$/i.test(f.type||'')&&!/\.pdf$/i.test(f.name)){wrap.querySelector('#adm-f-pdfstate').textContent='الملف لازم PDF.';return}
+  if(f.size>1500000){wrap.querySelector('#adm-f-pdfstate').textContent='الملف أكبر من 1.5 ميجا — اضغطه وارفع نسخة أصغر.';return}
+  var rd=new FileReader();
+  rd.onload=function(){curTds={name:f.name,size:f.size,data:String(rd.result)};wrap.querySelector('#adm-f-pdfstate').textContent='جاهز للرفع: '+f.name+' ('+(f.size<1024?f.size+' بايت':(Math.round(f.size/1024*10)/10)+' كيلوبايت')+')'};
+  rd.readAsDataURL(f);
+ });
+ function syncKind(){
+  var kk=wrap.querySelector('#adm-f-kind').value, isScm=kk==='SCM';
+  wrap.querySelector('#adm-f-scmwrap').style.display=isScm?'':'none';
+  wrap.querySelector('#adm-f-astm').parentNode.style.display=isScm?'none':'';
+  wrap.querySelector('#adm-f-unit').value=isScm?'mass_percent':wrap.querySelector('#adm-f-unit').value;
+ }
+ wrap.querySelector('#adm-f-kind').addEventListener('change',syncKind);
+ syncKind();
+ wrap.querySelector('#adm-f-save').onclick=function(){
+  var name=wrap.querySelector('#adm-f-name').value.trim();
+  var min=parseFloat(String(wrap.querySelector('#adm-f-min').value).replace(',','.'));
+  var max=parseFloat(String(wrap.querySelector('#adm-f-max').value).replace(',','.'));
+  var err=wrap.querySelector('#adm-f-err');
+  if(!name)return err.textContent='الاسم مطلوب.';
+  if(!isFinite(min)||!isFinite(max)||min<=0||max<min)return err.textContent='المدى لازم يكون أرقام، والحد الأدنى أقل من أو يساوي الأعلى.';
+  var kindV=wrap.querySelector('#adm-f-kind').value;
+  var rec={id:(p&&p.id)||('u-'+Date.now().toString(36)),name:name,kind:kindV,
+   astm:(kindV==='SCM'?wrap.querySelector('#adm-f-spec').value:wrap.querySelector('#adm-f-astm').value),
+   scmType:(kindV==='SCM'?wrap.querySelector('#adm-f-scmtype').value:''),
+   min:min,max:max,unit:(kindV==='SCM'?'mass_percent':wrap.querySelector('#adm-f-unit').value),
+   tdsName:curTds.name,tdsSize:curTds.size,tdsData:curTds.data};
+  ADMP.save(rec).then(function(){wrap.remove();admReload()});
+ };
+ wrap.addEventListener('click',function(e){
+  if(e.target.getAttribute&&e.target.getAttribute('data-adm-close'))wrap.remove();
+  if(e.target===wrap)wrap.remove();
+ });
+}
+function admDel(id){
+ if(!confirm('حذف المنتج من القائمة؟'))return;
+ ADMP.del(id).then(function(){admReload()});
+}
+document.addEventListener('click',function(e){
+ var t=e.target;
+ if(!t||!t.getAttribute)return;
+ if(t.getAttribute('data-adm-add')){admForm(null,t.getAttribute('data-adm-add'));return}
+ if(t.getAttribute('data-adm-edit')){admForm(t.getAttribute('data-adm-edit'));return}
+ if(t.getAttribute('data-adm-del')){admDel(t.getAttribute('data-adm-del'));return}
+});
 function p0e(e){return e.replace(/[٠-٩]/g,function(t){return String(t.charCodeAt(0)-1632)}).replace(/[۰-۹]/g,function(t){return String(t.charCodeAt(0)-1776)}).replace(/[^\d.]/g,"")}
 function lab(ar,en){return '<span><span class="block text-foreground font-medium text-xs">'+ar+'</span><span class="block text-[9px] text-muted-foreground font-mono">'+en+'</span></span>'}
 
@@ -154,14 +352,14 @@ function body(){
   var w=ws[S.scmType]||{};
   var scm='<div class="col-span-full">'+tog('useSCM','استخدام إضافات معدنية (SCM)','Use Supplementary Cementitious Materials','SCM','orange')+'</div>';
   if(S.useSCM)scm+='<div class="col-span-full grid grid-cols-1 sm:grid-cols-2 gap-4">'+sel('scmType','نوع الإضافة المعدنية','SCM Type',[['fly_ash_F','رماد متطاير Class F (ACI 211.1-22 §4.7.6: 15–25%)'],['fly_ash_C','رماد متطاير Class C (§4.7.6: 15–35%)'],['slag','خبث أفران GGBFS (§4.7.6: 25–70%؛ §7.3.2: عادةً 20–50% وحتى 80%)'],['silica_fume','غبار السيليكا SF (§4.7.6 و§7.3.3: 5–10%)'],['metakaolin','ميتاكاولين (§7.3.4: 5–15%)'],['natural_pozzolan','بوزولان طبيعي (§4.7.6: 10–20%)'],['rice_husk_ash','رماد قشر الأرز (بدون نسبة في المرجع)'],['limestone_powder','مسحوق جيري (BS 8500-1 Table A.6: 6–20% في IIA؛ ACI بدون نسبة)']])
-   +num('scmPercent','نسبة الإحلال من الأسمنت','Replacement % of Cement',{unit:'%',hint:(w.maxPct?'المدى النموذجي '+w.minPct+'–'+w.maxPct+'% (ACI 211.1-22 '+(S.scmType==='metakaolin'?'§7.3.4 ص 20':'§4.7.6 ص 11')+'، للخلطة التجريبية الأولى فقط). ':'')+'أدخل النسبة بنفسك',min:0,max:100})
+   +admPickSCM()+num('scmPercent','نسبة الإحلال من الأسمنت','Replacement % of Cement',{unit:'%',hint:(w.maxPct?'المدى النموذجي '+w.minPct+'–'+w.maxPct+'% (ACI 211.1-22 '+(S.scmType==='metakaolin'?'§7.3.4 ص 20':'§4.7.6 ص 11')+'، للخلطة التجريبية الأولى فقط). ':'')+'أدخل النسبة بنفسك',min:0,max:100})
    +num('scmSpecificGravity','الكثافة النسبية للإضافة','SCM Specific Gravity',{hint:'مطلوبة: من نشرة المورد أو اختبار (لا قيمة افتراضية)',min:2,max:3})+(w.waterUser?num('scmWaterPct','تغيّر الماء بسبب الإضافة','Water change % (user-entered, negative = reduction)',{unit:'%',hint:'لا يوجد رقم في ACI لهذه الإضافة؛ تدخله أنت'}):'')+'</div>';
   h+=sec('scm',6,bodyw(scm));
  }else if(TAB==='admixtures'){
   h+='<div class="flex items-start gap-2 px-3 py-2.5 rounded-lg bg-emerald-500/8 border border-emerald-500/20">'+ADMI+'<span class="text-[10px] text-emerald-400 leading-relaxed">تفعيل الإضافات يُخفِّض الماء تلقائياً ← ينخفض الأسمنت مع ثبات w/cm والمقاومة.<span class="font-bold"> WRA: −5% | HRWRA: −12% (ACI 211.1-22 جدول 5.3.3.1 ص 15؛ §4.7.6: لا تقل عن 5% و12%). الأعلى من بيانات المورد</span></span></div>';
   var g=gtot(),b=bodyw('<div class="col-span-full space-y-3">'
-   +adm('useWRA','مُخفِّض الماء WRA — Mid Range','Water Reducing Admixture — ASTM C494 Type A — تخفيض 5% (ACI 211.1-22 جدول 5.3.3.1 ص 15، §4.7.6: لا يقل عن 5%)','−'+Math.max(5,S.wraPercent||5)+'% ماء','green',sel('wraType','نوع الملدن (ASTM C494)','ASTM C494 type',[['A','Type A — ملدن (مخفض ماء)'],['D','Type D — ملدن مؤخر للشك'],['E','Type E — ملدن مسرّع للشك']])+num('wraPercent','نسبة تخفيض الماء','Water Reduction % (min 5)',{unit:'%',min:5,hint:'ACI 211.1-22 §4.7.6 (ص 11) وجدول 5.3.3.1: 5%. ACI 212.3R-10 §6.7.1 (ص 18): لا يقل عن 5%، وحتى 12% لـ MRWRA، و5–10% للجنوسلفونات. الأعلى من بيانات المورد'})+num('wraDosage','الجرعة (من نشرة المورد)','Dosage (supplier data)',{unit:'ml/100kg'}))
-   +adm('useHRWRA','ملدّن فائق HRWRA / Superplasticizer','High Range WRA — ASTM C494 Type F/G — تخفيض 12% (ACI 211.1-22 جدول 5.3.3.1 ص 15، §4.7.6: لا يقل عن 12%)','−'+Math.max(12,S.hrwraPercent||12)+'% ماء','green',sel('hrwraType','نوع الملدن الفائق (ASTM C494)','ASTM C494 type',[['F','Type F — فائق التلدين'],['G','Type G — فائق التلدين ومؤخر']])+num('hrwraPercent','نسبة تخفيض الماء','Water Reduction % (min 12)',{unit:'%',min:12,hint:'ACI 211.1-22 §4.7.6 (ص 11) وجدول 5.3.3.1: 12%. ACI 212.3R-10 §6.7.1 (ص 18): لا يقل عن 12% وبلا حد أعلى (تخفيضات أكبر من 30% متسجلة)؛ جدول ص 2: 12 إلى 40%. الأعلى من بيانات المورد'})+num('hrwraDosage','الجرعة (من نشرة المورد)','Dosage (supplier data)',{unit:'ml/100kg'}))
+   +adm('useWRA','مُخفِّض الماء WRA — Mid Range','Water Reducing Admixture — ASTM C494 Type A — تخفيض 5% (ACI 211.1-22 جدول 5.3.3.1 ص 15، §4.7.6: لا يقل عن 5%)','−'+Math.max(5,S.wraPercent||5)+'% ماء','green',admPick('wra',['A','D'])+sel('wraType','نوع الملدن (ASTM C494)','ASTM C494 type',[['A','Type A — ملدن (مخفض ماء)'],['D','Type D — ملدن مؤخر للشك'],['E','Type E — ملدن مسرّع للشك']])+num('wraPercent','نسبة تخفيض الماء','Water Reduction % (min 5)',{unit:'%',min:5,hint:'ACI 211.1-22 §4.7.6 (ص 11) وجدول 5.3.3.1: 5%. ACI 212.3R-10 §6.7.1 (ص 18): لا يقل عن 5%، وحتى 12% لـ MRWRA، و5–10% للجنوسلفونات. الأعلى من بيانات المورد'})+num('wraDosage','الجرعة (من نشرة المورد)','Dosage (supplier data)',{unit:'ml/100kg'})+num('wraUnitPrice','سعر اللتر','Unit price',{unit:'ج.م/لتر',hint:'فارغ = مفيش حساب تكلفة'})+admInfo('wra')+admCost('wra'))
+   +adm('useHRWRA','ملدّن فائق HRWRA / Superplasticizer','High Range WRA — ASTM C494 Type F/G — تخفيض 12% (ACI 211.1-22 جدول 5.3.3.1 ص 15، §4.7.6: لا يقل عن 12%)','−'+Math.max(12,S.hrwraPercent||12)+'% ماء','green',admPick('hrwra',['F','G'])+sel('hrwraType','نوع الملدن الفائق (ASTM C494)','ASTM C494 type',[['F','Type F — فائق التلدين'],['G','Type G — فائق التلدين ومؤخر']])+num('hrwraPercent','نسبة تخفيض الماء','Water Reduction % (min 12)',{unit:'%',min:12,hint:'ACI 211.1-22 §4.7.6 (ص 11) وجدول 5.3.3.1: 12%. ACI 212.3R-10 §6.7.1 (ص 18): لا يقل عن 12% وبلا حد أعلى (تخفيضات أكبر من 30% متسجلة)؛ جدول ص 2: 12 إلى 40%. الأعلى من بيانات المورد'})+num('hrwraDosage','الجرعة (من نشرة المورد)','Dosage (supplier data)',{unit:'ml/100kg'})+num('hrwraUnitPrice','سعر اللتر','Unit price',{unit:'ج.م/لتر',hint:'فارغ = مفيش حساب تكلفة'})+admInfo('hrwra')+admCost('hrwra'))
    +adm('useRetarder','مُبطِّئ الشك — Retarder','Set Retarder — ASTM C494 Type B/D',(S.retarderPercent>0?'−'+S.retarderPercent+'% ماء':'ماء: أدخل'),'purple',num('retarderPercent','نسبة تخفيض الماء','Water change % (user-entered, blank = none)',{unit:'%',hint:'ACI 211.1-22 gives no number for retarders: enter your supplier value or leave empty'})+num('retarderDosage','الجرعة (من نشرة المورد)','Dosage (supplier data)',{unit:'ml/100kg'}))
    +adm('useAccelerator','مُعجِّل الشك — Accelerator','Set Accelerator — ASTM C494 Type C/E',(S.acceleratorPercent>0?'+'+S.acceleratorPercent+'% ماء':'ماء: أدخل'),'orange',num('acceleratorPercent','نسبة زيادة الماء','Water change % (user-entered, blank = none)',{unit:'%',hint:'ACI 211.1-22 gives no number for accelerators: enter your supplier value or leave empty'})+num('acceleratorDosage','الجرعة (من نشرة المورد)','Dosage (supplier data)',{unit:'ml/100kg'}))
    +adm('useWaterproofing','مانع التسرب — Waterproofing','ASTM C494 Type D','نفاذية↓','blue',num('waterproofingDosage','الجرعة (من نشرة المورد)','Dosage (supplier data)',{unit:'kg/m³'}))
@@ -255,7 +453,13 @@ function init(){
   var t=e.target.closest('[data-t]');if(t){var k=t.getAttribute('data-t');S[k]=!S[k];render()}});
  P3.addEventListener('change',function(e){var k=e.target.getAttribute('data-k');if(!k||e.target.tagName!=='SELECT')return;var v=e.target.value;
   if(k==='maxAggSize')v=Number(v);S[k]=v;
-  if(k==='scmType'){var w=ws[v];S.scmSpecificGravity=0;S.scmWaterPct=0;S.scmPercent=0}render()});
+  if(k==='scmType'){var w=ws[v];S.scmSpecificGravity=0;S.scmWaterPct=0;S.scmPercent=0}
+  if(k==='wraType'||k==='hrwraType'){var tbl={A:5,D:5,E:5,F:12,G:12};if(tbl[v]!=null)S[(k==='wraType'?'wra':'hrwra')+'Percent']=tbl[v]}
+  if(k==='wraProductId'||k==='hrwraProductId'){var kk=k.replace('ProductId',''),ap=admProdById(v);if(ap&&ap.computationEnabled===false)ap=null;if(ap){var ml=admDoseMl(ap);if(ml!=null)S[kk+'Dosage']=ml;var ty=(ap.astmC494Types||[]);if(ty.length)S[kk+'Type']=ty[0];S[kk+'ProductName']=ap.name}}
+  if(k==='scmProductId'){var ps=admProdById(v);if(ps&&ps.computationEnabled!==false&&ps.dosage){
+   var map={silica_fume:'silica_fume',fly_ash:'fly_ash_F',slag:'slag'};
+   S.scmType=map[ps.scmType]||'silica_fume';S.scmPercent=ps.dosage.min;S.scmProductName=ps.name;S.scmProductSpec=ps.astm||''}}
+  render()});
  P3.addEventListener('input',function(e){var k=e.target.getAttribute('data-k');if(!k||e.target.tagName!=='INPUT')return;
   var h=p0e(e.target.value);e.target.value=h;var g=parseFloat(h);if(isNaN(g)){if(h===''||h==='.')S[k]=0}else S[k]=g;P4.innerHTML=checksHTML()});
  P3.addEventListener('focusout',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-k');if(k&&e.target.tagName==='INPUT'){S[k]=parseFloat(e.target.value)||0;render()}});
@@ -265,4 +469,5 @@ function init(){
 }
 if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);
 window.addEventListener('load',init);
+try{loadAdmCat()}catch(e){}
 })();

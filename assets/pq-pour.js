@@ -189,11 +189,11 @@ function mixSnapshot(){
   if(raw){var d=JSON.parse(raw);snap.design=d.s||d;snap.designPi=d.pi||{};
    var dd=snap.design||{};
    snap.admixtures=[];
-   if(String(dd.useWRA)==='true'||dd.useWRA===true)snap.admixtures.push({kind:'WRA',name:dd.wraType||'',dose:(dd.wraPercent||dd.wraDosage||''),basis:(dd.wraPercent?'% من المواد الأسمنتية':'جرعة من الداتا شيت')});
-   if(String(dd.useHRWRA)==='true'||dd.useHRWRA===true)snap.admixtures.push({kind:'HRWRA',name:dd.hrwraType||'',dose:(dd.hrwraPercent||dd.hrwraDosage||''),basis:(dd.hrwraPercent?'% من المواد الأسمنتية':'جرعة من الداتا شيت')});
+   if(String(dd.useWRA)==='true'||dd.useWRA===true)snap.admixtures.push({kind:'WRA',productId:dd.wraProductId||'',productName:dd.wraProductName||'',name:dd.wraType||'',dose:(dd.wraPercent||dd.wraDosage||''),basis:(dd.wraPercent?'% من المواد الأسمنتية':'جرعة من الداتا شيت')});
+   if(String(dd.useHRWRA)==='true'||dd.useHRWRA===true)snap.admixtures.push({kind:'HRWRA',productId:dd.hrwraProductId||'',productName:dd.hrwraProductName||'',name:dd.hrwraType||'',dose:(dd.hrwraPercent||dd.hrwraDosage||''),basis:(dd.hrwraPercent?'% من المواد الأسمنتية':'جرعة من الداتا شيت')});
    if(String(dd.useRetarder)==='true'||dd.useRetarder===true)snap.admixtures.push({kind:'Retarder',name:'',dose:(dd.retarderPercent||dd.retarderDosage||''),basis:'%'});
    if(String(dd.useAccelerator)==='true'||dd.useAccelerator===true)snap.admixtures.push({kind:'Accelerator',name:'',dose:(dd.acceleratorPercent||dd.acceleratorDosage||''),basis:'%'});
-   snap.scm=((String(dd.useSCM)==='true'||dd.useSCM===true)?{type:dd.scmType||'',percent:dd.scmPercent||''}:null);
+   snap.scm=((String(dd.useSCM)==='true'||dd.useSCM===true)?{type:dd.scmType||'',percent:dd.scmPercent||'',productId:dd.scmProductId||'',productName:dd.scmProductName||''}:null);
    snap.src.push('صفحة تصميم الخلطة')}
  }catch(e){}
  try{
