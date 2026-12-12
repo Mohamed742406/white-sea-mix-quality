@@ -186,7 +186,15 @@ function mixSnapshot(){
  var snap={at:Date.now(),atText:new Date().toLocaleString('ar-EG'),src:[]};
  try{
   var raw=(window.CCk&&CCk.g)?CCk.g('cc-mix'):localStorage.getItem('cc-mix');
-  if(raw){var d=JSON.parse(raw);snap.design=d.s||d;snap.designPi=d.pi||{};snap.src.push('صفحة تصميم الخلطة')}
+  if(raw){var d=JSON.parse(raw);snap.design=d.s||d;snap.designPi=d.pi||{};
+   var dd=snap.design||{};
+   snap.admixtures=[];
+   if(String(dd.useWRA)==='true'||dd.useWRA===true)snap.admixtures.push({kind:'WRA',name:dd.wraType||'',dose:(dd.wraPercent||dd.wraDosage||''),basis:(dd.wraPercent?'% من المواد الأسمنتية':'جرعة من الداتا شيت')});
+   if(String(dd.useHRWRA)==='true'||dd.useHRWRA===true)snap.admixtures.push({kind:'HRWRA',name:dd.hrwraType||'',dose:(dd.hrwraPercent||dd.hrwraDosage||''),basis:(dd.hrwraPercent?'% من المواد الأسمنتية':'جرعة من الداتا شيت')});
+   if(String(dd.useRetarder)==='true'||dd.useRetarder===true)snap.admixtures.push({kind:'Retarder',name:'',dose:(dd.retarderPercent||dd.retarderDosage||''),basis:'%'});
+   if(String(dd.useAccelerator)==='true'||dd.useAccelerator===true)snap.admixtures.push({kind:'Accelerator',name:'',dose:(dd.acceleratorPercent||dd.acceleratorDosage||''),basis:'%'});
+   snap.scm=((String(dd.useSCM)==='true'||dd.useSCM===true)?{type:dd.scmType||'',percent:dd.scmPercent||''}:null);
+   snap.src.push('صفحة تصميم الخلطة')}
  }catch(e){}
  try{
   var st=(window.CCk&&CCk.g)?CCk.g('cc-station'):localStorage.getItem('cc-station');
