@@ -41,7 +41,7 @@ td{padding:5px;border-bottom:1px solid var(--line);vertical-align:top}
 .btn.g{background:var(--gr)}.btn.s{background:#64748b}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .pill{background:#e2e8f0;color:#334155;border-radius:999px;padding:2px 9px;font-size:11px}
-</style></head><body><div class="wrap"><nav class="side" id="sd"></nav><main><div class="top"><h1>معايرة الخلطة</h1><div id="face" style="font-size:12px;background:var(--st-chip);border:1px solid var(--st-line);border-radius:999px;padding:3px 10px">معايرة من 0 خلطة</div></div><div class="tabs"><a href="mix.html">تصميم الخلطة ACI</a><a href="bs.html">تصميم الخلطة BS</a><a class="" href="mixengine.html">تصميم الخلطة الاقتصادي</a><a class="on" href="mixcalib.html">معايرة الخلطة</a></div><div id="engbody">
+</style><style>@media(max-width:560px){#ktab{font-size:11px;min-width:0!important;width:100%}#ktab th,#ktab td{padding:4px 3px;white-space:normal}#ktab td .val{font-size:11px}}</style></head><body><div class="wrap"><nav class="side" id="sd"></nav><main><div class="top"><h1>معايرة الخلطة</h1><div id="face" style="font-size:12px;background:var(--st-chip);border:1px solid var(--st-line);border-radius:999px;padding:3px 10px">معايرة من 0 خلطة</div></div><div class="tabs"><a href="mix.html">تصميم الخلطة ACI</a><a href="bs.html">تصميم الخلطة BS</a><a class="" href="mixengine.html">تصميم الخلطة الاقتصادي</a><a class="on" href="mixcalib.html">معايرة الخلطة</a></div><div id="engbody">
 
 <div class="card" id="sec1">
   <h2>1) خلطاتك اللي بتتعاير عليها</h2>
@@ -53,14 +53,14 @@ td{padding:5px;border-bottom:1px solid var(--line);vertical-align:top}
     <span class="pill" id="cnt">0 خلطة</span>
   </div>
   <div class="tw"><table id="mx"><thead><tr>
-    <th>التاريخ</th><th>أسمنت كجم/م³</th><th>رماد %</th><th>خبث %</th><th>سيليكا %</th><th>w/cm</th><th>جرعة الملدن</th><th>نوع الملدن</th><th>الهبوط مم</th><th>مقاومة 28 يوم MPa</th><th></th>
+    <th>التاريخ</th><th>أسمنت كجم/م³</th><th>رماد %</th><th>خبث %</th><th>سيليكا %</th><th>w/cm</th><th>جرعة الملدن</th><th>نوع الملدن</th><th>اسم المنتج</th><th>الهبوط مم</th><th>مقاومة 28 يوم MPa</th><th></th>
   </tr></thead><tbody></tbody></table></div>
-  <div class="note">المقاومة اللي بتدخلها هي اللي الكود بيتعلم منها. جرعة الملدن ونوعه والهبوط بيتسجلوا للمراجعة، مش داخلين في حساب معامل الكفاءة.</div>
+  <div class="note">المقاومة اللي بتدخلها هي اللي الكود بيتعلم منها. جرعة كل إضافة ونوعها داخلين في المعايرة كأثر على المقاومة (MPa لكل 1% جرعة)؛ الهبوط واسم المنتج للمراجعة والتصنيف.</div>
 </div>
 
 <div class="card" id="sec2">
   <h2>2) نتيجة المعايرة</h2>
-  <div class="sub">المعادلة: مقاومة 28 يوم = B + β0×(أسمنت ÷ ماء) + β1×(رماد ÷ ماء) + β2×(خبث ÷ ماء) + β3×(سيليكا ÷ ماء)، ومعامل الكفاءة = β للمادة ÷ β0 (نفس تعريف ACI 211.1-22 §9.4 صفحة 26: مقاومة ÷ وزن مادة أسمنتية).</div>
+  <div class="sub">المعادلة: مقاومة 28 يوم = B + β0×(أسمنت ÷ ماء) + β1×(رماد ÷ ماء) + β2×(خبث ÷ ماء) + β3×(سيليكا ÷ ماء) + β4×(جرعة الإضافة) لكل نوع إضافة، ومعامل الكفاءة = β للمادة ÷ β0 (نفس تعريف ACI 211.1-22 §9.4 صفحة 26: مقاومة ÷ وزن مادة أسمنتية).</div>
   <div id="learn"></div>
   <div class="tw"><table id="ktab"><thead><tr><th>المادة المعدنية</th><th>معامل الكفاءة k</th><th>عدد الخلطات اللي فيها المادة</th><th>الحالة</th></tr></thead><tbody></tbody></table></div>
   <div id="learnnote"></div>
@@ -127,7 +127,7 @@ function addRow(d){
  d=d||{};
  var tb=document.querySelector('#mx tbody');
  var tr=document.createElement('tr');
- var cols=[['date','date'],['cem','number'],['fa','number'],['sl','number'],['sf','number'],['wcm','number'],['dose','number'],['type','text'],['slump','number'],['f28','number']];
+ var cols=[['date','date'],['cem','number'],['fa','number'],['sl','number'],['sf','number'],['wcm','number'],['dose','number'],['type','text'],['name','text'],['slump','number'],['f28','number']];
  tr.innerHTML=cols.map(function(c){return '<td><input data-k="'+c[0]+'" type="'+c[1]+'" style="min-width:78px" value="'+(d[c[0]]==null?'':d[c[0]])+'"></td>'}).join('')+'<td><button class="btn s" style="padding:3px 8px" data-del="1">حذف</button></td>';
  tb.appendChild(tr);
 }
@@ -152,6 +152,9 @@ function solve(A,b){ // gaussian elimination
  }
  return M.map(function(r,i){return r[n]/r[i]});
 }
+function doseOf(d){var x=parseFloat(String(d.dose==null?'':d.dose).replace(',','.'));return (isFinite(x)&&x>0)?x:0}
+function akind(d){return String(d.type||'').toUpperCase().replace(/[^A-Z]/g,'')}
+var ADMLB={WRA:'ملدن عادي WRA',HRWRA:'ملدن عالي المدى HRWRA',RETARDER:'مؤخر شك',ACCELERATOR:'معجل شك',OTHER:'إضافات تانية'};
 function learn(){
  var data=readRows();
  document.getElementById('cnt').textContent=data.length+' خلطة';
@@ -163,8 +166,16 @@ function learn(){
   {n:'fa',f:function(d){return q(d).fa/q(d).w}},
   {n:'sl',f:function(d){return q(d).sl/q(d).w}},
   {n:'sf',f:function(d){return q(d).sf/q(d).w}},
-  {n:'dose',f:function(d){var x=parseFloat(String(d.dose||'').replace(',','.'));return isFinite(x)&&String(d.type||'')!==''?x:0}}
+  {n:'dose0',f:function(d){return 0}}
  ];
+ /* الإضافات: كل نوع إضافة (WRA / HRWRA / مؤخر / معجل) بياخد عمود جرعة لوحده لو عنده 3 صبات على الأقل،
+    والباقي بيتجمع في عمود واحد. المصدر: نوع الإضافة وجرعتها المحفوظة في نسخة تركيب الخلطة مع كل صبة. */
+ var kinds={};
+ data.forEach(function(d){var x=doseOf(d);if(!x)return;var k=akind(d);if(!k)return;(kinds[k]=kinds[k]||[]).push(d)});
+ var segKeys=Object.keys(kinds).filter(function(k){return kinds[k].length>=3});
+ segKeys.forEach(function(k){cand.push({n:'dose_'+k,k:k,f:function(d){return akind(d)===k?doseOf(d):0}})});
+ var left=data.filter(function(d){return doseOf(d)>0&&segKeys.indexOf(akind(d))<0});
+ if(left.length>=3)cand.push({n:'dose_other',k:'OTHER',f:function(d){return segKeys.indexOf(akind(d))<0?doseOf(d):0}});
  var cols=cand.filter(function(c){return data.filter(function(d){return Math.abs(c.f(d))>1e-9}).length>=3});
  if(data.length>=6&&cols.length>=1&&data.length>cols.length+1){
   var X=[],Y=[];
@@ -182,11 +193,12 @@ function learn(){
    r.kfa=idx.fa!=null?beta[idx.fa]/beta[1]:NaN;
    r.ksl=idx.sl!=null?beta[idx.sl]/beta[1]:NaN;
    r.ksf=idx.sf!=null?beta[idx.sf]/beta[1]:NaN;
-   r.adm={};
-   if(idx.dose!=null){['WRA','HRWRA'].forEach(function(t){
-    var n=data.filter(function(d){return String(d.type||'').toUpperCase().indexOf(t)>=0}).length;
-    if(n)r.adm[t]={perPct:beta[idx.dose]/beta[1],n:n};
-   })}
+   r.adm=[];
+   cand.forEach(function(c){
+    if(c.n.indexOf('dose_')!==0)return; var i=idx[c.n]; if(i==null)return;
+    var nn=data.filter(function(d){return Math.abs(c.f(d))>1e-9}).length;
+    r.adm.push({key:c.n,k:c.k,perPct:beta[i],n:nn});
+   });
    res=r;
   }
  }
@@ -210,8 +222,18 @@ function render(){
   var usable=r.ok&&r.n>=MINN&&x[1]>=0&&x[1]<=1.5;
   return '<tr><td>'+x[0]+'</td><td class="val">'+(r.ok?f(x[1],2):'—')+'</td><td>'+cnt+'</td><td>'+(r.ok?(usable?'<span style="color:#15803d;font-weight:700">مستخدم في المحرك</span>':'<span style="color:#b45309">للمراجعة فقط — المحرك بيستخدم k = 0</span>'):'<span class="mut">مش محسوب</span>')+'</td></tr>';
  }).join('');
- if(r.ok&&r.adm){Object.keys(r.adm).forEach(function(t){var a=r.adm[t];var tr=document.createElement('tr');tr.innerHTML='<td>'+t+' (جرعة الملدن)</td><td class="val">'+f(a.perPct,2)+' MPa لكل 1% جرعة</td><td>'+a.n+'</td><td>'+(r.n>=MINN?'<span style="color:#15803d;font-weight:700">مستخدم في المحرك</span>':'<span style="color:#b45309">للمراجعة فقط</span>')+'</td>';tb.appendChild(tr)})}
- document.getElementById('learnnote').innerHTML='<div class="note">معامل الكفاءة = مقاومة ÷ وزن مادة أسمنتية (ACI 211.1-22 §9.4 صفحة 26). القيمة اللي بتطلع من بياناتك هي اللي بتتحل محل الافتراض، ومصدرها صفوفك في الجدول فوق.</div>';
+ if(r.ok&&r.adm&&r.adm.length){
+  tb.innerHTML+='<tr><td colspan="4" style="background:#f1f5f9;font-weight:700">إضافة كيميائية: أثر الجرعة (MPa لكل 1% جرعة، نفس w/cm)</td></tr>';
+  tb.innerHTML+=r.adm.map(function(a){
+   var usable=r.n>=MINN&&a.n>=3&&isFinite(a.perPct)&&Math.abs(a.perPct)<=3;
+   return '<tr><td>'+(ADMLB[a.k]||a.k)+'</td><td class="val">'+(isFinite(a.perPct)?f(a.perPct,2)+' MPa لكل 1% جرعة':'—')+'</td><td>'+a.n+'</td><td>'+(usable?'<span style="color:#15803d;font-weight:700">مستخدم في المعايرة</span>':'<span style="color:#b45309">للمراجعة فقط: محتاج '+MINN+' صبة على الأقل</span>')+'</td></tr>';
+  }).join('');
+ }
+ var prods={};
+ readRows().forEach(function(d){var n=String(d.name||'').trim();if(!n||!doseOf(d))return;prods[n]=(prods[n]||0)+1});
+ var pl=Object.keys(prods).sort(function(a,b){return prods[b]-prods[a]});
+ document.getElementById('learnnote').innerHTML='<div class="note">معامل الكفاءة = مقاومة ÷ وزن مادة أسمنتية (ACI 211.1-22 §9.4 صفحة 26). القيمة اللي بتطلع من بياناتك هي اللي بتتحل محل الافتراض، ومصدرها صفوفك في الجدول فوق.</div>'
+  +(pl.length?('<div class="note">منتجات ظهرت في الصبات: '+pl.map(function(n){return n+' ('+prods[n]+' صبة)'}).join('، ')+'. المعامل لكل منتج بالاسم محتاج '+MINN+' صبة على نفس المنتج؛ لحد ما يتوفر، المعامل بيتحسب لنوع الإضافة.</div>'):'');
  var cmp=document.querySelector('#cmp tbody');
  if(r.ok){
   cmp.innerHTML=readRows().map(function(d){
@@ -322,7 +344,9 @@ window.applyCubes=function(c){
      var t=String(d.scmType||'');
      if(/(FA|fly)/i.test(t))fa=pct; else if(/(slag|GGBS)/i.test(t))sl=pct; else sf=pct;
     }
-    rows.push({date:p.date||'',cem:Math.round(cem*0.5933),fa:fa,sl:sl,sf:sf,wcm:wc,dose:(d.hrwraDosage||d.wraDosage||''),type:(d.useHRWRA?'HRWRA':(d.useWRA?'WRA':'')),slump:(d.slump||''),f28:''});
+    var typ=(d.useHRWRA?'HRWRA':(d.useWRA?'WRA':''));
+    var nm='';try{var ad=(p.mix&&p.mix.admixtures)||[];ad.forEach(function(a){if(String(a.kind||'').toUpperCase()===typ&&a.name)nm=a.name})}catch(e){}
+    rows.push({date:p.date||'',cem:Math.round(cem*0.5933),fa:fa,sl:sl,sf:sf,wcm:wc,dose:(d.hrwraDosage||d.wraDosage||''),type:typ,name:nm,slump:(d.slump||''),f28:''});
    });
    var cubes=null;try{var raw=(window.CCk&&CCk.g)?CCk.g('cc-c39'):localStorage.getItem('cc-c39');if(raw)cubes=JSON.parse(raw)}catch(e){}
    var byDate={};
