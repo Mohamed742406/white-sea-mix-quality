@@ -358,6 +358,8 @@ function gradingCalc(){
  return viol.length;
 }
 function optimize(){
+ var prevViol=gradingCalc();
+ var prevTxt=(document.getElementById('grdout').innerText||'').split('\n').slice(1,2).join(' ');
  var types=[document.getElementById('t1').value,document.getElementById('t2').value,document.getElementById('t3').value];
  var cs=document.getElementById('csize2').value, M=COARSEM[cs];
  function val(k,i){var e=document.querySelector('[data-g="'+k+'-'+i+'"]');if(!e||!e.value)return null;var x=parseFloat(String(e.value).replace(',','.'));return isFinite(x)?x:null}
@@ -398,7 +400,7 @@ function optimize(){
  if(types[2]!=='none')document.getElementById('q3').value=Math.round(best[2]);
  gradingCalc();
  var out=document.getElementById('grdout');
- out.innerHTML='<div class="ok"><b>النسب المقترحة:</b> مصدر 1 = '+Math.round(best[0])+'%، مصدر 2 = '+Math.round(best[1])+'%'+(types[2]!=='none'?('، مصدر 3 = '+Math.round(best[2])+'%'):'')+' — '+(minv===0?'كل المناخل داخل الحدود':'أقل عدد مخالفات ممكن: '+minv)+'. نسبة الرمل اتثبتت زي ما هي، والمحرك وزّع الباقي على الركام الخشن.</div>'+out.innerHTML;
+ out.innerHTML='<div class="ok"><b>النسب المقترحة:</b> مصدر 1 = '+Math.round(best[0])+'%، مصدر 2 = '+Math.round(best[1])+'%'+(types[2]!=='none'?('، مصدر 3 = '+Math.round(best[2])+'%'):'')+' — '+(minv===0?'كل المناخل داخل الحدود':'أقل عدد مخالفات ممكن: '+minv)+'. نسبة الرمل اتثبتت زي ما هي، والمحرك وزّع الباقي على الركام الخشن.'+(prevViol>0?('<br><b>ليه؟</b> النسب اللي كانت مكتوبة فيها '+prevViol+' منخل برّه الحدود ('+prevTxt+')، والمحرك جرّب التوزيعات كلها بمقدار 5% واختار أول واحد يعدّي كل المناخل.'):'')+'</div>'+out.innerHTML;
 }
 document.addEventListener('input',function(e){if(e.target.closest('#grd')||['q1','q2','q3'].indexOf(e.target.id)>=0)gradingCalc()});
 document.getElementById('opt').onclick=optimize;
