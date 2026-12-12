@@ -68,7 +68,24 @@ function admPick(k,types){
  var h='<div class="space-y-1">'+lab('المنتج','Product')+'<select class="input-engineering w-full text-xs" data-k="'+key+'">'+opts.map(function(o){
   return '<option value="'+o[0]+'"'+(String(S[key])===o[0]?' selected':'')+(o[2]?' disabled':'')+'>'+esc(o[1])+'</option>';
  }).join('')+'</select></div>';
- return head+h+admManage(k);
+ return head+h+admManage(k)+admLockBox();
+}
+function admLock(){
+ try{var st=JSON.parse((CCk.g('cc-station')||'null')||'{}');return (st.admLock&&st.admLock.productId)||''}catch(e){return ''}
+}
+function admLockSet(id){
+ var st={};try{st=JSON.parse((CCk.g('cc-station')||'null')||'{}')||{}}catch(e){st={}}
+ st.admLock={productId:id||'',at:Date.now()};
+ try{CCk.s('cc-station',JSON.stringify(st))}catch(e){}
+ render();
+}
+function admLockBox(){
+ var list=admProds(['A','D','F','G']).filter(function(p){return p.computationEnabled!==false});
+ var cur=admLock();
+ var opts='<option value="">بدون قفل</option>'+list.map(function(p){return '<option value="'+esc(p.id)+'"'+(p.id===cur?' selected':'')+'>'+esc(p.name)+'</option>'}).join('');
+ return '<div class="col-span-full rounded-xl border border-border/60 p-2"><div class="text-[10px] font-bold text-muted-foreground mb-1">المنتج المعتمد للمحطة (قفل مصدر الإضافة)</div>'
+  +'<select class="input-engineering w-full text-xs" data-adm-lock="1">'+opts+'</select>'
+  +'<div class="text-[10px] text-muted-foreground mt-1">'+(cur?'النظام ينبه لو الصبة استخدمت منتج مختلف.':'مفيش منتج معتمد — مفيش تنبيه.')+'</div></div>';
 }
 function admManage(k){
  var mine=admUserProds().filter(function(p){return k==='scm'?p.kind==='SCM':p.kind!=='SCM'});
@@ -212,6 +229,10 @@ function admDel(id){
  if(!confirm('حذف المنتج من القائمة؟'))return;
  ADMP.del(id).then(function(){admReload()});
 }
+document.addEventListener('change',function(e){
+ var t=e.target;
+ if(t&&t.getAttribute&&t.getAttribute('data-adm-lock')){admLockSet(t.value)}
+});
 document.addEventListener('click',function(e){
  var t=e.target;
  if(!t||!t.getAttribute)return;

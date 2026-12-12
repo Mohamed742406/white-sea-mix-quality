@@ -120,6 +120,15 @@ getPour().then(function(p){
       ['STRUCTURAL ELEMENT',esc(f.structure||p.element||'—')],['POUR DATE',fmtD(p.date)],
       ['SITE / PLANT',esc(p.site||(site&&site.name)||'—')],['CONCRETE TYPE / MIX',esc(f.mix||'—')],['POUR ID',rno],
       ['REQUIRED STRENGTH','fcu '+esc(f.spec28||st.minStrength||'—')+' MPa (project spec)'],['TECHNICIAN',techs],['WEATHER',esc(f.weather||(f.ambient?'Clear · '+f.ambient+'°C':'—'))]];
+    try{
+     var lock='';try{lock=(JSON.parse((CCk.g('cc-station')||'null')||'{}').admLock||{}).productId||''}catch(e){}
+     var used=(p.mix&&p.mix.admixtures||[]).map(function(a){return a.productName||a.name||''}).filter(Boolean);
+     if(lock||used.length){
+      var lockName=lock||'—';
+      var okk=!lock||used.some(function(u){return u===lock});
+      rows.push(['ADMIXTURE (APPROVED / USED)',(lock?esc(lock):'<span style="color:#b45309">no approved product</span>')+' / '+(used.length?esc(used.join('، ')):'<span style="color:#b45309">not recorded</span>')+(okk?'':' <b style="color:#b91c1c">· mismatch</b>')]);
+     }
+    }catch(e){}
     return '<div class="kv">'+rows.map(function(x){return '<div><div class="l">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>'}).join('')+'</div>';
    }
    /* summary counters */

@@ -165,7 +165,25 @@ function wirePhotos(){var f=document.getElementById('pq-phf');if(!f)return;f.onc
   var data=cv.toDataURL('image/jpeg',0.7);if(data.length>900000)return alert('الصورة كبيرة حتى بعد الضغط، جرب صورة أصغر.');
   PQ.createDoc(PQ.labPath()+'/pq_pours/'+PID+'/photos',null,{data:data,by:me.email,byName:me.name||me.email,at:Date.now()}).then(drawPhotos)};img.src=rd.result};rd.readAsDataURL(file)});f.value=''}}
 /* ---------- assemble ---------- */
-function draw(){var h=hHead()+hTrucks()+hPhotos();
+function admLockWarn(){
+ try{
+  var lock='';try{lock=(JSON.parse((CCk.g('cc-station')||'null')||'{}').admLock||{}).productId||''}catch(e){}
+  if(!lock)return '';
+  var used=((pour.mix&&pour.mix.admixtures)||[]).map(function(a){return {id:a.productId||'',name:a.productName||a.name||''}});
+  if(!used.length)return '';
+  var bad=used.filter(function(u){return u.id&&u.id!==lock});
+  if(!bad.length)return '<div class="pq-card" style="border-color:#15803d"><b style="color:#15803d">الإضافة مطابقة للمنتج المعتمد للمحطة.</b><div style="font-size:12px;color:#475569;margin-top:4px">المعتمد: '+esc(lock)+'</div></div>';
+  return '<div class="pq-card" style="border-color:#b91c1c;background:#fef2f2"><b style="color:#b91c1c">تنبيه: الصبة استخدمت منتج إضافة غير المعتمد للمحطة.</b><div style="font-size:12px;color:#475569;margin-top:4px">المعتمد: '+esc(lock)+' — المستخدم: '+esc(bad.map(function(u){return u.name||u.id}).join('، '))+'</div></div>';
+ }catch(e){return ''}
+}
+function draw(){var h=hHead()+admLockWarn()+hTrucks()+hPhotos();
+ if(pour)h+='<div class="pq-card"><h2>بيانات الجو وقت الصب</h2>'
+  +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">'
+  +'<label style="font-size:12px">حرارة الخلط °م<input id="pq-mixTemp" inputmode="decimal" style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:6px" value="'+esc((pour.env&&pour.env.mixTemp)||'')+'" '+(editable()?'':'disabled')+'></label>'
+  +'<label style="font-size:12px">حرارة الجو °م<input id="pq-airTemp" inputmode="decimal" style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:6px" value="'+esc((pour.env&&pour.env.airTemp)||'')+'" '+(editable()?'':'disabled')+'></label>'
+  +'<label style="font-size:12px">الرطوبة %<input id="pq-humidity" inputmode="decimal" style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:6px" value="'+esc((pour.env&&pour.env.humidity)||'')+'" '+(editable()?'':'disabled')+'></label>'
+  +'</div>'+(editable()?'<button class="pq-btn sm" id="pq-envsv" style="margin-top:6px">حفظ بيانات الجو</button>':'')
+  +'<div style="font-size:11px;color:#64748b;margin-top:6px">حرارة الخلط بتتقارن بحد الكود المصري 35 °م عند الخلط والصب (بند 2-3-1-6 ص 2-21).</div></div>';
  if(pour)h+='<div class="pq-card"><h2>ملاحظات</h2><textarea id="pq-rem" style="width:100%;min-height:60px;border:1px solid #cbd5e1;border-radius:8px;padding:8px;font:13px Cairo,system-ui" '+(editable()?'':'disabled')+'>'+esc(pour.remarks||'')+'</textarea>'+(editable()?'<button class="pq-btn sm" id="pq-remsv" style="margin-top:6px">حفظ الملاحظات</button>':'')+'</div>';
  root.innerHTML=h;wire()}
 function wire(){drawAges();
@@ -179,11 +197,22 @@ function wire(){drawAges();
  var sq=document.getElementById('pq-sendq');if(sq)sq.onclick=function(){if(!confirm('إغلاق الصبة؟ لن تتمكن من إضافة خلاطات بعد أن ينتهي جميع الفنيين.'))return;var dn=(pour.doneTechs||[]).concat([me.email]),all=(pour.techs||[]).every(function(t){return dn.indexOf(t)>=0});var np={doneTechs:dn};if(all){np.status='closed';np.closedAt=Date.now();np.closedBy=me.email}
   PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,np).then(function(){return PQ.audit('tech-done',pour.disp,(all?'اغلاق الصبة ':'انتهاء الفني من الصبة ')+pour.disp)}).then(function(){if(!all)return;var tx='الصبة '+pour.disp+' ('+pour.site+') أُغلقت وجاهزة للمراجعة';return PQ.notifyRole('quality','pour-review',tx,{ref:PID}).then(function(){return PQ.notifyRole('manager','pour-review',tx,{ref:PID})})}).then(reload)};
  var ro=document.getElementById('pq-reopen');if(ro)ro.onclick=function(){if(!confirm('إعادة فتح الصبة؟ سيتمكن الفنيون من الإضافة والتعديل مرة أخرى.'))return;PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,{status:'open',doneTechs:[],reopenedAt:Date.now(),reopenedBy:me.email}).then(function(){return PQ.audit('reopen-pour',pour.disp,'إعادة فتح الصبة '+pour.disp)}).then(reload)};
+ var es=document.getElementById('pq-envsv');
+ if(es)es.onclick=function(){
+  var env={mixTemp:document.getElementById('pq-mixTemp').value,airTemp:document.getElementById('pq-airTemp').value,humidity:document.getElementById('pq-humidity').value};
+  var np={env:env,updatedAt:Date.now()};
+  if(pour.mix){pour.mix.env=env;np.mix=pour.mix}
+  PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,np).then(function(){
+   try{CCk.s('cc-pour-env',JSON.stringify({pourId:PID,disp:pour.disp,date:pour.date,env:env,at:Date.now()}))}catch(e){}
+   alert('حُفظت بيانات الجو.')
+  },function(e){alert('فشل الحفظ: '+(e&&e.message||e))});
+ };
  var rs=document.getElementById('pq-remsv');if(rs)rs.onclick=function(){PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,{remarks:document.getElementById('pq-rem').value}).then(function(){alert('حُفظت.')})}}
 
 /* نسخة تركيب الخلطة مع كل صبة: تتحفظ لحظة تسجيل الصبة من تصميم الخلطة الحالي في المنصة + معدلات الخامات من صفحة المحطة. */
 function mixSnapshot(){
  var snap={at:Date.now(),atText:new Date().toLocaleString('ar-EG'),src:[]};
+ try{if(pour&&pour.env)snap.env={mixTemp:pour.env.mixTemp||'',airTemp:pour.env.airTemp||'',humidity:pour.env.humidity||''}}catch(e){}
  try{
   var raw=(window.CCk&&CCk.g)?CCk.g('cc-mix'):localStorage.getItem('cc-mix');
   if(raw){var d=JSON.parse(raw);snap.design=d.s||d;snap.designPi=d.pi||{};

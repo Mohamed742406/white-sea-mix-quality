@@ -49,6 +49,7 @@ td{padding:6px;border-bottom:1px solid var(--st-line)}
       <span>أقصى مقاس ركام</span><select id="nmsa"><option value="9.5">9.5 مم</option><option value="12.5">12.5 مم</option><option value="19" selected>19 مم</option><option value="25">25 مم</option><option value="37.5">37.5 مم</option></select>
       <span>المنتج (نشرة معتمدة أو منتجك)</span><select id="prod"></select>
       <span>سعر اللتر (ج.م)</span><input id="pprice" inputmode="decimal" placeholder="من إدخالك">
+      <span>وزن الوحدة الجاف المدكوك C29 (كجم/م³)</span><input id="pdrw" inputmode="decimal" placeholder="من إدخالك">
     </div>
     <div id="sug"></div>
   </div>
@@ -158,6 +159,31 @@ function poursCount(){
  }).catch(function(){var el2=document.getElementById('poursN'); if(el2)el2.innerHTML='<span class="src">محتاج تسجيل دخول</span>'});
 }
 
+/* معامل النعومة: من تحليل C136 المحفوظ (أو محسوب من نفس الأوزان)، ويدخل في جدول ACI 211.1-22 5.3.6 ص16 */
+function fmFromC136(c136){
+ if(!c136)return {v:NaN,src:'مفيش تحليل مناخل محفوظ'};
+ if(isFinite(n2(c136.fm))&&n2(c136.fm)>0)return {v:n2(c136.fm),src:'من تحليل C136 المحفوظ'};
+ var ds=c136.std&&c136.std[0];
+ if(!ds||!ds.cum)return {v:NaN,src:'مفيش تحليل مناخل محفوظ'};
+ var cum=ds.cum.map(function(x){return n2(x)}).map(function(x){return isFinite(x)?x:0});
+ var total=Math.max.apply(null,cum)||0; if(!total)return {v:NaN,src:'التحليل مفيهوش أوزان'};
+ var sum=0;cum.forEach(function(c,i){if(i<cum.length-1)sum+=c/total*100});
+ var v=Math.round((sum/100)*100)/100;
+ return {v:v,src:'محسوب من أوزان تحليل C136 المحفوظ'};
+}
+var T536={9.5:[0.50,0.48,0.46,0.44],12.5:[0.59,0.57,0.55,0.53],19:[0.66,0.64,0.62,0.60],25:[0.71,0.69,0.67,0.65],37.5:[0.75,0.73,0.71,0.69],50:[0.78,0.76,0.74,0.72]};
+var FMCOLS=[2.40,2.60,2.80,3.00];
+function b536(nmsa,fm){
+ var row=T536[nmsa]; if(!row||!isFinite(fm))return {b:NaN,how:''};
+ if(fm<=FMCOLS[0])return {b:row[0],how:'عمود FM = 2.40 (أقل من المدى)'};
+ if(fm>=FMCOLS[3])return {b:row[3],how:'عمود FM = 3.00 (أعلى من المدى)'};
+ for(var i=0;i<3;i++){if(fm>=FMCOLS[i]&&fm<=FMCOLS[i+1]){
+  var t=(fm-FMCOLS[i])/(FMCOLS[i+1]-FMCOLS[i]);
+  return {b:row[i]+t*(row[i+1]-row[i]),how:'بين عمودي FM '+FMCOLS[i]+' و'+FMCOLS[i+1]+' (استكمال خطي)'};
+ }}
+ return {b:NaN,how:''};
+}
+
 /* ===== رسم ===== */
 function render(){
  var fc=n2(document.getElementById('fc').value), slump=document.getElementById('slump').value, nmsa=document.getElementById('nmsa').value;
@@ -199,9 +225,19 @@ function render(){
  m.push(['نتايج مكعبات 28 يوم', nn?nn+' نتيجة':'مفيش', nn?('آخر تاريخ '+res[res.length-1].date):'']);
  m.push(['صبات المنصة', '<span id="poursN">بيتحسب…</span>', 'من Firestore (محتاج تسجيل دخول)']);
  m.push(['تحليل مناخل C136', c136?'محفوظ':'مفيش','']);
+ var fmv=fmFromC136(c136);
+ m.push(['معامل نعومة الرمل FM', (isFinite(fmv.v)?f(fmv.v,2):'مفيش مصدر'), esc(fmv.src)+(isFinite(fmv.v)?(fmv.v<2.3||fmv.v>3.1?' — <span class="warn">خارج 2.3–3.1 (ASTM C33 §6.2)</span>':' — داخل 2.3–3.1 (ASTM C33 §6.2)'):'')]);
+ var bv=b536(nmsa,fmv.v);
+ var drw=n2(document.getElementById('pdrw').value);
+ var coarseKg=(isFinite(bv.b)&&isFinite(drw)&&drw>0)?bv.b*drw:NaN;
+ m.push(['حجم الركام الخشن لكل م³ خرسانة', (isFinite(bv.b)?f(bv.b,3)+' م³':'محتاج FM'), isFinite(bv.b)?('ACI 211.1-22 جدول 5.3.6 ص 16 — '+esc(bv.how)):'من غير معامل نعومة مفيش عمود في الجدول']);
+ m.push(['وزن الركام الخشن', (isFinite(coarseKg)?f(coarseKg,0)+' كجم/م³':'محتاج وزن الوحدة C29'), isFinite(coarseKg)?('حجم الركام × <span class="warn">وزن الوحدة C29: إدخال من المستخدم</span>'):'خانة وزن الوحدة الجاف المدكوك فاضية — مفيش رقم مخمن']);
+ var pe=jget('cc-pour-env',null);
+ m.push(['بيانات الجو لآخر صبة', pe&&pe.env?((pe.env.mixTemp||'—')+' °م خلط / '+(pe.env.airTemp||'—')+' °م جو / '+(pe.env.humidity||'—')+' %'):'غير مسجلة', pe&&pe.env?('من الصبة '+esc(pe.disp||'')+' '+(pe.date||'')+(n2(pe.env.mixTemp)>35?' — <span class="warn">أعلى من 35 °م (الكود المصري بند 2-3-1-6 ص 2-21)</span>':' — داخل الحد (الكود المصري بند 2-3-1-6 ص 2-21)')):'تتسجل من شاشة الصب — مش مخمنة']);
  document.getElementById('mat').innerHTML='<table><thead><tr><th>المصدر</th><th>الموجود</th><th>ملاحظة</th></tr></thead><tbody>'
   +m.map(function(r){return '<tr><td>'+r[0]+'</td><td class="val">'+r[1]+'</td><td class="src">'+r[2]+'</td></tr>'}).join('')+'</tbody></table>'
-  +'<div class="note">اختبارات المواد بتتسجل من صفحات الاختبارات (C136/C39/…). الشاشة دي بتقرا المحفوظ بس ومش بتخترع قيم.</div>';
+  +'<div class="note">اختبارات المواد بتتسجل من صفحات الاختبارات (C136/C39/…). الشاشة دي بتقرا المحفوظ بس ومش بتخترع قيم.</div>'
+  +'<div class="note">معامل النعومة في ACI 211.1-22 بيستخدم في جدول 5.3.6 لتحديد حجم الركام الخشن (بند 4.3.5)، وجداول مية الخلط (5.3.3) بتتحدد بالهبوط وأقصى مقاس ركام مش بمعامل النعومة — فمفيش تعديل مية من عندنا.</div>';
 
  poursCount();
  /* 3) صبات + هامش */
@@ -257,7 +293,7 @@ function drawGrad(c136){
 }
 
 /* ===== تشغيل ===== */
-['fc','slump','nmsa','prod','pprice','pcem','pagg'].forEach(function(id){
+['fc','slump','nmsa','prod','pprice','pcem','pagg','pdrw'].forEach(function(id){
  var el=document.getElementById(id);if(el){el.addEventListener('input',render);el.addEventListener('change',render)}
 });
 Promise.all([loadCat(),loadUser()]).then(function(){fillProds()}).catch(function(){fillProds()});
