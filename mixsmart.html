@@ -1,0 +1,265 @@
+<!doctype html><html lang="ar" dir="rtl"><head><script src="assets/live-mode.js?v=wsm65"></script><script src="assets/wsm-theme.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>الاقتراح الذكي - White Sea Mix</title><style>
+html{--st-bg:#eef1f6;--st-txt:#1f2937;--st-side:#1e3a5f;--st-sideb:#1e3a5f;--st-sidemut:#9fb3cc;--st-sidelink:#dbe4f0;--st-sideon:rgba(255,255,255,.14);--st-sum:rgba(255,255,255,.10);--st-card:#fff;--st-line:#e2e8f0;--st-mut:#6b7280;--st-h:#1e3a5f;--st-th:#f1f5f9;--st-thc:#334155;--st-btnb:#1e3a5f;--st-btn:#fff;--st-btnc:#1e3a5f;--st-btnp:#1e3a5f;--st-chip:#e2e8f0;--st-chipc:#475569;--st-sh:0 1px 4px rgba(15,23,42,.06);--st-fld:#fff;--st-fldt:#1f2937;--st-fldb:#cbd5e1}
+html.dark{--st-bg:#1a2230;--st-txt:#e2e8f0;--st-side:#202a3a;--st-sideb:#334155;--st-sidemut:#94a3b8;--st-sidelink:#cbd5e1;--st-sideon:#2f3b52;--st-sum:#1b2434;--st-card:#243044;--st-line:#334155;--st-mut:#94a3b8;--st-h:#e2e8f0;--st-th:#3b82f6;--st-thc:#fff;--st-btnb:#3b82f6;--st-btn:rgba(59,130,246,.15);--st-btnc:#93c5fd;--st-btnp:#3b82f6;--st-chip:#1e293b;--st-chipc:#e2e8f0;--st-sh:none;--st-fld:#1e293b;--st-fldt:#e2e8f0;--st-fldb:#475569}
+
+*{box-sizing:border-box}body{margin:0;background:var(--st-bg);color:var(--st-txt);font-family:Cairo,system-ui,sans-serif}
+.wrap{display:flex;min-height:100vh}.side{width:190px;background:#1e3a5f;padding:14px 8px 40px;flex:none;box-sizing:border-box}
+.side b{display:block;font-size:15px;margin-bottom:2px}.side small{color:var(--st-sidemut);font-size:11px}.side a{display:block;padding:9px 10px;border-radius:8px;color:var(--st-sidelink);text-decoration:none;margin-top:4px;font-size:14px}.side a.on{background:var(--st-sideon);color:#fff;font-weight:700}.side h6{margin:14px 0 4px;color:var(--st-sidemut);font-size:11px}
+main{flex:1;padding:16px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}.top h1{font-size:20px;margin:0}
+.btn{border:1px solid var(--st-btnb);background:var(--st-btn);color:var(--st-btnc);border-radius:8px;padding:6px 14px;font:700 13px Cairo,system-ui;cursor:pointer;text-decoration:none}.btn.p{background:var(--st-btnp);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.card{background:var(--st-card);border:1px solid var(--st-line);border-radius:12px;padding:14px;box-shadow:var(--st-sh)}.card .n{font-size:26px;font-weight:800;margin-top:4px}.card small{color:var(--st-mut)}
+.cols{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}.card h3{margin:0 0 10px;font-size:14px;color:var(--st-h);border-bottom:1px solid var(--st-line);padding-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}th{background:var(--st-th);color:var(--st-thc);padding:6px;text-align:right}td{padding:6px;border-bottom:1px solid var(--st-line)}
+.chip{display:inline-block;background:var(--st-chip);border:1px solid var(--st-line);color:var(--st-chipc);border-radius:999px;padding:3px 10px;margin:2px;font-size:12px}
+@media(max-width:800px){.side{display:none}.cards{grid-template-columns:1fr 1fr}.cols{grid-template-columns:1fr}.tw table{min-width:520px}}
+</style><style>
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tabs a{padding:7px 14px;border:1px solid var(--st-line);border-radius:8px;color:var(--st-txt);text-decoration:none;font-size:13px;background:var(--st-card)}.tabs a.on{background:var(--st-btnp);color:#fff;border-color:var(--st-btnp)}.tabs a.off{opacity:.45}
+.tw{overflow-x:auto}.sm{font-size:11px;color:var(--st-mut)}.card+.card{margin-top:12px}
+td input,.set input{width:100%;min-width:70px;background:var(--st-fld);color:var(--st-fldt);border:1px solid var(--st-fldb);border-radius:6px;padding:5px 7px;font:13px Cairo,system-ui}
+.set{display:grid;grid-template-columns:1fr 160px;gap:6px 12px;align-items:center;max-width:560px}.set span{color:var(--st-txt);font-size:13px}.set i{font-style:normal;color:var(--st-mut);font-size:12px;margin-right:6px}
+.del{border:1px solid #ef4444;color:#fca5a5;background:transparent;border-radius:6px;padding:2px 8px;cursor:pointer;font:12px Cairo,system-ui}
+.empty{text-align:center;color:var(--st-mut);padding:14px}
+</style><style>
+.card{background:var(--st-card);border:1px solid var(--st-line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 4px;font-size:15px;color:var(--st-h)}
+.card .sub{font-size:11px;color:var(--st-mut);margin-bottom:10px}
+.row{display:grid;grid-template-columns:1fr 160px;gap:6px 12px;align-items:center;max-width:620px}
+.row span{font-size:13px}
+.row input,.row select{width:100%;background:var(--st-fld);color:var(--st-fldt);border:1px solid var(--st-fldb);border-radius:6px;padding:6px 8px;font:13px Cairo,system-ui}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{background:var(--st-th);color:var(--st-thc);padding:6px;text-align:right;font-weight:700}
+td{padding:6px;border-bottom:1px solid var(--st-line)}
+.val{font-weight:800;font-variant-numeric:tabular-nums}
+.src{font-size:10.5px;color:var(--st-mut)}
+.note{font-size:11px;color:var(--st-mut);margin-top:8px;line-height:1.7}
+.warn{color:#b45309;font-weight:700}
+.ok{color:#15803d;font-weight:700}
+.big{font-size:22px;font-weight:800}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}.row{grid-template-columns:1fr}.tw table{min-width:0}}
+.tw{overflow-x:auto}
+</style><script src="assets/adm-products.js"></script><script src="assets/pq.js"></script></head><body><div class="wrap"><nav class="side" id="sd"></nav><main><div class="top"><h1>الاقتراح الذكي</h1></div><div class="tabs"><a href="mix.html">تصميم الخلطة ACI</a><a href="bs.html">تصميم الخلطة BS</a><a href="mixengine.html">تصميم الخلطة الاقتصادي</a><a href="mixcalib.html">معايرة الخلطة</a><a class="on" href="mixsmart.html">الاقتراح الذكي</a></div><div id="engbody">
+<div class="card">
+  <h2>1) الاقتراح</h2>
+  <div class="sub">الاقتراح بيتبني من ثلاث حاجات: نشرة المنتج (المدى والجرعة) + اختبارات موادك + نتايج صباتك الحقيقية. كل رقم جانبيه مصدره.</div>
+  <div class="grid2">
+    <div class="row">
+      <span>المقاومة المطلوبة f'c (N/mm²)</span><input id="fc" inputmode="decimal" value="30">
+      <span>الهبوط</span><select id="slump"><option value="25-50">25–50 مم</option><option value="75-100" selected>75–100 مم</option><option value="150-175">150–175 مم</option><option value=">175">أكثر من 175 مم</option></select>
+      <span>أقصى مقاس ركام</span><select id="nmsa"><option value="9.5">9.5 مم</option><option value="12.5">12.5 مم</option><option value="19" selected>19 مم</option><option value="25">25 مم</option><option value="37.5">37.5 مم</option></select>
+      <span>المنتج (نشرة معتمدة أو منتجك)</span><select id="prod"></select>
+      <span>سعر اللتر (ج.م)</span><input id="pprice" inputmode="decimal" placeholder="من إدخالك">
+    </div>
+    <div id="sug"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2) من اختبارات موادك</h2>
+  <div class="sub">اللي النظام لقاه محفوظ فعلاً على الجهاز ده. مفيش أي رقم من عندنا.</div>
+  <div id="mat"></div>
+</div>
+
+<div class="card">
+  <h2>3) من صباتك الحقيقية وهامش الأمان</h2>
+  <div class="sub">المتوسط والانحراف المعياري محسوبين من نتايج 28 يوم المسجلة عندك، وهامش الأمان بقاعدة الكود المصري (جدول 2-30 ص 2-44، بند 2-4-2-2 ص 2-43).</div>
+  <div id="pours"></div>
+</div>
+
+<div class="card">
+  <h2>4) الأسعار وسعر المتر</h2>
+  <div class="sub">كل الأسعار من إدخالك. أي خانة فاضية = مفيش حساب تكلفة.</div>
+  <div class="grid2">
+    <div class="row">
+      <span>سعر الأسمنت (ج.م/طن)</span><input id="pcem" inputmode="decimal" placeholder="من إدخالك">
+      <span>سعر الركام (ج.م/طن)</span><input id="pagg" inputmode="decimal" placeholder="من إدخالك">
+    </div>
+    <div id="cost"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>5) منحنى التدرج</h2>
+  <div class="sub">من تحليل المناخل المحفوظ (ASTM C136). لو مفيش تحليل محفوظ، الشاشة هتقول كده.</div>
+  <div id="grad"></div>
+</div>
+
+</div></main></div><script src="assets/cckeys.js"></script><script src="assets/report-tpl.js"></script><script src="assets/report-live.js"></script><script src="assets/station-core.js"></script><script src="assets/waste.js"></script><script src="fbconfig.js"></script><script src="assets/qrcode.js"></script><script src="assets/ccver.js"></script><script src="assets/sync.js"></script><script src="assets/report-ui.js"></script><script src="assets/wsm-nav.js?v=wsm65"></script><script src="assets/nav.js"></script><script src="assets/tabbar.js"></script><script src="assets/i18n-ecp.js"></script><script src="assets/langbtn.js"></script><script>window.PQ_NOBTN=1</script><script src="assets/pq-i18n.js?v=wsm65"></script><script src="assets/pg-help.js?v=wsm65"></script><script>
+(function(){
+/* ===== أدوات ===== */
+function n2(v){v=String(v==null?'':v).replace(/[٠-٩]/g,function(c){return c.charCodeAt(0)-1632}).replace(',','.').trim();var x=parseFloat(v);return isFinite(x)?x:NaN}
+function f(x,d){return isNaN(x)?'—':(Math.round(x*Math.pow(10,d||0))/Math.pow(10,d||0)).toLocaleString('en-US')}
+function esc(x){return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
+function jget(k,d){try{var v=JSON.parse((window.CCk?CCk.g(k):localStorage.getItem(k))||'null');return v==null?d:v}catch(e){return d}}
+
+/* ===== مراجع الأرقام ===== */
+var PSI=145.038;
+var WC=[[7000,0.34],[6000,0.41],[5000,0.48],[4000,0.57],[3000,0.68],[2000,0.82]]; /* ACI 211.1-22 جدول 5.3.4 ص16 */
+var WAT={'25-50':{9.5:208,12.5:199,19:187,25:178,37.5:163,50:154},
+         '75-100':{9.5:228,12.5:217,19:202,25:193,37.5:178,50:169},
+         '150-175':{9.5:243,12.5:228,19:214,25:202,37.5:187,50:178},
+         '>175':{9.5:255,12.5:243,19:228,25:216,37.5:202,50:193}}; /* ACI 211.1-22 جدول 5.3.3 ص15 */
+var RED={A:5,D:5,F:12,G:12}; /* ACI 211.1-22 جدول 5.3.3.1 ص15 */
+
+var CAT=null, USER=[], SEL=null;
+
+/* ===== بيانات ===== */
+function loadCat(){
+ return fetch('assets/admixtures-data.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){CAT=d}).catch(function(){CAT=null});
+}
+function loadUser(){
+ return (window.ADMP?ADMP.list():Promise.resolve([])).then(function(a){USER=a||[]}).catch(function(){USER=[]});
+}
+function allProds(){
+ var out=(CAT&&CAT.products?CAT.products.slice():[]).concat(USER||[]);
+ return out.filter(function(p){return p.engineRoute!=='supplementary_cementitious_material'});
+}
+function fillProds(){
+ var sel=document.getElementById('prod'); if(!sel)return;
+ var list=allProds();
+ sel.innerHTML=list.map(function(p){
+  var okk=(p.computationEnabled!==false);
+  var lab=p.name+' · '+(p.dosage?p.dosage.display:'')+(okk?'':' — المصدر ناقص (مفيش داتا شيت)');
+  return '<option value="'+esc(p.id)+'"'+(okk?'':' disabled')+'>'+esc(lab)+'</option>';
+ }).join('')||'<option value="">مفيش منتجات</option>';
+ var first=list.filter(function(p){return p.computationEnabled!==false})[0];
+ SEL=first||null;
+ if(first)sel.value=first.id;
+ render();
+}
+function prodById(id){var out=null;allProds().forEach(function(p){if(p.id===id)out=p});return out}
+
+/* ===== حساب ===== */
+function fcrAci(fc){var f=fc*PSI;return f<=5000?f+1200:1.1*f+700} /* ACI 211.1-22 جدول 4.7.4.1 و4.7.4.4 ص10 */
+function wcmAci(fcrPsi){for(var i=WC.length-1;i>=0;i--){if(WC[i][0]>=fcrPsi)return WC[i][1]}return null}
+function stdev(a){if(a.length<2)return NaN;var m=a.reduce(function(x,y){return x+y},0)/a.length;var s=0;a.forEach(function(v){s+=Math.pow(v-m,2)});return Math.sqrt(s/(a.length-1))}
+function results28(){
+ var st=jget('cc-c39',{rows:[]}); var out=[];
+ (st.rows||[]).forEach(function(r){
+  var load=n2(r.load),dia=n2(r.dia)||150,age=parseInt(String(r.age||''),10);
+  if(!isFinite(load)||load<=0||age!==28)return;
+  out.push({date:String(r.date||''),pour:String(r.pour||''),mpa:load*1000/(Math.PI/4*Math.pow(dia,2))});
+ });
+ return out;
+}
+function margin(fc,S,nn){
+ if(!(fc>0))return null;
+ if(nn>=40&&S>0){var M=Math.max(1.64*S,fc<20?5.5:fc<40?6:6.5);
+  return {M:M,fm:fc+M,rule:'n = '+nn+' (40 أو أكثر)، S = '+f(S,2)+': M = 1.64 × S = '+f(1.64*S,2)+(1.64*S<(fc<20?5.5:fc<40?6:6.5)?' (أقل من الحد '+f(fc<20?5.5:fc<40?6:6.5,1)+')':''),kind:'data'}}
+ var M2=fc<20?8.5:fc<40?10:6+0.1*fc;
+ return {M:M2,fm:fc+M2,rule:'بدون 40 نتيجة: M = '+f(M2,2)+' ن/مم² (جدول 2-30)',kind:'nodata'};
+}
+
+function poursCount(){
+ var el=document.getElementById('poursN'); if(!el)return;
+ if(!(window.PQ&&PQ.listColl&&PQ.labPath)){el.innerHTML='<span class="src">محتاج تسجيل دخول</span>';return}
+ PQ.listColl(PQ.labPath()+'/pq_pours',200).then(function(l){
+  var el2=document.getElementById('poursN'); if(el2)el2.textContent=(l||[]).length+' صبة';
+ }).catch(function(){var el2=document.getElementById('poursN'); if(el2)el2.innerHTML='<span class="src">محتاج تسجيل دخول</span>'});
+}
+
+/* ===== رسم ===== */
+function render(){
+ var fc=n2(document.getElementById('fc').value), slump=document.getElementById('slump').value, nmsa=document.getElementById('nmsa').value;
+ var p=prodById(document.getElementById('prod').value)||SEL;
+ var price=n2(document.getElementById('pprice').value);
+ var res=results28(), nn=res.length, mean=nn?res.reduce(function(s,r){return s+r.mpa},0)/nn:NaN, S=stdev(res.map(function(r){return r.mpa}));
+
+ /* 1) الاقتراح */
+ var box=document.getElementById('sug');
+ if(!p){box.innerHTML='<div class="note">مفيش منتج قابل للاستخدام — ضيف منتجك بداتا شيت من شاشة تصميم الخلطة.</div>'}
+ else{
+  var astm=(p.astmC494Types||[])[0]||'', red=RED[astm];
+  var fcr=fcrAci(fc), wc=wcmAci(fcr), w0=WAT[slump]&&WAT[slump][nmsa];
+  var w=w0&&isFinite(red)?w0*(1-red/100):w0;
+  var cem=(wc&&w)?w/wc:NaN;
+  var dose=p.dosage?p.dosage.min:NaN;
+  var fcrMM=fcr/PSI;
+  var poursVal=nn?(f(mean,1)+' N/mm² مقابل '+f(fcrMM,1)):'مفيش نتايج';
+  var poursSrc=nn?(nn+' نتيجة 28 يوم - '+(mean>=fcrMM?'فوق المطلوب':'تحت المطلوب')):'سجّل نتايج مكعبات 28 يوم';
+  var admCost=(isFinite(price)&&isFinite(dose)&&isFinite(cem))?dose/100*cem*price:NaN;
+  box.innerHTML='<table><tbody>'
+   +'<tr><td>المنتج</td><td class="val">'+esc(p.name)+'</td><td class="src">'+(p.userAdded?'منتجك — داتا شيت مرفوعة':'كتالوج الإضافات')+'</td></tr>'
+   +'<tr><td>الجرعة المقترحة (أقل قيمة في المدى)</td><td class="val">'+f(dose,2)+' لتر/100 كجم</td><td class="src">نشرة المنتج: '+esc(p.dosage?p.dosage.display:'')+'</td></tr>'
+   +'<tr><td>تخفيض الماء</td><td class="val">'+(isFinite(red)?red+'%':'—')+'</td><td class="src">ACI 211.1-22 جدول 5.3.3.1 ص 15 حسب نوع ASTM '+(astm?'Type '+astm:'—')+'</td></tr>'
+   +'<tr><td>f\'cr</td><td class="val">'+f(fcr/PSI,1)+' N/mm² ('+f(fcr,0)+' psi)</td><td class="src">ACI 211.1-22 جدول 4.7.4.1 و4.7.4.4 ص 10</td></tr>'
+   +'<tr><td>w/cm</td><td class="val">'+(wc!=null?f(wc,2):'—')+'</td><td class="src">ACI 211.1-22 جدول 5.3.4 ص 16</td></tr>'
+   +'<tr><td>ماء الخلط</td><td class="val">'+(w0?f(w,0)+' كجم/م³':'—')+'</td><td class="src">ACI 211.1-22 جدول 5.3.3 ص 15 (هبوط '+slump+'، أقصى مقاس '+nmsa+' مم)'+(isFinite(red)?' بعد خصم '+red+'%':'')+'</td></tr>'
+   +'<tr><td>الأسمنت</td><td class="val">'+(isFinite(cem)?f(cem,0)+' كجم/م³':'—')+'</td><td class="src">ماء ÷ w/cm</td></tr>'
+   +'<tr><td>تكلفة الإضافة</td><td class="val">'+(isFinite(admCost)?f(admCost,2)+' ج.م/م³':'محتاجة سعر اللتر')+'</td><td class="src">الجرعة × سعرك</td></tr>'
+   +'<tr><td>من صباتك الحقيقية</td><td class="val">'+poursVal+'</td><td class="src">'+poursSrc+'</td></tr>'
+   +'</tbody></table>';
+  window.__sug={cem:cem,w:w,admCost:admCost,dose:dose,p:p};
+ }
+
+ /* 2) اختبارات المواد */
+ var c136=jget('cc-c136',null), raw=jget('cc-raw',null);
+ var m=[];
+ m.push(['نتايج مكعبات 28 يوم', nn?nn+' نتيجة':'مفيش', nn?('آخر تاريخ '+res[res.length-1].date):'']);
+ m.push(['صبات المنصة', '<span id="poursN">بيتحسب…</span>', 'من Firestore (محتاج تسجيل دخول)']);
+ m.push(['تحليل مناخل C136', c136?'محفوظ':'مفيش','']);
+ document.getElementById('mat').innerHTML='<table><thead><tr><th>المصدر</th><th>الموجود</th><th>ملاحظة</th></tr></thead><tbody>'
+  +m.map(function(r){return '<tr><td>'+r[0]+'</td><td class="val">'+r[1]+'</td><td class="src">'+r[2]+'</td></tr>'}).join('')+'</tbody></table>'
+  +'<div class="note">اختبارات المواد بتتسجل من صفحات الاختبارات (C136/C39/…). الشاشة دي بتقرا المحفوظ بس ومش بتخترع قيم.</div>';
+
+ poursCount();
+ /* 3) صبات + هامش */
+ var mg=margin(fc,S,nn);
+ document.getElementById('pours').innerHTML='<div class="grid2">'
+  +'<table><tbody>'
+  +'<tr><td>عدد نتايج 28 يوم</td><td class="val">'+nn+'</td></tr>'
+  +'<tr><td>متوسط المقاومة</td><td class="val">'+(nn?f(mean,1)+' N/mm²':'—')+'</td></tr>'
+  +'<tr><td>الانحراف المعياري S</td><td class="val">'+(isFinite(S)?f(S,2)+' N/mm²':'—')+'</td></tr>'
+  +'</tbody></table>'
+  +'<div>'+(mg?('<div class="big">'+f(mg.fm,1)+' N/mm²</div><div class="note">المتوسط المطلوب = f\'c + M<br>'+esc(mg.rule)+'<br><span class="src">'+ (mg.kind==='data'?'الكود المصري جدول 2-30 ص 2-44 (M = 1.64 × S)':'الكود المصري جدول 2-30 ص 2-44 — محتاج 40 نتيجة لاستخدام S بتاعك')+'</span></div>'):'<div class="note">أدخل f\'c الأول.</div>')
+  +'</div></div>';
+
+ /* 4) الأسعار */
+ var pcem=n2(document.getElementById('pcem').value), pagg=n2(document.getElementById('pagg').value);
+ var sg=window.__sug||{};
+ var costCem=(isFinite(pcem)&&isFinite(sg.cem))?sg.cem/1000*pcem:NaN;
+ var costAdm=isFinite(sg.admCost)?sg.admCost:NaN;
+ var total=(isFinite(costCem)||isFinite(costAdm))?((isFinite(costCem)?costCem:0)+(isFinite(costAdm)?costAdm:0)):NaN;
+ document.getElementById('cost').innerHTML='<table><tbody>'
+  +'<tr><td>تكلفة الأسمنت</td><td class="val">'+(isFinite(costCem)?f(costCem,2)+' ج.م/م³':'—')+'</td></tr>'
+  +'<tr><td>تكلفة الإضافة</td><td class="val">'+(isFinite(costAdm)?f(costAdm,2)+' ج.م/م³':'—')+'</td></tr>'
+  +'<tr><td><b>سعر المتر (أسمنت + إضافة)</b></td><td class="val">'+(isFinite(total)?f(total,2)+' ج.م/م³':'—')+'</td></tr>'
+  +'</tbody></table><div class="note">الركام والرمل محتاجين كمياتهم من تصميم الخلطة؛ لو أدخلت سعر الركام هنضيفه هنا في النسخة اللي بعدها.</div>';
+
+ /* 5) التدرج */
+ drawGrad(c136);
+}
+
+/* ===== منحنى التدرج من cc-c136 ===== */
+function drawGrad(c136){
+ var box=document.getElementById('grad');
+ var names=['3/8"','#4','#8','#16','#30','#50','#100','#200','Pan'];
+ var ds=c136&&c136.std&&c136.std[0];
+ if(!ds||!ds.cum||!ds.cum.filter(function(x){return String(x||'')!==''}).length){
+  box.innerHTML='<div class="note">مفيش تحليل مناخل محفوظ. سجّل تحليل C136 وارجع للشاشة دي.</div>';return;
+ }
+ var cum=ds.cum.map(function(x){return n2(x)}).map(function(x){return isFinite(x)?x:0});
+ var total=Math.max.apply(null,cum)||0;
+ if(!total){box.innerHTML='<div class="note">التحليل المحفوظ مفيهوش أوزان.</div>';return}
+ var pts=[];cum.forEach(function(c,i){var pass=100-(c/total*100);if(i<names.length)pts.push({x:i,y:pass,n:names[i]})});
+ var W=560,H=220,pad=34;
+ var path=pts.map(function(p,i){var X=pad+(W-2*pad)*(i/(names.length-1));var Y=H-pad-(H-2*pad)*(p.y/100);return (i?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1)}).join(' ');
+ var dots=pts.map(function(p,i){var X=pad+(W-2*pad)*(i/(names.length-1));var Y=H-pad-(H-2*pad)*(p.y/100);return '<circle cx="'+X.toFixed(1)+'" cy="'+Y.toFixed(1)+'" r="3.5" fill="#f59e0b"/>'}).join('');
+ var lbl=pts.map(function(p,i){var X=pad+(W-2*pad)*(i/(names.length-1));return '<text x="'+X.toFixed(1)+'" y="'+(H-8)+'" font-size="9" text-anchor="middle" fill="currentColor" fill-opacity=".65">'+p.n+'</text>'}).join('');
+ box.innerHTML='<div style="overflow-x:auto"><svg viewBox="0 0 '+W+' '+H+'" width="100%" height="220" style="direction:ltr">'
+  +'<line x1="'+pad+'" y1="'+(H-pad)+'" x2="'+(W-pad)+'" y2="'+(H-pad)+'" stroke="currentColor" stroke-opacity=".25"/>'
+  +'<line x1="'+pad+'" y1="'+pad+'" x2="'+pad+'" y2="'+(H-pad)+'" stroke="currentColor" stroke-opacity=".25"/>'
+  +'<text x="6" y="'+(pad+4)+'" font-size="9" fill="currentColor" fill-opacity=".6">100%</text>'
+  +'<text x="10" y="'+(H-pad)+'" font-size="9" fill="currentColor" fill-opacity=".6">0%</text>'
+  +'<path d="'+path+'" fill="none" stroke="#0ea5e9" stroke-width="2"/>'+dots+lbl+'</svg></div>'
+  +'<div class="note">النسبة المارّة من تحليل C136 المحفوظ — المصدر: صفحة تحليل المناخل.</div>';
+}
+
+/* ===== تشغيل ===== */
+['fc','slump','nmsa','prod','pprice','pcem','pagg'].forEach(function(id){
+ var el=document.getElementById(id);if(el){el.addEventListener('input',render);el.addEventListener('change',render)}
+});
+Promise.all([loadCat(),loadUser()]).then(function(){fillProds()}).catch(function(){fillProds()});
+window.smartRefresh=function(){Promise.all([loadCat(),loadUser()]).then(fillProds)};
+})();
+</script></body></html>
