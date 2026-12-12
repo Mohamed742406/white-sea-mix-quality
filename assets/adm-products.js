@@ -9,15 +9,23 @@ function mirror(){try{return JSON.parse((CCk.g(KEY)||'[]'))||[]}catch(e){return[
 function setMirror(a){try{CCk.s(KEY,JSON.stringify(a))}catch(e){}}
 function coll(){return (window.PQ&&PQ.labPath)?PQ.labPath()+'/pq_adm_products':null}
 function canCloud(){return !!(window.PQ&&PQ.listColl&&PQ.createDoc&&navigator.onLine)}
+function who(){
+ try{var u=window.PQ&&PQ.me&&PQ.me();if(u)return u.email||u.name||''}catch(e){}
+ try{return (JSON.parse((CCk.g('cc-mix')||'null')||'{}').who)||''}catch(e){}
+ return '';
+}
 function norm(r){
  var p={id:r.id||r._id||('u-'+Math.random().toString(36).slice(2,9)),name:r.name||'',kind:r.kind||'HRWRA',
   astm:(r.astm||''),scmType:(r.scmType||''),min:Number(r.min),max:Number(r.max),unit:r.unit||'litre',
-  tdsName:r.tdsName||'',tdsSize:r.tdsSize||0,tdsData:r.tdsData||'',userAdded:true,
+  tdsName:r.tdsName||'',tdsSize:r.tdsSize||0,tdsData:r.tdsData||'',
+  enteredBy:r.enteredBy||'',enteredAt:r.enteredAt||0,userAdded:true,
   group:'mix',engineRoute:(r.kind==='SCM'?'supplementary_cementitious_material':'ordinary_concrete_admixture')};
  p.astmC494Types=(p.astm||'').split(/[^A-Z]+/).filter(function(x){return x&&x.length<=1});
- p.computationEnabled=!!p.tdsData;
+ var hasRange=isFinite(p.min)&&isFinite(p.max)&&p.min>0&&p.max>=p.min;
+ p.source=p.tdsData?'datasheet':(hasRange?'user':'none');
+ p.computationEnabled=hasRange;
  p.dosage={min:p.min,max:p.max,inputUnit:p.unit,referenceBasis:'cement_kg',referenceAmount:100,
-  display:(p.min+' – '+p.max+(p.unit==='litre'?' لتر لكل 100 كجم مواد أسمنتية':'% من وزن المواد الأسمنتية'))};
+  display:(hasRange?(p.min+' – '+p.max+(p.unit==='litre'?' لتر لكل 100 كجم مواد أسمنتية':'% من وزن المواد الأسمنتية')):'بدون مدى')};
  return p;
 }
 function list(){
@@ -29,7 +37,8 @@ function list(){
 }
 function save(p){
  var rec={id:p.id,name:p.name,kind:p.kind,astm:p.astm,scmType:p.scmType||'',min:p.min,max:p.max,unit:p.unit,
-  tdsName:p.tdsName||'',tdsSize:p.tdsSize||0,tdsData:p.tdsData||'',updatedAt:Date.now(),userAdded:true};
+  tdsName:p.tdsName||'',tdsSize:p.tdsSize||0,tdsData:p.tdsData||'',updatedAt:Date.now(),userAdded:true,
+  enteredBy:p.enteredBy||who(),enteredAt:p.enteredAt||Date.now()};
  var m=mirror(),found=false;
  m=m.map(function(x){if(x.id===rec.id){found=true;return rec}return x});
  if(!found)m.push(rec);

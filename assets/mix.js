@@ -62,7 +62,7 @@ function admPick(k,types){
   +'<button type="button" data-adm-add="'+k+'" class="text-[10px] font-bold px-3 py-1.5 rounded-lg bg-primary text-primary-foreground">+ إضافة منتج</button></div>';
  if(!list.length)return head+'<div class="col-span-full text-[10px] text-yellow-500">مفيش منتجات بنوع ASTM C494 '+types.join(' / ')+' — ضيف منتجك أو أدخل يدوي.</div>';
  var opts=[['','— اختر منتج —']].concat(list.map(function(p){
-  var tail=p.userAdded?' · منتجك':(p.computationEnabled===false?' · المصدر ناقص (مفيش داتا شيت)':'');
+  var tail=p.userAdded?(p.source==='datasheet'?' · منتجك (داتا شيت)':' · منتجك (مدى من إدخالك)'):(p.computationEnabled===false?' · المصدر ناقص (مفيش داتا شيت)':'');
   return [p.id,p.name+' · '+admRangeText(p)+tail,p.computationEnabled===false];
  }));
  var h='<div class="space-y-1">'+lab('المنتج','Product')+'<select class="input-engineering w-full text-xs" data-k="'+key+'">'+opts.map(function(o){
@@ -75,7 +75,7 @@ function admManage(k){
  if(!mine.length)return '';
  return '<div class="col-span-full rounded-xl border border-border/60 p-2 space-y-1"><div class="text-[10px] font-bold text-muted-foreground">منتجاتك ('+mine.length+')</div>'
   +mine.map(function(p){
-   var st=p.computationEnabled?'<span class="text-emerald-500">داتا شيت مرفوعة — يدخل الحساب</span>':'<span class="text-yellow-500">مفيش داتا شيت — مش بيدخل الحساب</span>';
+   var st=p.computationEnabled?(p.source==='datasheet'?'<span class="text-emerald-500">داتا شيت مرفوعة — يدخل الحساب</span>':'<span class="text-yellow-500">المصدر: إدخال من المستخدم — يدخل الحساب (مسؤوليتك)</span>'):'<span class="text-yellow-500">مفيش مدى — مش بيدخل الحساب</span>';
    return '<div class="flex items-center gap-2 text-[11px]"><span class="font-bold">'+esc(p.name)+'</span><span class="text-muted-foreground">'+esc(admRangeText(p))+'</span><span class="mr-auto">'+st+'</span>'
     +'<button type="button" data-adm-edit="'+p.id+'" class="px-2 py-1 rounded border border-border">تعديل</button>'
     +'<button type="button" data-adm-del="'+p.id+'" class="px-2 py-1 rounded border border-destructive/40 text-destructive">حذف</button></div>';
@@ -84,7 +84,8 @@ function admManage(k){
 
 function admInfo(k){
  var p=admProdById(S[k+'ProductId']);if(!p)return '';
- if(p.computationEnabled===false)return '<div class="col-span-full text-[10px] text-yellow-500 leading-relaxed">'+esc(p.name)+' — مفيش داتا شيت مرفوعة، فالمصدر ناقص والمنتج مش بيدخل أي حساب (computationEnabled = false). ارفع الداتا شيت من «تعديل» عشان يبقى قابل للاستخدام.</div>';
+ if(p.computationEnabled===false)return '<div class="col-span-full text-[10px] text-yellow-500 leading-relaxed">'+esc(p.name)+' — مفيش مدى جرعة ولا داتا شيت، فالمنتج مش بيدخل أي حساب. حدد المدى أو ارفع الداتا شيت من «تعديل».</div>';
+ if(p.source==='user')return '<div class="col-span-full text-[10px] text-yellow-500 leading-relaxed">'+esc(p.name)+' — <b>المصدر: إدخال من المستخدم</b> ('+esc(p.enteredBy||'جهاز غير مسجل')+'، '+(p.enteredAt?new Date(p.enteredAt).toLocaleDateString('ar-EG'):'بدون تاريخ')+'). مفيش داتا شيت مرفوعة، فالرقم على مسؤوليتك ويلزم مراجعته قبل الاستخدام.</div>';
  var bits=[esc(p.name)+' — المدى: '+esc(admRangeText(p))];
  if(p.astmC494Types&&p.astmC494Types.length)bits.push('ASTM C494 '+esc(p.astmC494Types.join(' / ')));
  bits.push(p.userAdded?'منتجك — الداتا شيت مرفوعة':'من الكتالوج');
@@ -95,7 +96,7 @@ function num1(x){return (Math.round(x*100)/100).toLocaleString('en-US')}
 function admCost(k){
  var p=admProdById(S[k+'ProductId']), price=S[k+'UnitPrice']||0, dose=S[k+'Dosage']||0;
  if(!p)return '<div class="col-span-full text-[10px] text-muted-foreground">تكلفة الإضافة: اختر منتج الأول.</div>';
- if(p.computationEnabled===false)return '<div class="col-span-full text-[10px] text-yellow-500">تكلفة الإضافة: مش محسوبة — المنتج مصدره ناقص (مفيش داتا شيت).</div>';
+ if(p.computationEnabled===false)return '<div class="col-span-full text-[10px] text-yellow-500">تكلفة الإضافة: مش محسوبة — المنتج مالوش مدى جرعة.</div>';
  if(!(price>0)||!(dose>0))return '<div class="col-span-full text-[10px] text-muted-foreground">تكلفة الإضافة: محتاجة سعر اللتر (فارغ = مفيش حساب تكلفة).</div>';
  var per100=dose/1000*price;
  var r=(window.CCMIX&&CCMIX.results&&CCMIX.results.adm&&CCMIX.results.adm.r)||null;
@@ -116,7 +117,7 @@ function admPickSCM(){
   +'<button type="button" data-adm-add="scm" class="text-[10px] font-bold px-3 py-1.5 rounded-lg bg-primary text-primary-foreground">+ إضافة منتج</button></div>';
  if(!list.length)return head;
  var opts=[['','— اختر منتج —']].concat(list.map(function(p){
-  var tail=p.userAdded?' · منتجك':(p.computationEnabled===false?' · المصدر ناقص (مفيش داتا شيت)':'');
+  var tail=p.userAdded?(p.source==='datasheet'?' · منتجك (داتا شيت)':' · منتجك (مدى من إدخالك)'):(p.computationEnabled===false?' · المصدر ناقص (مفيش داتا شيت)':'');
   return [p.id,p.name+' · '+admRangeText(p)+tail,p.computationEnabled===false];
  }));
  var h='<div class="space-y-1">'+lab('المنتج المعدني','SCM product')+'<select class="input-engineering w-full text-xs" data-k="scmProductId">'+opts.map(function(o){

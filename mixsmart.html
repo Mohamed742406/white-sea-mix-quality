@@ -188,7 +188,8 @@ function render(){
    +'<tr><td>الأسمنت</td><td class="val">'+(isFinite(cem)?f(cem,0)+' كجم/م³':'—')+'</td><td class="src">ماء ÷ w/cm</td></tr>'
    +'<tr><td>تكلفة الإضافة</td><td class="val">'+(isFinite(admCost)?f(admCost,2)+' ج.م/م³':'محتاجة سعر اللتر')+'</td><td class="src">الجرعة × سعرك</td></tr>'
    +'<tr><td>من صباتك الحقيقية</td><td class="val">'+poursVal+'</td><td class="src">'+poursSrc+'</td></tr>'
-   +'</tbody></table>';
+   +'</tbody></table>'
+   +(p.source==='user'?'<div style="margin-top:8px;padding:8px 10px;border:1px solid #b45309;border-radius:8px;background:rgba(180,83,9,.08)" class="warn">الجرعة المقترحة مبنية على إدخال يدوي من المستخدم ('+esc(p.enteredBy||'جهاز غير مسجل')+') ومفيش داتا شيت مرفوعة — الرقم على مسؤوليتك ويلزم مراجعته قبل الاستخدام.</div>':'');
   window.__sug={cem:cem,w:w,admCost:admCost,dose:dose,p:p};
  }
 
