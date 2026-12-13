@@ -7,6 +7,7 @@ PQui.boot('الرئيسية',function(me){
  var h='';
  if(me.role==='technician'){
   h+='<div class="pq-card" style="background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:0"><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:17px">'+esc(me.name||me.email)+'</b><br><span class="pq-chip" style="background:rgba(255,255,255,.25);color:#fff">فني موقع</span></div><div style="width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800">'+esc((me.name||'?')[0])+'</div></div><div style="font-size:12px;margin-top:8px;opacity:.9">شاشة فني الموقع: يرى مواقعه المسندة فقط ويسجّل الصبّات</div></div>';
+  h+='<div id="pq-open"></div>';
   h+='<a class="pq-btn gr block" href="pq-pour.html" style="padding:16px;font-size:16px">+ تسجيل صبة جديدة</a>';
   h+='<h3 style="margin:14px 0 8px">مواقعي ('+((me.sites||[]).length)+')</h3><div id="pq-sites"></div>';
   h+='<h3 style="margin:14px 0 8px">آخر صبّاتي</h3><div id="pq-mine"></div>';
@@ -22,8 +23,13 @@ PQui.boot('الرئيسية',function(me){
  root.innerHTML=h;if(window.PQDemo)PQDemo.card(root,me);
  if(me.role==='sampler'){PQ.queryGroup('sets',null,500).then(function(ss){var t=PQ.today();var op=ss.filter(function(x){return x.stage!=='broken'&&x.stage!=='rejected'});document.getElementById('pq-sstats').innerHTML=[['كسر متأخر',op.filter(function(x){return x.due&&x.due<t}).length],['كسر اليوم',op.filter(function(x){return x.due===t}).length],['تحت المعالجة',ss.filter(function(x){return x.stage==='curing'}).length]].map(function(x){return '<div class="pq-stat"><div class="n">'+x[1]+'</div><div class="t">'+x[0]+'</div></div>'}).join('')}).catch(function(){});return}
  PQ.listColl(PQ.labPath()+'/pq_pours',500).then(function(ps){ps.sort(function(a,b){return(b.createdAt||0)-(a.createdAt||0)});
-  if(me.role==='technician'){var mine=ps.filter(function(p){return p.createdBy===me.email||(p.techs||[]).indexOf(me.email)>=0}).slice(0,6);
-   document.getElementById('pq-mine').innerHTML=mine.map(function(p){var st=p.status==='open'?'<span class="pq-chip y">بانتظار الاعتماد</span>':(p.status==='closed'?'<span class="pq-chip y">بانتظار الاعتماد</span>':'<span class="pq-chip g">✓ معتمدة</span>');
+  if(me.role==='technician'){var allMine=ps.filter(function(p){return p.createdBy===me.email||(p.techs||[]).indexOf(me.email)>=0});
+   var openBox=document.getElementById('pq-open');
+   if(openBox&&window.PQS){var op=PQS.openMine(ps,me.email);
+    openBox.innerHTML='<h3 style="margin:4px 0 8px">الصبة المفتوحة المسندة إليك ('+op.length+')</h3>'+(op.length?op.map(function(p){return PQS.card(p,me)}).join(''):'<div class="pq-note blue">لا توجد صبة مفتوحة مسندة إليك الآن. أول ما يسندك مدير المحطة على صبة تظهر هنا فورا بخطواتها.</div>');
+    PQS.wire(openBox,op,me,function(upd){if(upd&&op.indexOf(upd)<0)op.push(upd)})}
+   var mine=allMine.slice(0,6);
+   document.getElementById('pq-mine').innerHTML=mine.map(function(p){var st=p.status==='open'?'<span class="pq-chip g">جارية</span>':(p.status==='planned'?'<span class="pq-chip n">مخططة</span>':(p.status==='closed'?'<span class="pq-chip y">مغلقة - للمراجعة</span>':'<span class="pq-chip b">✓ معتمدة</span>'));
     return '<a href="pq-pour.html?id='+p._id+'" style="text-decoration:none;color:inherit"><div class="pq-rowcard"><div style="display:flex;justify-content:space-between"><b>'+esc(p.disp)+' — '+esc(p.site)+'</b>'+st+'</div><div class="pq-mut" style="margin-top:3px">'+esc((p.f&&p.f.structure)||'')+' · '+esc((p.f&&p.f.mix)||'')+' · '+(p.truckCount||0)+' خلاطة</div></div></a>'}).join('')||'<p class="pq-mut">لا توجد صبات بعد.</p>';
    var sitesBox=document.getElementById('pq-sites');
    PQ.listColl(PQ.labPath()+'/pq_sites',100).then(function(ss){var as={};ps.forEach(function(p){if((p.techs||[]).indexOf(me.email)>=0)as[p.site]=1});var my=ss.filter(function(s){return(me.sites||[]).indexOf(s.name)>=0||as[s.name]});

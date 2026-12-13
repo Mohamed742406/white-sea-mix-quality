@@ -176,7 +176,8 @@ function admLockWarn(){
   return '<div class="pq-card" style="border-color:#b91c1c;background:#fef2f2"><b style="color:#b91c1c">تنبيه: الصبة استخدمت منتج إضافة غير المعتمد للمحطة.</b><div style="font-size:12px;color:#475569;margin-top:4px">المعتمد: '+esc(lock)+' — المستخدم: '+esc(bad.map(function(u){return u.name||u.id}).join('، '))+'</div></div>';
  }catch(e){return ''}
 }
-function draw(){var h=hHead()+admLockWarn()+hTrucks()+hPhotos();
+function pqsCard(){if(!pour||!window.PQS)return '';return PQS.card(pour,me)}
+function draw(){var h=hHead()+pqsCard()+admLockWarn()+hTrucks()+hPhotos();
  if(pour)h+='<div class="pq-card"><h2>بيانات الجو وقت الصب</h2>'
   +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">'
   +'<label style="font-size:12px">حرارة الخلط °م<input id="pq-mixTemp" inputmode="decimal" style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:6px" value="'+esc((pour.env&&pour.env.mixTemp)||'')+'" '+(editable()?'':'disabled')+'></label>'
@@ -192,6 +193,7 @@ function wire(){drawAges();
  var ta=document.getElementById('pq-tadd');if(ta)ta.onclick=function(){truckForm(null)};
  var se=document.getElementById('pq-search');if(se)se.oninput=drawTList;
  drawTList();wirePhotos();drawPhotos();
+ if(pour&&window.PQS)PQS.wire(root,[pour],me,function(upd){if(!upd){reload();return}pour.steps=upd.steps||pour.steps;pour.lastStep=upd.lastStep||pour.lastStep;pour.techs=upd.techs||pour.techs;pour.techNames=upd.techNames||pour.techNames});
  var cl=document.getElementById('pq-close');if(cl)cl.onclick=function(){if(!confirm('إغلاق الصبة؟ لن يتمكن الفنيون من إضافة خلاطات بعدها (يمكنك أن تعيد فتحها).'))return;PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,{status:'closed',closedAt:Date.now(),closedBy:me.email}).then(function(){return PQ.audit('close-pour',pour.disp,'إنهاء الصبة '+pour.disp)}).then(reload)};
  var ap=document.getElementById('pq-approve');if(ap)ap.onclick=function(){PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,{status:'approved',approvedAt:Date.now(),approvedBy:me.email}).then(function(){return PQ.audit('approve-pour',pour.disp,'اعتماد الصبة '+pour.disp)}).then(reload)};
  var sq=document.getElementById('pq-sendq');if(sq)sq.onclick=function(){if(!confirm('إغلاق الصبة؟ لن تتمكن من إضافة خلاطات بعد أن ينتهي جميع الفنيين.'))return;var dn=(pour.doneTechs||[]).concat([me.email]),all=(pour.techs||[]).every(function(t){return dn.indexOf(t)>=0});var np={doneTechs:dn};if(all){np.status='closed';np.closedAt=Date.now();np.closedBy=me.email}
