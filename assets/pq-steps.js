@@ -91,7 +91,7 @@ function card(p,me,opt){opt=opt||{};if(!p)return'';
  if(!ro)h+='<div class="pqs-nf" data-nf><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
   +'<select class="pqs-sel"><option value="add">إضافة (مواد / معالجة)</option><option value="fault">عطل / توقف</option><option value="note">ملاحظة</option></select>'
   +'<input class="pqs-in pqs-in-w" placeholder="اكتب التفاصيل"><button type="button" class="pq-btn sm gr" data-act="notesave">حفظ</button><button type="button" class="pq-btn ghost sm" data-act="notecancel">إلغاء</button></div></div>';
- h+='<div class="pqs-trks" data-trk="'+esc(p._id||'')+'"><div class="pqs-trks-h"><b>هبوط الموقع وعدد المكعبات — لكل عربية</b>'
+ h+='<div class="pqs-trks" data-trk="'+esc(p._id||'')+'" data-ro="'+(ro?1:0)+'"><div class="pqs-trks-h"><b>خانات الموقع لكل عربية</b>'
   +((p.f&&(p.f.sMin||p.f.sMax))?'<span class="pq-mut">مدى المواصفة للهبوط: '+esc(p.f.sMin||'—')+' إلى '+esc(p.f.sMax||'—')+' مم (من مواصفات الصبة)</span>':'')+'</div>'
   +'<div class="pqs-trk-list"><span class="pq-mut">جاري التحميل…</span></div></div>';
  h+='<div class="pqs-log">'+rowsHtml(p)+'</div></div>';
@@ -101,14 +101,26 @@ function strip(p){var a=list(p);if(!a.length)return '<span class="pq-chip n">ل�
  var s=a[a.length-1],v=valHtml(s,p);
  return '<span class="pq-chip '+(s.k==='note'&&s.ty==='fault'?'r':'b')+'">'+esc(label(s.k))+' '+esc(PQ.fmtTime(s.at))+(v?' · '+v:'')+'</span>'}
 /* ---------- per-truck site slump + cube count, recorded on the truck itself ---------- */
+function trkFields(){
+ return [['temp','حرارة الموقع (°م)','number'],['slump','هبوط الموقع (مم)','number'],['cubes','عدد المكعبات','number'],
+  ['admixL','الإضافات (لتر)','number'],['stopMin','توقف (دقيقة)','number'],['stopReason','سبب التوقف','text'],['problems','مشاكل بالموقع','text']];
+}
+function trkMissing(t){
+ return trkFields().filter(function(f){var k=f[0]==='cubes'?'cubesTaken':(f[0]==='temp'?'temp':f[0]);
+  var v=t[k];return v===undefined||v===null||String(v).trim()===''}).map(function(f){return f[1].replace(/\s*\(.*\)$/,'')});
+}
 function trkRow(t,ro){
  var n=esc(t.no||''),plate=esc(t.plate||'');
- var sv=(t.slump==null?'':t.slump),cv=(t.cubesTaken==null?'':t.cubesTaken);
- var head='<div class="pqs-trk-h"><b>#'+n+(plate?' · '+plate:'')+'</b>'+(t.qty?'<span class="pq-mut">'+esc(t.qty)+' م³</span>':'')+'</div>';
- if(ro)return '<div class="pqs-trk" data-tr="'+n+'">'+head+'<div class="pqs-trk-v"><span>هبوط الموقع: <b>'+(sv===''?'—':esc(PQ.fmtNum(+sv))+' مم')+'</b></span><span>عدد المكعبات: <b>'+(cv===''?'—':esc(cv))+'</b></span></div></div>';
+ var miss=trkMissing(t);
+ var head='<div class="pqs-trk-h"><b>#'+n+(plate?' · '+plate:'')+'</b>'+(t.qty?'<span class="pq-mut">'+esc(t.qty)+' م³</span>':'')
+  +(miss.length?'<span class="pq-chip y">ناقص: '+esc(miss.join(' · '))+'</span>':'<span class="pq-chip g">مكتمل</span>')+'</div>';
+ if(ro)return '<div class="pqs-trk" data-tr="'+n+'">'+head+'<div class="pqs-trk-v">'+trkFields().map(function(f){
+  var k=f[0]==='cubes'?'cubesTaken':f[0];var v=t[k];
+  return '<span>'+esc(f[1].replace(/\s*\(.*\)$/,''))+': <b>'+(v===undefined||v===null||v===''?'—':esc(v))+'</b></span>'}).join('')+'</div></div>';
  return '<div class="pqs-trk" data-tr="'+n+'">'+head
-  +'<div class="pqs-trk-f"><label>هبوط الموقع (مم)<input class="pqs-in" data-f="slump" type="number" step="any" inputmode="decimal" value="'+esc(sv)+'"></label>'
-  +'<label>عدد المكعبات<input class="pqs-in" data-f="cubes" type="number" min="0" step="1" inputmode="numeric" value="'+esc(cv)+'"></label>'
+  +'<div class="pqs-trk-f">'+trkFields().map(function(f){
+    var k=f[0]==='cubes'?'cubesTaken':f[0];var v=t[k];
+    return '<label>'+esc(f[1])+'<input class="pqs-in" data-f="'+f[0]+'" type="'+f[2]+'"'+(f[2]==='number'?' step="any" inputmode="decimal" min="0"':'')+' value="'+esc(v==null?'':v)+'"></label>'}).join('')
   +'<button type="button" class="pq-btn sm gr" data-act="trksave">حفظ</button></div>'
   +'<div class="pqs-trk-s pq-mut"></div></div>';
 }
@@ -119,7 +131,7 @@ function loadTrucks(root){
   var base=p._path||(PQ.labPath()+'/pq_pours/'+pid);
   PQ.listColl(base+'/trucks',200).then(function(ts){
    ts=(ts||[]).sort(function(a,b){return(+a.no||0)-(+b.no||0)});
-   var ro=!isOpen(p);
+   var ro=box.getAttribute('data-ro')==='1';
    listEl.innerHTML=ts.length?ts.map(function(t){return trkRow(t,ro)}).join('')
     :'<span class="pq-mut">مفيش عربيات مسجلة للصبة دي لسه — سجّل العربية من فورم «إضافة خلاطة» فوق.</span>';
   },function(e){listEl.innerHTML='<span class="pq-mut">تعذر تحميل عربيات الصبة.</span>'});
@@ -153,14 +165,18 @@ function wire(root,pours,me,onSaved){
   if(act==='trksave'){
    var rowEl=b.closest('.pqs-trk');if(!rowEl)return;
    var tno=rowEl.getAttribute('data-tr');
-   var svEl=rowEl.querySelector('[data-f="slump"]'),cvEl=rowEl.querySelector('[data-f="cubes"]');
-   var sv=svEl?svEl.value.trim():'',cv=cvEl?cvEl.value.trim():'';
-   if(sv!==''&&!isFinite(num(sv)))return alert('اكتب رقم صحيح لهبوط الموقع.');
-   if(cv!==''&&(!isFinite(num(cv))||num(cv)<0))return alert('اكتب عدد صحيح للمكعبات.');
+   var vals={},bad=null;
+   [].forEach.call(rowEl.querySelectorAll('[data-f]'),function(i){
+    var k=i.getAttribute('data-f'),v=i.value.trim();
+    if(v!==''&&k!=='stopReason'&&k!=='problems'&&!isFinite(num(v)))bad=i.previousSibling?i.previousSibling.textContent:'';
+    if(k==='cubes')vals.cubesTaken=v;else vals[k]=v;
+   });
+   if(bad)return alert('اكتب رقم صحيح في: '+bad);
    var tpath=(p._path||(PQ.labPath()+'/pq_pours/'+pid))+'/trucks/'+tno;
+   vals.slumpBy=PQ.email();vals.slumpAt=Date.now();
    b.disabled=true;
-   PQ.patchDoc(tpath,{slump:sv,cubesTaken:cv,slumpBy:PQ.email(),slumpAt:Date.now()}).then(function(){
-    PQ.audit('truck-site',pid+'/'+tno,'هبوط الموقع '+(sv||'—')+' مم · مكعبات '+(cv||'—'));
+   PQ.patchDoc(tpath,vals).then(function(){
+    PQ.audit('truck-site',pid+'/'+tno,'خانات الموقع للخلاطة '+tno);
     rowEl.classList.add('saved');var sEl=rowEl.querySelector('.pqs-trk-s');
     if(sEl){sEl.textContent='اتحفظ '+PQ.fmtTime(Date.now());sEl.style.color='#15803d'}
     if(root.__pqs.onSaved)root.__pqs.onSaved(null);
