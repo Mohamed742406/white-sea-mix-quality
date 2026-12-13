@@ -12,6 +12,7 @@ function run(){var role='',xr=[],signed=false;
  try{var em=((JSON.parse(CCk.g('cc_fb_auth')||'{}')||{}).e||'').toLowerCase();signed=!!em;var c=JSON.parse((window.CCk?CCk.g('cc-pq-cache:me:'+em):localStorage.getItem('cc-pq-cache:me:'+em))||'null');role=c&&c.v&&c.v.role||'';xr=(c&&c.v&&Array.isArray(c.v.xroles))?c.v.xroles:[]}catch(e){}
  if(!signed)return;
  if(!role){if(!/[?&]embed=1/.test(location.search)){try{sessionStorage.setItem('pq-next',PAGE)}catch(e){}location.replace('pq-home.html')};return}
+ if(window.RP&&window.RP.allowed({role:role,xroles:xr},PAGE))return;
  if([role].concat(xr).some(function(r){return P[k][r]}))return;
  var emb=/[?&]embed=1/.test(location.search);
  document.body.innerHTML='<div style="font-family:Cairo,system-ui,sans-serif;direction:rtl;max-width:520px;margin:60px auto;background:#fff;border:1px solid #d7deea;border-radius:14px;padding:28px;text-align:center;color:#1e293b"><div style="font-size:40px">\ud83d\udd12</div><h2>هذه الصفحة غير متاحة لدورك</h2><p style="color:#64748b">دورك الحالي: <b>'+(RN[role]||role)+'</b>. هذه الصفحة لأدوار أخرى. إذا احتجت صلاحية فاطلبها من مدير المحطة.</p>'+(emb?'':'<a href="pq-home.html" style="display:inline-block;background:#1e3a5f;color:#fff;border-radius:8px;padding:9px 18px;text-decoration:none;font-weight:700">الرجوع للرئيسية</a>')+'</div>';

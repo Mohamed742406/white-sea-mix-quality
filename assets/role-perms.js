@@ -1,0 +1,60 @@
+/* Who sees which page. One decision function used by every gate in the system: the quality pages
+   (pq-ui.js), the station pages (nav.js), the design/lab pages (role-gate.js) and the role cache
+   (role-cache.js). The built-in matrix below is the default; the manager can override it per role and
+   per page from «صلاحيات الأدوار» in the settings, and the override is stored in
+   station_labs/{lab}/pq_meta/perms so it reaches every device. */
+(function(){
+if(window.RP)return;
+var KEY='cc-pq-cache:perms',TTL=60*1000;
+/* built-in matrix: page key -> roles that may open it */
+var P={all:1,
+ reg:{manager:1,quality:1,technician:1,dispatcher:1,operator:1},
+ sched:{manager:1,quality:1,technician:1},
+ trucks:{manager:1,quality:1,dispatcher:1,technician:1},
+ dash:{manager:1,quality:1},
+ mgr:{manager:1,quality:1},
+ brk:{manager:1,quality:1,sampler:1},
+ nsm:{manager:1,quality:1,technician:1,dispatcher:1,operator:1},
+ smp:{manager:1,quality:1,sampler:1},
+ load:{manager:1,quality:1,dispatcher:1,operator:1},
+ techp:{manager:1,quality:1,technician:1}};
+/* pages that have no menu entry of their own */
+var K={'mix.html':'dash','bs.html':'dash','stats.html':'dash','quality.html':'dash','cubes.html':'dash',
+ 'clients.html':'mgr','sync.html':'mgr','tech.html':'techp','stcubes.html':'smp','pq-samples.html':'smp',
+ 'pq-load.html':'load','pq-trucks.html':'trucks','pq-report.html':'mgr'};
+var ROLES=['manager','quality','dispatcher','technician','operator','sampler'];
+var RN={manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مشرف التوزيع',technician:'فني موقع',operator:'مشغل المحطة',sampler:'فني عينات'};
+function clean(h){return String(h||'').split('#')[0].split('?')[0]}
+function keyOf(href){href=clean(href);var k=null;
+ try{(window.WSM_NAV||[]).forEach(function(g){g.i.forEach(function(x){if(!k&&clean(x[1])===href)k=x[2]})})}catch(e){}
+ if(!k)k=K[href]||null;
+ if(!k&&/^[cd]\d+\.html$/.test(href))k='dash';
+ return k}
+function rs(me){return [me&&me.role].concat((me&&Array.isArray(me.xroles))?me.xroles:[]).filter(Boolean)}
+function builtin(me,href){var k=keyOf(href);if(!k||k==='all')return true;var t=P[k];if(!t)return true;
+ return rs(me).some(function(r){return !!t[r]})}
+function map(){try{var c=JSON.parse(CCk.g(KEY)||'null');return (c&&c.v&&typeof c.v==='object')?c.v:{}}catch(e){return{}}}
+/* the override wins when the manager set this page for one of the user's roles */
+function allowed(me,href,key){if(!me)return false;href=clean(href)||String(key||'');var m=map(),r=rs(me);
+ for(var i=0;i<r.length;i++){var row=m[r[i]];if(row&&Object.prototype.hasOwnProperty.call(row,href))return !!row[href]}
+ var k=key||keyOf(href);if(!k||k==='all')return true;var t=P[k];if(!t)return true;
+ return r.some(function(x){return !!t[x]})}
+function cache(m){try{CCk.s(KEY,JSON.stringify({t:Date.now(),v:m}))}catch(e){}}
+function load(force){var c=null;try{c=JSON.parse(CCk.g(KEY)||'null')}catch(e){}
+ if(!force&&c&&Date.now()-(c.t||0)<TTL)return Promise.resolve(c.v||{});
+ if(!window.PQ||!PQ.lab||!PQ.lab())return Promise.resolve(map());
+ return PQ.getDoc(PQ.labPath()+'/pq_meta/perms').then(function(d){
+  var m=(d&&d.map&&typeof d.map==='object')?d.map:{};cache(m);return m},function(){return map()})}
+function save(m,note){
+ return PQ.patchDoc(PQ.labPath()+'/pq_meta/perms',{map:m,updatedAt:Date.now(),updatedBy:PQ.email()})
+  .then(function(){cache(m);return PQ.audit('perms-save','perms',String(note||'').slice(0,120))})}
+/* the full page list the manager sees in the settings, taken from the menu plus the pages that have no entry */
+function pages(){
+ var out=[],seen={};
+ function add(label,href){href=clean(href);if(!href||href==='#'||seen[href])return;seen[href]=1;out.push({label:label,href:href})}
+ try{(window.WSM_NAV||[]).forEach(function(g){g.i.forEach(function(x){add(x[0],x[1])})})}catch(e){}
+ [['ورقة متابعة الفني','tech.html'],['مكعبات المحطة والتسليمات','stcubes.html'],['تقرير الصبة','pq-report.html'],
+  ['مكعبات المحطة (cubes)','cubes.html'],['تقرير الكسر','pq-break.html'],['صلاحيات الأدوار','pq-perms.html']].forEach(function(x){add(x[0],x[1])});
+ return out}
+window.RP={ROLES:ROLES,RN:RN,P:P,K:K,keyOf:keyOf,builtin:builtin,allowed:allowed,map:map,load:load,save:save,pages:pages,roles:rs};
+})();

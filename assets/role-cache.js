@@ -29,7 +29,7 @@ function key(){var k=null;
  if(!k)k=K[PAGE]||null;
  if(!k&&/^[cd]\d+\.html$/.test(PAGE))k='dash';
  return k}
-function allowed(me,k){if(!k||k==='all')return true;
+function allowed(me,k){if(window.RP)return RP.allowed(me,PAGE||k);if(!k||k==='all')return true;
  var rs=[me&&me.role].concat((me&&Array.isArray(me.xroles))?me.xroles:[]).filter(Boolean);
  if(!rs.length)return false;
  var t=P[k];if(!t)return true;
