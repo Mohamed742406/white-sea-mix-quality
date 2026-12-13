@@ -14,7 +14,7 @@ PQui.boot('التنبيهات',function(me){
   h+=today.map(function(s){return row(s,'اليوم','o')}).join('')+tm.map(function(s){return row(s,'غدا','b')}).join('')+later.slice(0,8).map(function(s){return row(s,'بعد '+Math.round((new Date(s.due)-new Date(t))/86400000)+' أيام','b')}).join('')+late.map(function(s){return row(s,'متأخر يوم','r')}).join('');
   if(!due.length)h+='<p class="pq-mut">لا مواعيد كسر قادمة.</p>';
   h+='</div>';
-  h+='<a class="pq-btn or block" href="pq-break.html" style="margin-bottom:12px">فتح شاشة إدخال النتائج</a>';
+  if(PQ.can('breakResults'))h+='<a class="pq-btn or block" href="pq-break.html" style="margin-bottom:12px">فتح شاشة إدخال النتائج</a>';
   h+='<div class="pq-card"><h2>الإشعارات</h2>'+(items.map(function(x){return '<div style="padding:9px 4px;border-bottom:1px solid var(--pq-line);'+(x.read?'':'background:#fffbeb;border-radius:8px')+'"><div style="font-size:13.5px">'+esc(x.text)+'</div><div class="pq-mut">'+PQ.fmtDate(x.at)+' '+PQ.fmtTime(x.at)+(x.read?'':' · <b>جديد</b>')+'</div></div>'}).join('')||'<p class="pq-mut">لا إشعارات.</p>')+'</div>';
   root.innerHTML=h;
   items.filter(function(x){return!x.read}).slice(0,30).forEach(function(x){PQ.patchDoc(x._path,{read:true}).catch(function(){})});

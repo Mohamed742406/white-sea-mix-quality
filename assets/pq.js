@@ -81,7 +81,7 @@ var PERM={
  consultLinks:{manager:1,quality:1},
  manageUsers:{manager:1,quality:'view'},
  reports:{manager:1,quality:1,technician:'own',consultant:'link'},
- truckBoard:{manager:1,quality:1,dispatcher:1,technician:'sitesView'},
+ truckBoard:{manager:1,quality:1,dispatcher:1},
  tripSummary:{manager:1,quality:1,dispatcher:1},
  deleteRec:{manager:1}};
 function can(p){var best=0;roles().forEach(function(r){var v=PERM[p]&&PERM[p][r];if(v===1)best=1;else if(v&&best!==1&&(!best||/^(view|sitesView|own)$/.test(best)))best=v});return best}

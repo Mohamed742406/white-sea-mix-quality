@@ -38,7 +38,7 @@ function renderDetail(){var box=document.getElementById('pq-detail');if(!box||!c
  var ts=box.querySelector('#pq-tsearch');if(ts)ts.oninput=function(){var v=ts.value.trim();var rows=box.querySelectorAll('#pq-tbody tr');[].forEach.call(rows,function(r){r.style.display=!v||r.textContent.indexOf(v)>=0?'':'none'})};
  if(trucks.length>60)h+='<div class="pq-mut">... الخلاطات من 20 إلى 1 فوق، بالترتيب</div>';
  h+='<div class="pq-mut" style="margin-top:6px">إجمالي حالي: '+trucks.length+' خلاطة · '+tot.toFixed(1)+' م³</div>';
- h+='<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><a class="pq-btn sm" href="pq-pour.html?id='+p._id+'">فتح الصبة</a><a class="pq-btn ghost sm" href="pq-report.html?id='+p._id+'" target="_blank">التقرير</a></div>';
+ h+='<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><a class="pq-btn sm" href="pq-pour.html?id='+p._id+'">فتح الصبة</a>'+(PQ.hasAny(['manager','quality'])?'<a class="pq-btn ghost sm" href="pq-report.html?id='+p._id+'" target="_blank">التقرير</a>':'')+'</div>';
  h+='<div class="pq-note" style="margin-top:10px"><b>كيف يعمل أكثر من فني على الصبة نفسها دون أن يمسح أحدهم عمل الآخر:</b><br>• كل خلاطة سجل مستقل يُحفظ تلقائيا بمجرد أن يضغط الفني حفظ (فليست الصبة كلها ملفا واحدا يُكتب فوقه).<br>• الترقيم التلقائي يأخذ الرقم التالي من السيرفر، فإذا أضاف اثنان في اللحظة نفسها يحصل كل منهما على رقم مختلف.<br>• كل فني يستطيع أن يعدل أو يحذف خلاطاته هو فقط قبل الاعتماد، والمدير يعدل الكل، وكل تعديل يُسجَّل باسمه ووقته.<br>• إذا انقطع الإنترنت تُحفظ الخلاطة على الجوال وتُرفع تلقائيا عند عودته.</div></div>';
  box.innerHTML=h;drawSteps()}
 /* live: the technician's steps land here in order, every 5 seconds, with the time of the last read */
