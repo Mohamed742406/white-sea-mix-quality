@@ -7,7 +7,7 @@ var K={'mix.html':'dash','bs.html':'dash','stats.html':'dash','quality.html':'da
 var k=K[PAGE];if(!k&&/^[cd]\d+\.html$/.test(PAGE))k='dash';
 if(!k||k==='all')return;
 var P={reg:{manager:1,quality:1,technician:1,dispatcher:1,operator:1},dash:{manager:1,quality:1},mgr:{manager:1,quality:1}};
-var RN={manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مراقب التوزيع',technician:'فني موقع',operator:'مشغل',sampler:'فني العينات'};
+var RN={manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مشرف التوزيع',technician:'فني موقع',operator:'مشغل',sampler:'فني العينات'};
 function run(){var role='',xr=[],signed=false;
  try{var em=((JSON.parse(CCk.g('cc_fb_auth')||'{}')||{}).e||'').toLowerCase();signed=!!em;var c=JSON.parse((window.CCk?CCk.g('cc-pq-cache:me:'+em):localStorage.getItem('cc-pq-cache:me:'+em))||'null');role=c&&c.v&&c.v.role||'';xr=(c&&c.v&&Array.isArray(c.v.xroles))?c.v.xroles:[]}catch(e){}
  if(!signed)return;

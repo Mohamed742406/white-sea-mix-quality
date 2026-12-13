@@ -86,7 +86,11 @@ function signed(){if(!CCVer.signedIn||!CCVer.signedIn())return Promise.reject(ne
 function getPour(){
  if(share){return PQ.getDocAnon('/pq_shares/'+share).then(function(sh){if(!sh||sh.revoked||sh.active===false)throw new Error('Link expired or revoked.');SH=sh;var want=params.get('id')||params.get('p');pid=(want&&((sh.pourIds||[]).indexOf(want)>=0||sh.pourId===want))?want:(sh.pourId||(sh.pourIds&&sh.pourIds[0]));return PQ.getDocAnon('/station_labs/'+encodeURIComponent(sh.lab)+'/pq_pours/'+pid)}).then(function(p){ANON=true;return p})}
  if(QLAB&&params.get('v')&&pid){return PQ.getDocAnon('/station_labs/'+encodeURIComponent(QLAB)+'/pq_pours/'+encodeURIComponent(pid)).then(function(p){ANON=true;return p})}
- return signed().then(function(){return PQ.getDoc(PQ.labPath()+'/pq_pours/'+pid)})}
+ return signed().then(function(){return PQ.getDoc(PQ.labPath()+'/pq_pours/'+pid)}).then(function(p){
+  /* the report is for the station manager, the quality manager and the technician on that pour
+     (the approved permission matrix: reports = manager, quality, technician own, consultant link) */
+  if(p&&!(PQ.hasAny(['manager','quality'])||(PQ.hasRole('technician')&&PQ.onPour(p))))throw new Error('التقرير متاح لمدير المحطة ومدير الجودة والفني المسند على هذه الصبة. لو محتاج التقرير عندك، اطلب من مدير الجودة يبعتلك رابط الاستشاري.');
+  return p})}
 getPour().then(function(p){
  if(!p)throw new Error('Pour not found.');if(ANON){var b=document.getElementById('bk');if(b)b.style.display='none'}
  var pp=p._path;var lp=pp.slice(0,pp.indexOf('/pq_pours'));
@@ -235,7 +239,8 @@ getPour().then(function(p){
    (function(){function drawQr(w){try{var boxes=rep.querySelectorAll('.rep-qr');if(boxes.length&&window.qrcode){var q=qrcode(0,'M');q.addData(w);q.make();var img=q.createImgTag(4,8);[].forEach.call(boxes,function(box){box.innerHTML=img;box.title='Scan to verify'})}}catch(e){}}var r=null;try{r=window.CCVer&&CCVer.wrap?CCVer.wrap(url):null}catch(e){}if(r&&typeof r.then==='function')r.then(drawQr).catch(function(){});else drawQr(url)})();
    }
    if(document.fonts&&document.fonts.ready&&document.fonts.ready.then){document.fonts.ready.then(buildAll).catch(buildAll)}else{buildAll()}
-  })})}).catch(function(e){rep.innerHTML='<div class="pq-note red" style="margin:20px">'+esc(e.message||e)+'</div>'});
+  })})}).catch(function(e){rep.innerHTML='<div class="pq-note red" style="margin:20px">'+esc(e.message||e)+'</div>';
+ [].forEach.call(document.querySelectorAll('.no-print'),function(x){x.style.display='none'})});
 })();
 </script>
 </body></html>

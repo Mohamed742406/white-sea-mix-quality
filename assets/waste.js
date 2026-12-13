@@ -136,7 +136,7 @@ document.addEventListener('click',function(e){var t=e.target;
  if(t.id==='add-w'){var id=uid();D.waste.push({id:id,date:today(),grade:'',qty:'',reason:'',note:''});save();$('f-a').value='';$('f-b').value='';render();var el=$('wt').querySelector('[data-id="'+id+'"] [data-f="qty"]');if(el)el.focus()}
  else if(t.id==='f-x'){$('f-a').value='';$('f-b').value='';render()}
  else if(t.dataset&&t.dataset.del){if(!confirm('حذف سجل الهالك؟'))return;D.waste=D.waste.filter(function(r){return r.id!==t.dataset.del});save();render()}});
-$('print').onclick=function(){var a=$('f-a').value,b=$('f-b').value,hasDemo=D.waste.concat(D.deliveries,D.production,D.materials).some(function(r){return r.demo});
+var _pr=$('print');if(_pr)_pr.onclick=function(){var a=$('f-a').value,b=$('f-b').value,hasDemo=D.waste.concat(D.deliveries,D.production,D.materials).some(function(r){return r.demo});
  CCSt.report({title:'Station: Waste, Cost and Capacity',name:'station_waste',key:'wc',demo:hasDemo,pages:function(R){
   var F=figures(),C=capRows(F),SG=D.settings,out=[];
   var first=R.sec(1,'Period')+R.kv([['From date',a||'All'],['To date',b||'All']],3)
@@ -154,4 +154,4 @@ $('print').onclick=function(){var a=$('f-a').value,b=$('f-b').value,hasDemo=D.wa
   cc.forEach(function(c,j){out.push(R.sec(1,j===0?'Plant capacity use':'Plant capacity use (continued)')+R.table(['Date','Production m3','Max capacity m3/day','Utilization %','Target m3/day','Difference from target'],c.length?c.map(function(r){return [E(r.d),String(r3(r.q)),isNaN(r.cap)?'':String(r2(r.cap)),r.util==null?'':String(r2(r.util)),isNaN(r.tg)?'':String(r2(r.tg)),r.diff==null?'':String(r2(r.diff))]}):[['-','','','','','']]))});
   return out}})};
 CCSt.bar(D,'cost',render);
-render()})();
+if($('wt')||$('wsum'))render()})();
