@@ -85,7 +85,15 @@ function cycle(why){if(!cfgS().on)return Promise.resolve();if(running){again=tru
    todo.forEach(function(b){chain=chain.then(function(){return doBucket(lab,me,b,L,state,remRev,blocked,conflicts,applyQ,audit).then(function(n){pushed+=n})})});
    return chain.then(function(){saveST(state);jset('cc_sync_conf',conflicts.slice(-200));if(conflicts.length>c0)conflictBanner(conflicts.length-c0);
     var writeAudit=audit.length?api('POST','/station_labs/'+encodeURIComponent(lab)+'/audit','',{fields:{at:{integerValue:String(Date.now())},by:{stringValue:email()},role:{stringValue:me.role},n:{integerValue:String(audit.length)},ops:{stringValue:JSON.stringify(audit.slice(0,60))}}}).then(function(r){cnt('w',1);return r}):Promise.resolve();
-    return writeAudit}).then(function(){setS({status:'ok',last:Date.now(),blocked:blocked,pending:applyQ.length?applyQ:null,msg:''});if(applyQ.length)tryApply(applyQ)})})
+    return writeAudit}).then(function(){
+    if(applyQ.length){
+     try{applyNow(applyQ);setS({status:'ok',last:Date.now(),blocked:blocked,pending:null,msg:''});
+      var rk='cc_sync_rl',rn=0;try{rn=+(sessionStorage.getItem(rk)||0)}catch(e){}
+      if(rn<3){try{sessionStorage.setItem(rk,String(rn+1))}catch(e){};try{location.reload()}catch(e){}}
+      return}
+     catch(e){}
+    }
+    setS({status:'ok',last:Date.now(),blocked:blocked,pending:null,msg:''})})})
  }).catch(function(e){var m=String(e&&e.message||e);ME=null;if(m==='busy'){again=true;return}if(m==='not signed in'||m==='not-configured'||m==='no-role'){setS({status:'off',err:m})}else setS({status:'error',err:m})}).then(function(){running=false;if(again){again=false;setTimeout(function(){cycle('again')},500)}});return P}
 function label(rec){return rec.no||rec.name||rec.code||rec.qty||rec.id||''}
 function doBucket(lab,me,b,L,state,remRev,blocked,conflicts,applyQ,audit){
@@ -124,6 +132,40 @@ function doBucket(lab,me,b,L,state,remRev,blocked,conflicts,applyQ,audit){
     /* items pulled in the same bucket but not applied yet: keep old base */
     applyQ.forEach(function(q){if(q.it.b===b){if(bi[q.it.id])nb.items[q.it.id]=bi[q.it.id];else delete nb.items[q.it.id]}});
     state.base[b]=nb;remRev[b]=rev;return 1})})})}
+/* ---------- سحب صريح ومباشر (pullAll) ----------
+   بيقرا بَكِتس السحابة ويكتب اللي فيها على المخزن المحلي قبل ما الصفحة ترسم. بيعتمد على سجل المزامنة (base)
+   عشان يعرف إيه اللي اتغير في السحابة من آخر مرة، فمش بيمسح حاجة محلية لمجرد إنها مش في السحابة. */
+function pullAll(){
+ if(!CCV()||!CCV().cfg().configured||!CCV().signedIn())return Promise.resolve({ok:false,reason:'auth',applied:0});
+ return whoAmI().then(function(me){
+  var lab=me.lab;if(!lab)return{ok:false,reason:'no-role',applied:0};
+  return api('GET',metaPath(lab)).then(function(mr){
+   var remRev={};if(mr.status===200){var fl=(mr.j.fields||{});Object.keys(fl).forEach(function(k){var v=sv(fl[k]);var i=v.indexOf('|');if(i>0)remRev[v.slice(0,i)]=v.slice(i+1)})}
+   var buckets=Object.keys(remRev);
+   if(!buckets.length)return{ok:true,applied:0};
+   return Promise.all(buckets.map(function(b){return api('GET',bPath(lab,b)).then(function(r){cnt('r',1);return{status:r.status,items:r.status===200?parseItems(r.j):{},ut:(r.j&&r.j.updateTime)||null}})})).then(function(rs){
+    var S=jget(SK,{}),state=ST();state.lab=lab;state.base=state.base||{};
+    var applied=0,deleted=0;
+    buckets.forEach(function(b,i){var R=rs[i];var bs=state.base[b]=state.base[b]||{rev:null,items:{}};
+     Object.keys(R.items).forEach(function(id){
+      var r=R.items[id];var rv=r.u+'|'+r.by;var known=bs.items[id];
+      if(r.d){ /* اتشال من السحابة: نشيله محليًا لو موجود */
+       if(known&&!known.dead){applyItem(S,{b:b,id:id},null);deleted++}
+       bs.items[id]={h:null,dead:true,rv:rv};return}
+      if(known&&!known.dead&&known.rv===rv)return; /* مفيش تغيير من السحابة */
+      var val=null;try{val=JSON.parse(r.j)}catch(e){return}
+      applyItem(S,{b:b,id:id},val);applied++;
+      bs.items[id]={h:hsh(r.j),dead:false,rv:rv};
+     });
+     bs.rev=remRev[b];
+    });
+    if(applied||deleted){S.at=Date.now();ORIG.call(localStorage,CCk.n(SK),JSON.stringify(S));saveST(state)}
+    else saveST(state);
+    return{ok:true,applied:applied,deleted:deleted}
+   });
+  });
+ }).catch(function(e){return{ok:false,reason:String(e&&e.message||e),applied:0}});
+}
 /* applying pulled items: only when the user is idle, then reload so every page re-reads fresh data */
 var lastInput=Date.now();['input','keydown','change','click'].forEach(function(ev){document.addEventListener(ev,function(){lastInput=Date.now()},true)});
 function idle(){var a=document.activeElement;var typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='button';return !typing&&Date.now()-lastInput>4000}
@@ -150,10 +192,17 @@ setInterval(function(){if(cfgS().on&&!document.hidden)cycle('poll')},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&cfgS().on)cycle('visible')});
 function enable(){var c=cfgS();c.on=true;jset('cc_sync',c);setS({status:'syncing'});return cycle('enable')}
 function disable(){var c=cfgS();c.on=false;c.off=1;jset('cc_sync',c);setS({status:'off',pending:null});var b=document.getElementById('cc-syncbn');if(b)b.remove()}
-window.CCSync={state:function(){return ST_},on:function(f){listeners.push(f)},cycle:function(){return cycle('manual')},enable:enable,disable:disable,api:api,email:email,counters:function(){return jget('cc_sync_cnt',{d:'',r:0,w:0})},conflicts:function(){return jget('cc_sync_conf',[])},clearConflicts:function(){jset('cc_sync_conf',[])},whoAmI:whoAmI,canWrite:canWrite,_items:items,_apply:applyItem,_hsh:hsh};
+window.CCSync={state:function(){return ST_},on:function(f){listeners.push(f)},cycle:function(){return cycle('manual')},pullAll:pullAll,enable:enable,disable:disable,api:api,email:email,counters:function(){return jget('cc_sync_cnt',{d:'',r:0,w:0})},conflicts:function(){return jget('cc_sync_conf',[])},clearConflicts:function(){jset('cc_sync_conf',[])},whoAmI:whoAmI,canWrite:canWrite,_items:items,_apply:applyItem,_hsh:hsh};
 function boot(){paintBadge();if((jget('cc_sync_cfwarn',0)||0)>0)conflictBanner(0);if(!cfgS().on)return;
- /* سحب فوري أول ما الصفحة تفتح: أي حاجة جاية من السحابة تتطبق قبل ما المستخدم يبدأ يكتب، والصفحة بتعيد الرسم بعدها */
- lastInput=0;
- setTimeout(function(){cycle('load').catch(function(){})},400)}
+ /* سحب فوري أول ما الصفحة تفتح: البيانات المشتركة تتحط في المخزن المحلي قبل الرسم، وبعدها الصفحة تعيد التحميل مرة */
+ setTimeout(function(){
+  pullAll().then(function(r){
+   if(r&&(r.applied||r.deleted)){
+    var rk='cc_sync_rl',n=0;try{n=+(sessionStorage.getItem(rk)||0)}catch(e){}
+    if(n<3){try{sessionStorage.setItem(rk,String(n+1))}catch(e){};try{location.reload();return}catch(e){}}
+   }
+   return cycle('load').catch(function(){});
+  }).catch(function(){try{cycle('load')}catch(e){}});
+ },400)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
