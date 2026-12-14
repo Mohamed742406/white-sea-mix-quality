@@ -26,9 +26,12 @@ function dayDeliveries(){return(D.deliveries||[]).filter(function(r){return r.da
 function pourQty(p){var q=num(p&&p.totalQty);return(q!=null&&q>0)?q:0}
 function poursOn(d){return (pours||[]).filter(function(p){return p&&p.date===d&&p.status!=='canceled'&&p.status!=='planned'})}
 function gradeIdForMix(mix){var g=(D.grades||[]).filter(function(x){return String(x.code||'').trim()===String(mix||'').trim()})[0];return g?g.id:''}
+/* الدرجة من الصبة: المعرّف المحفوظ مع الصبة (mixGrade) أولا، وبعده مطابقة كود الخلطة نصيا */
+function gradeOfPour(p){if(!p)return '';var gid=String(p.mixGrade||'').trim();if(gid){var g=gOf(gid);if(g)return g.id}
+ return gradeIdForMix((p.f&&p.f.mix)||'')}
 /* rows straight from the pours recorded on the platform (technician sheet / live board) */
 function pourRows(d){var by={};poursOn(d).forEach(function(p){var f=p.f||{};var q=pourQty(p);if(!q)return;var k=(f.client||'')+'|'+(p.site||'')+'|'+(f.mix||'');
- var s=by[k]=by[k]||{cn:f.client||'',pn:p.site||'',mix:f.mix||'',grade:gradeIdForMix(f.mix),q:0,n:0,note:(f.structure||''),src:'pour'};
+ var s=by[k]=by[k]||{cn:f.client||'',pn:p.site||'',mix:f.mix||'',grade:gradeOfPour(p),q:0,n:0,note:(f.structure||''),src:'pour'};
  s.q+=q;s.n++});
  return Object.keys(by).map(function(k){return by[k]})}
 function stationRows(d){var by={};
@@ -44,6 +47,14 @@ function monthTotals(){var ym=date.slice(0,7),m=0,all=0,days={};
  else{(D.deliveries||[]).forEach(function(r){if(r.status==='ملغي'||!r.date||r.date>date)return;var q=qty(r);all+=q;if(r.date.slice(0,7)===ym){m+=q;days[r.date]=1}});
   (D.production||[]).forEach(function(r){if(!r.date||r.date>date)return;var q=qty(r);all+=q;if(r.date.slice(0,7)===ym){m+=q;days[r.date]=1}})}
  var nd=Object.keys(days).length;return{month:m,all:all,avg:nd?m/nd:null,days:nd}}
+/* استهلاك الخامات: معدل الدرجة (أو المعدل الفعلي لليوم المسجل في صفحة المحطة) × الكمية */
+function consOf(gradeId,q){var g=gOf(gradeId),ov=overOf({date:date,grade:gradeId}),o={};(D.materials||[]).forEach(function(m){var rt=rate(g,m.id,ov);o[m.id]=(rt!=null&&isFinite(rt)?rt*q:null)});return o}
+function consTotals(rows){var t={};rows.forEach(function(r){var c=consOf(r.grade,r.q);Object.keys(c).forEach(function(k){if(c[k]!=null)t[k]=(t[k]||0)+c[k]})});return t}
+/* الصبات لكل درجة في اليوم: العدد والكمية، من صبات المنصة */
+function gradeRows(){var by={};poursOn(date).forEach(function(p){var f=p.f||{},gid=gradeOfPour(p),q=pourQty(p);var g=gOf(gid);
+ var k=gid||('x:'+String(f.mix||''));var s=by[k]=by[k]||{grade:gid,code:g?(g.code||''):(f.mix||''),desc:g?(g.desc||''):'',n:0,q:0};
+ s.n++;s.q+=q});
+ return Object.keys(by).map(function(k){return by[k]}).sort(function(a,b){return (b.q-a.q)||String(a.code).localeCompare(String(b.code))})}
 function matHeads(){return(D.materials||[]).map(function(m){return{id:m.id,name:m.name||'خامة',unit:m.unit||''}})}
 function overOf(r){var k=(r.date||'')+'|'+(r.grade||'');return(D.over||{})[k]||{}}
 function rate(g,mid,over){var o=over&&over[mid];if(o!==undefined&&o!=='')return num(o);return g?num((g.rates||{})[mid]):null}
@@ -57,11 +68,20 @@ function drawF21(){var M=matHeads();var h='<div class="pq-card"><h2>F21 جدول
 function drawF23(){var ents=(sched.entries||[]);var h=bar();
  h+='<div class="pq-card"><h2>F23 بيان أوامر التشغيل — '+date+'</h2><p class="pq-mut">يُبنى من «جدول التوزيع اليومي» (نفس الصبات المخططة). الكمية والخلطة من الصبة.</p><div class="pq-tw"><table class="pq-tbl"><thead><tr><th>#</th><th>العميل</th><th>الموقع</th><th>العنصر</th><th>الكمية م³</th><th>الخلطة</th><th>الوقت</th><th>الفنيين</th></tr></thead><tbody>'
  +(ents.map(function(e,i){var p=pours.filter(function(x){return x.disp===e.disp})[0]||{};var f=p.f||{};return '<tr><td>'+(i+1)+'</td><td>'+esc(f.client||'')+'</td><td>'+esc(e.site||'')+'</td><td>'+esc(e.element||'')+'</td><td>'+esc(p.plannedVol||p.totalQty||'')+'</td><td>'+esc(f.mix||'')+'</td><td>'+esc(e.time||'')+'</td><td>'+esc((e.techs||[]).map(function(t){return(e.techNames||{})[t]||t.split('@')[0]}).join('، '))+'</td></tr>'}).join('')||empty('لا صبات مخططة في هذا اليوم.'))+'</tbody></table></div></div>';return h}
-function drawF16(){var rows=f16rows(),tot=monthTotals(),M=matHeads();var dq=rows.reduce(function(a,r){return a+r.q},0);
+function drawF16(){var rows=f16rows(),tot=monthTotals(),M=matHeads();var dq=rows.reduce(function(a,r){return a+r.q},0);var cT=consTotals(rows);
  var stN=stationRows(date).length,prN=pourRows(date).length;
  var h=bar();h+='<div class="pq-card"><h2>F16 الإنتاج اليومي — '+date+'</h2><p class="pq-mut">'+(prN?'المصدر: الصبات المسجلة على المنصة (كمية كل صبة = مجموع خلاطاتها) — بتتحدث مع كل خلاطة.':'المصدر: تسليمات صفحة المحطة (مفيش صبات مسجلة على التاريخ ده).')+(prN&&stN?'<br><b>تنبيه:</b> فيه '+stN+' تسليمة مسجلة على صفحة المحطة في نفس اليوم ومش محسوبة هنا — الصبات هي المصدر، علشان الرقم ميتعدش مرتين.':'')+' معدلات الخامات من «الخلطات والمعدلات». الإجماليات (اليوم / الشهر / التراكمي / المتوسط) محسوبة.</p><div class="pq-tw"><table class="pq-tbl"><thead><tr><th>العميل</th><th>الموقع</th><th>الخلطة</th><th>الكمية م³</th>'+M.map(function(m){return '<th>'+esc(m.name)+'<br><small>إجمالي '+esc(m.unit)+'</small></th>'}).join('')+'</tr></thead><tbody>'
  +(rows.map(function(r){var g=gOf(r.grade);return '<tr><td>'+esc(r.cn||'')+'</td><td>'+esc(r.pn||'')+'</td><td>'+esc(r.mix||gCode(r.grade))+'</td><td><b>'+r2(r.q)+'</b></td>'+M.map(function(m){var rt=rate(g,m.id,overOf({date:date,grade:r.grade}));return '<td>'+(rt!=null?r2(rt*r.q):'')+'</td>'}).join('')+'</tr>'}).join('')||empty('مفيش صبات مسجلة على '+date+'. سجّل الصبة من «تسجيل صبة ورقة الفني» وهتظهر هنا فورا.'))
- +'<tr class="tot"><td colspan="3">إنتاج اليوم</td><td>'+r2(dq)+'</td><td colspan="'+M.length+'"></td></tr><tr class="tot"><td colspan="3">تراكمي الشهر</td><td>'+r2(tot.month)+'</td><td colspan="'+M.length+'"></td></tr><tr class="tot"><td colspan="3">التراكمي حتى تاريخه</td><td>'+r2(tot.all)+'</td><td colspan="'+M.length+'"></td></tr><tr class="tot"><td colspan="3">متوسط الإنتاج اليومي (الشهر)</td><td>'+r2(tot.avg)+'</td><td colspan="'+M.length+'"></td></tr></tbody></table></div></div>';return h}
+ +'<tr class="tot"><td colspan="3">إنتاج اليوم</td><td>'+r2(dq)+'</td>'+M.map(function(m){return '<td><b>'+(cT[m.id]!=null?r2(cT[m.id]):'')+'</b></td>'}).join('')+'</tr><tr class="tot"><td colspan="3">تراكمي الشهر</td><td>'+r2(tot.month)+'</td><td colspan="'+M.length+'"></td></tr><tr class="tot"><td colspan="3">التراكمي حتى تاريخه</td><td>'+r2(tot.all)+'</td><td colspan="'+M.length+'"></td></tr><tr class="tot"><td colspan="3">متوسط الإنتاج اليومي (الشهر)</td><td>'+r2(tot.avg)+'</td><td colspan="'+M.length+'"></td></tr></tbody></table></div>'+gradesCard(M)+'</div>';return h}
+/* كارت: عدد الصبات لكل درجة واستهلاك خاماتها اليوم (المسحوب من المخزون) */
+function gradesCard(M){var gs=gradeRows(),cT=consTotals(gs),nT=gs.reduce(function(a,g){return a+g.n},0),qT=gs.reduce(function(a,g){return a+g.q},0);
+ if(!gs.length)return '';
+ var miss=gs.filter(function(g){var gg=gOf(g.grade);return !gg||!Object.keys(gg.rates||{}).length});
+ var h='<div class="pq-card" style="margin-top:10px"><h2>الصبات لكل درجة واستهلاك خاماتها اليوم</h2><p class="pq-mut">عدد الصبات المسجلة لكل درجة، والمسحوب من كل خامة = معدل الدرجة × كمية صباتها (المعدلات من «الخلطات والمعدلات»).</p><div class="pq-tw"><table class="pq-tbl"><thead><tr><th>الدرجة</th><th>الوصف</th><th>عدد الصبات</th><th>إجمالي م³</th>'+M.map(function(m){return '<th>'+esc(m.name)+'<br><small>'+esc(m.unit||'')+' مسحوب</small></th>'}).join('')+'</tr></thead><tbody>'
+ +gs.map(function(g){var c=consOf(g.grade,g.q);return '<tr><td><b>'+esc(g.code||'—')+'</b></td><td>'+esc(g.desc||'')+'</td><td>'+g.n+'</td><td>'+r2(g.q)+'</td>'+M.map(function(m){return '<td>'+(c[m.id]!=null?r2(c[m.id]):'')+'</td>'}).join('')+'</tr>'}).join('')
+ +'<tr class="tot"><td colspan="2">إجمالي اليوم</td><td>'+nT+'</td><td>'+r2(qT)+'</td>'+M.map(function(m){return '<td><b>'+(cT[m.id]!=null?r2(cT[m.id]):'')+'</b></td>'}).join('')+'</tr></tbody></table></div>'
+ +(miss.length?'<div class="pq-mut" style="margin-top:6px">درجات بلا معدلات في «الخلطات والمعدلات»: '+esc(miss.map(function(g){return g.code||'—'}).join('، '))+' — خاماتها فاضية لحد ما تتعرّف معدلاتها.</div>':'')
+ +'</div>';return h}
 function drawF20(){var rows=rowsFor(date),M=matHeads();
  var h=bar();h+='<div class="pq-card"><h2>F20 سجل مراقبة الإنتاج — '+date+'</h2><p class="pq-mut">لكل تسليم: العميل، كود الخلطة، كميات الخامات للمتر (من معدلات الدرجة أو المعدل الفعلي لليوم). عدد المكعبات من عينات الصبة إذا موجودة.</p><div class="pq-tw"><table class="pq-tbl"><thead><tr><th>العميل</th><th>الموقع</th><th>الخلطة</th><th>م³</th>'+M.map(function(m){return '<th>'+esc(m.name)+'<br><small>'+esc(m.unit)+'/م³</small></th>'}).join('')+'<th>ملاحظات</th></tr></thead><tbody>'
  +(rows.map(function(r){var g=gOf(r.grade),ov=overOf({date:date,grade:r.grade});return '<tr><td>'+esc(r.cn||'')+'</td><td>'+esc(r.pn||'')+'</td><td>'+esc(r.mix||gCode(r.grade))+'</td><td>'+r2(r.q)+'</td>'+M.map(function(m){return '<td>'+r2(rate(g,m.id,ov))+'</td>'}).join('')+'<td>'+esc(r.note||'')+'</td></tr>'}).join('')||empty('مفيش صبات مسجلة على '+date+'.'))+'</tbody></table></div></div>';return h}
@@ -79,7 +99,8 @@ function print(){var M=matHeads();
  else if(tab==='F23'){var ents=sched.entries||[];paper('23','بيان أوامر التشغيل',['#','العميل','الموقع','العنصر','الكمية م³','الخلطة','الوقت','الفنيين'],ents.map(function(e,i){var p=pours.filter(function(x){return x.disp===e.disp})[0]||{};var f=p.f||{};return tr([i+1,f.client||'',e.site||'',e.element||'',p.plannedVol||p.totalQty||'',f.mix||'',e.time||'',(e.techs||[]).map(function(t){return(e.techNames||{})[t]||t.split('@')[0]}).join('، ')])}).join(''),'',['إعداد','مراجعة','اعتماد'],true)}
  else if(tab==='F16'){var rows=f16rows(),tot=monthTotals(),dq=rows.reduce(function(a,r){return a+r.q},0);var cols=M.length;
   var b=rows.map(function(r){var g=gOf(r.grade);return tr([r.cn||'',r.pn||'',r.mix||gCode(r.grade),r2(r.q)].concat(M.map(function(m){var rt=rate(g,m.id,overOf({date:date,grade:r.grade}));return rt!=null?r2(rt*r.q):''})))}).join('');
-  b+='<tr class="tot"><td colspan="3">إنتاج اليوم</td><td>'+r2(dq)+'</td><td colspan="'+cols+'"></td></tr><tr class="tot"><td colspan="3">تراكمي الشهر</td><td>'+r2(tot.month)+'</td><td colspan="'+cols+'"></td></tr><tr class="tot"><td colspan="3">التراكمي حتى تاريخه</td><td>'+r2(tot.all)+'</td><td colspan="'+cols+'"></td></tr><tr class="tot"><td colspan="3">متوسط الإنتاج اليومي</td><td>'+r2(tot.avg)+'</td><td colspan="'+cols+'"></td></tr>';
+  var cT=consTotals(rows);
+  b+='<tr class="tot"><td colspan="3">إنتاج اليوم</td><td>'+r2(dq)+'</td>'+M.map(function(m){return '<td>'+(cT[m.id]!=null?r2(cT[m.id]):'')+'</td>'}).join('')+'</tr><tr class="tot"><td colspan="3">تراكمي الشهر</td><td>'+r2(tot.month)+'</td><td colspan="'+cols+'"></td></tr><tr class="tot"><td colspan="3">التراكمي حتى تاريخه</td><td>'+r2(tot.all)+'</td><td colspan="'+cols+'"></td></tr><tr class="tot"><td colspan="3">متوسط الإنتاج اليومي</td><td>'+r2(tot.avg)+'</td><td colspan="'+cols+'"></td></tr>';
   paper('16','الإنتاج اليومي',['العميل','الموقع','الخلطة','م³'].concat(M.map(function(m){return esc(m.name)+' ('+esc(m.unit)+')'})),b,'',['إعداد','مراجعة','مدير التنفيذ'],true)}
  else if(tab==='F20'){var rows2=rowsFor(date);paper('20','سجل مراقبة الإنتاج',['العميل','الموقع','الخلطة','م³'].concat(M.map(function(m){return esc(m.name)+' ('+esc(m.unit)+'/م³)'}),['ملاحظات']),rows2.map(function(r){var g=gOf(r.grade),ov=overOf({date:date,grade:r.grade});return tr([r.cn||'',r.pn||'',r.mix||gCode(r.grade),r2(r.q)].concat(M.map(function(m){return r2(rate(g,m.id,ov))}),[r.note||'']))}).join(''),'',['مشغل المحطة','مسئول الوردية','مسئول مراقبة الجودة'],true)}
  else{var list=sets.filter(function(s){return s.stage==='broken'||(s.results&&s.results.length)}).sort(function(a,b){return(b.brokenAt||0)-(a.brokenAt||0)}).slice(0,60);
