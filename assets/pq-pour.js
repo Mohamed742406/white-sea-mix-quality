@@ -53,6 +53,9 @@ function previewCodes(){var box=document.getElementById('pq-codes');if(!box)retu
  box.innerHTML=out.length?'أكواد المكعبات (تلقائي): '+out.map(esc).join(' · '):''}
 /* ---------- trucks ---------- */
 function hTrucks(){if(!pour)return'';var ro=!editable();
+ if(!trucks.length)return '<div class="pq-card"><h2>خلاطات الصبة <span class="pq-chip b" style="direction:ltr">SMC-PR-08-F03</span></h2>'
+  +'<div class="pq-mut" style="margin:6px 0 10px">لسه مفيش عربيات مسجلة على الصبة دي. سجّل أول عربية، وبعدها يظهر هنا جدول الخلاطات والإجماليات والبحث.</div>'
+  +(ro?'':'<button class="pq-btn gr" id="pq-tadd">+ إضافة خلاطة</button>')+'</div>';
  var h='<div class="pq-card"><h2>خلاطات الصبة <span class="pq-chip b" style="direction:ltr">SMC-PR-08-F03</span></h2>';
  var tot=trucks.reduce(function(s,t){return s+(num(t.qty)||0)},0),smpl=sets.length;
  h+='<div class="pq-grid c3" style="margin-bottom:10px"><div class="pq-stat"><div class="n">'+trucks.length+'</div><div class="t">عدد الخلاطات</div></div><div class="pq-stat"><div class="n">'+tot.toFixed(1)+' م³</div><div class="t">إجمالي الكمية (تلقائي)</div></div><div class="pq-stat"><div class="n">'+smpl+'</div><div class="t">عينات مأخوذة</div></div></div>';
@@ -65,7 +68,10 @@ function truckCard(t){var stt=tStatus(t);var setsT=sets.filter(function(s){retur
  var cls=stt==='خارج'?'r':(stt==='ضمن'?'g':'n');
  var h='<div class="pq-rowcard" data-no="'+t.no+'"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b style="font-size:15px">#'+t.no+' · خلاطة '+esc(t.plate||'')+'</b>'+(t.driver?' <span class="pq-mut">'+esc(t.driver)+'</span>':'')+' ';
  if(setsT.length)h+='<span class="pq-chip b">'+setsT.length+' عينة</span>';else h+='<span class="pq-chip n">بدون عينة</span>';
- h+=' <span class="pq-chip '+cls+'">'+(stt==='—'?'—':stt+' الحدود')+'</span>'+(t.offline?'<span class="pq-chip y">لم ترفع</span>':'')+(function(){var m=[];if(!t.temp)m.push('حرارة');if(!t.slump)m.push('هبوط');if(!t.cubesTaken)m.push('مكعبات');if(!t.admixL)m.push('إضافات');if(!t.stopMin)m.push('توقفات');if(!t.problems)m.push('مشاكل');return m.length?'<span class="pq-chip y">ناقص: '+esc(m.join(' · '))+'</span>':''})()+'</div>';
+ h+=' <span class="pq-chip '+cls+'">'+(stt==='—'?'—':stt+' الحدود')+'</span>'+(t.offline?'<span class="pq-chip y">لم ترفع</span>':'')+(function(){var R2=me.role||'',isM=(R2==='manager'||R2==='quality'),m=[];
+  if(isM||R2==='technician'||R2==='operator'||R2==='dispatcher'){if(!t.arr)m.push('وصول');if(!t.start)m.push('بدء');if(!t.fin)m.push('انتهاء')}
+  if(isM){if(!t.temp)m.push('حرارة الموقع');if(!t.slump)m.push('هبوط الموقع');if(!t.cubesTaken)m.push('مكعبات');if(!t.stopMin)m.push('توقفات');if(!t.problems)m.push('مشاكل')}
+  return m.length?'<span class="pq-chip y">ناقص عند دورك: '+esc(m.join(' · '))+'</span>':''})()+'</div>';
  if(!t.offline&&editable()&&(PQ.hasAny(['manager','quality','dispatcher','operator'])||t.by===me.email))h+='<div><button class="pq-btn ghost sm" data-edit="'+t.no+'">E</button> <button class="pq-btn ghost sm" data-del="'+t.no+'" style="color:var(--pq-red);border-color:var(--pq-red)">X</button></div>';
  h+='<div><button class="pq-btn ghost sm" data-dn="'+t.no+'" title="SMC-PR-08-F24">إذن تسليم</button></div></div><div class="pq-mut" style="margin-top:4px">تحميل '+esc(t.load||'—')+' · وصول '+esc(t.arr||'—')+' · بدء الصب '+esc(t.start||'—')+' · انتهاء الصب '+esc(t.fin||'—')+(t.stopMin?' · توقف <b style="color:var(--pq-amber)">'+esc(t.stopMin)+' د'+(t.stopReason?' ('+esc(t.stopReason)+')':'')+'</b>':'')+'</div>';
  h+='<div style="font-size:13.5px;margin-top:3px">الكمية <b>'+esc(t.qty||'—')+' م³</b> · الحرارة <b>'+esc(t.temp||'—')+' °م</b>'+(t.tempPlant?' <span class="pq-mut">(محطة '+esc(t.tempPlant)+' · فرق '+((+t.temp)-(+t.tempPlant)>=0?'+':'')+((+t.temp)-(+t.tempPlant)).toFixed(0)+'°)</span>':'')+' · الهبوط <b>'+esc(t.slump||'—')+' مم</b>'+(t.cubesTaken?' · مكعبات الموقع <b>'+esc(t.cubesTaken)+'</b>':'')+(t.slumpPlant?' <span class="pq-mut">(محطة '+esc(t.slumpPlant)+' · فرق '+((+t.slump)-(+t.slumpPlant))+' مم)</span>':'')+'</div>';
@@ -86,45 +92,52 @@ function drawTList(){var box=document.getElementById('pq-tlist');if(!box)return;
 function truckForm(t){var isNew=!t;t=t||{};var wrap=document.createElement('div');wrap.className='pq-card';wrap.style.border='2px solid var(--pq-navy)';
  var ages=(st.ages&&st.ages.length?st.ages:[3,7,28]);
  var fromQr=(QRT&&!isNew&&String(t.no)===String(QRT));
- wrap.innerHTML='<h2>'+(isNew?'إضافة خلاطة':'تعديل خلاطة #'+(t.no||''))+'</h2>'
- +(fromQr?'<div class="pq-note" style="border:1.5px solid #16a34a;background:#f0fdf4;margin-bottom:8px"><b>اتحمّل من إخطار التسليم (مسح QR):</b> رقم السيارة '+esc(t.plate||'—')+' · الكمية '+esc(t.qty||'—')+' م³ · وقت التحميل / الخروج من المحطة '+esc(t.load||'—')+' · وقت الوصول للموقع '+esc(t.arr||'—')+' · حرارة المحطة '+esc(t.tempPlant||'—')+' °م · هبوط المحطة '+esc(t.slumpPlant||'—')+' مم.<br>كمّل خانات الموقع بس: بدء الصب، نهاية الصب، حرارة الموقع، هبوط الموقع، عدد المكعبات، الإضافات، التوقفات، المشاكل.</div>':'')
- +'<div class="pq-mut" style="font-size:12px;margin-bottom:6px">اللي بيكتبه الفني بنفسه: وقت الوصول للموقع، بدء الصب، وقت انتهاء الصب. الباقي (الهبوط، عدد المكعبات، الإضافات، التوقفات، المشاكل) اختياري — ومفيش خانة إجبارية تمنع الحفظ أو إغلاق الصبة، والمسح مش شرط: تقدر تسجل العربية بإيدك عادي.</div>'
- +'<div class="pq-grid c2">'
- +'<div class="pq-f"><label>رقم السيارة</label><input id="tf-plate" value="'+esc(t.plate||'')+'"></div>'
- +'<div class="pq-f"><label>اسم السائق</label><input id="tf-driver" list="dl-drivers" value="'+esc(t.driver||'')+'"></div>'
- +'<div class="pq-f"><label>الكمية (م³)</label><input id="tf-qty" type="number" step="any" value="'+esc(t.qty||'')+'"></div>'
- +'<div class="pq-f"><label>وقت التحميل</label><input id="tf-load" type="time" value="'+esc(t.load||'')+'"></div>'
- +'<div class="pq-f"><label>وقت الوصول</label><input id="tf-arr" type="time" value="'+esc(t.arr||'')+'"></div>'
- +'<div class="pq-f"><label>بدء الصب</label><input id="tf-start" type="time" value="'+esc(t.start||'')+'"></div>'
- +'<div class="pq-f"><label>وقت انتهاء الصب</label><input id="tf-fin" type="time" value="'+esc(t.fin||'')+'"></div>'
- +'<div class="pq-f"><label>حرارة المحطة (°م)</label><input id="tf-tempPlant" type="number" step="any" value="'+esc(t.tempPlant||'')+'"></div>'
- +'<div class="pq-f"><label>حرارة الوصول (°م)</label><input id="tf-temp" type="number" step="any" value="'+esc(t.temp||'')+'"></div>'
- +'<div class="pq-f"><label>هبوط المحطة (مم)</label><input id="tf-slumpPlant" type="number" step="any" value="'+esc(t.slumpPlant||'')+'"></div>'
- +'<div class="pq-f"><label>هبوط الموقع (مم)</label><input id="tf-slump" type="number" step="any" value="'+esc(t.slump||'')+'">'+((pour&&pour.f&&(pour.f.sMin||pour.f.sMax))?'<div class="pq-mut" style="font-size:11px">مدى المواصفة للهبوط: '+(pour.f.sMin||'—')+' إلى '+(pour.f.sMax||'—')+' مم (من مواصفات الصبة)</div>':'')+'</div>'
- +'<div class="pq-f"><label>عدد المكعبات التي أخذها الموقع (اختياري)</label><input id="tf-cubes" type="number" min="0" step="1" value="'+esc(t.cubesTaken||'')+'"></div>'
- +'<div class="pq-f"><label>توقف (دقيقة)</label><input id="tf-stopMin" type="number" step="any" value="'+esc(t.stopMin||'')+'"></div>'
- +'<div class="pq-f"><label>سبب التوقف</label><input id="tf-stopReason" value="'+esc(t.stopReason||'')+'"></div>'
- +'<div class="pq-f"><label>رفض الخلاطة؟</label><select id="tf-rejected"><option value="">لا</option><option value="1"'+(t.rejected?' selected':'')+'>مرفوضة</option></select></div>'
- +'<div class="pq-f"><label>سبب الرفض</label><input id="tf-rejectReason" value="'+esc(t.rejectReason||'')+'"></div>'
- +'<div class="pq-f"><label>إضافات باللتر (للخلاطة)</label><input id="tf-admixL" type="number" step="any" value="'+esc(t.admixL||'')+'"></div>'
- +'<div class="pq-f"><label>طريقة الصب</label><select id="tf-castMethod"><option value="">—</option>'+['مضخة','مزراب'].map(function(m){return '<option'+(t.castMethod===m?' selected':'')+'>'+m+'</option>'}).join('')+'</select></div>'
- +'<div class="pq-f"><label>مشغل المضخة</label><input id="tf-pumpOp" value="'+esc(t.pumpOp||'')+'"></div>'
- +'<div class="pq-f"><label>استخدام الهزاز</label><select id="tf-vibrator"><option value="">—</option>'+['تم','لم يتم','ليس بصورة جيدة'].map(function(m){return '<option'+(t.vibrator===m?' selected':'')+'>'+m+'</option>'}).join('')+'</select></div>'
- +'<div class="pq-f"><label>خرسانة مرتجعة (م³)</label><input id="tf-returnedM3" type="number" step="any" value="'+esc(t.returnedM3||'')+'"></div>'
- +'<div class="pq-f"><label>الهالك التقديري (م³)</label><input id="tf-wasteM3" type="number" step="any" value="'+esc(t.wasteM3||'')+'"></div>'
- +'<div class="pq-f"><label>مشاكل حدثت بالموقع</label><input id="tf-problems" value="'+esc(t.problems||'')+'"></div>'
- +'<div class="pq-f"><label>ملاحظات</label><input id="tf-note" value="'+esc(t.note||'')+'"></div></div>'
- +(isNew?'<div style="margin-top:10px;border:1.5px solid #c4b5fd;border-radius:10px;padding:10px"><label style="font-weight:800;font-size:13.5px">أُخذت من هذه الخلاطة عينة؟ <span class="pq-chip b" id="tf-swtch" style="cursor:pointer">لا</span></label><div id="tf-samp" style="display:none;margin-top:8px"><div style="display:flex;gap:8px;flex-wrap:wrap" id="tf-agecnt">'+ages.map(function(a){return '<span class="pq-f" style="min-width:90px"><label>'+a+' يوم: عدد</label><input data-ta="'+a+'" type="number" min="0" step="1" value="0"></span>'}).join('')+'</div><div class="pq-mut" style="margin-top:6px">أكواد المكعبات تُولَّد تلقائيا مربوطة بالصبة، ومواعيد الكسر تدخل في تنبيهات المختبر.</div></div></div>':'')
- +'<div style="display:flex;gap:8px;margin-top:12px"><button class="pq-btn gr" id="tf-save">'+(isNew?'حفظ وإضافة الخلاطة التالية':'حفظ التعديل')+'</button><button class="pq-btn ghost" id="tf-cancel">إلغاء</button></div>';
+ /* كل دور بيكتب حقوله هو: الفني بيانات العربية والأوقات وحرارة وهبوط المحطة، والموقع (العميل) حرارة الوصول وهبوط الموقع،
+    والمعمل المكعبات والتوقفات والرفض والمشاكل. الحقول اللي مش من دور المستخدم مبتظهرش ومبتتبعتش في الحفظ. */
+ var R=me.role||'',isMgr=(R==='manager'||R==='quality');
+ var canTech=isMgr||R==='technician'||R==='operator'||R==='dispatcher';
+ var canSite=isMgr,canLab=isMgr;
+ function fld(id,label,val,type,step,extra){return '<div class="pq-f"><label>'+label+'</label><input id="'+id+'"'+(type?' type="'+type+'"':'')+(step?' step="'+step+'"':'')+' value="'+esc(val||'')+'">'+(extra||'')+'</div>'}
+ function sel(id,label,val,opts){return '<div class="pq-f"><label>'+label+'</label><select id="'+id+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(val||'')===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></div>'}
+ function sec(title,note,inner){return '<div style="border:1px solid var(--pq-line);border-radius:10px;padding:10px;margin-bottom:10px"><div style="font-weight:800;font-size:13.5px">'+title+'</div><div class="pq-mut" style="font-size:11.5px;margin:2px 0 8px">'+note+'</div><div class="pq-grid c2">'+inner+'</div></div>'}
+ var h='<h2>'+(isNew?'إضافة خلاطة':'تعديل خلاطة #'+(t.no||''))+'</h2>';
+ if(fromQr)h+='<div class="pq-note" style="border:1.5px solid #16a34a;background:#f0fdf4;margin-bottom:8px"><b>اتحمّل من إخطار التسليم (مسح QR):</b> رقم السيارة '+esc(t.plate||'—')+' · الكمية '+esc(t.qty||'—')+' م³ · وقت التحميل / الخروج من المحطة '+esc(t.load||'—')+' · وقت الوصول للموقع '+esc(t.arr||'—')+' · حرارة المحطة '+esc(t.tempPlant||'—')+' °م · هبوط المحطة '+esc(t.slumpPlant||'—')+' مم.<br>كمّل خاناتك انت بس من الأقسام اللي تحت.</div>';
+ h+='<div class="pq-mut" style="font-size:12px;margin-bottom:8px">كل دور بيكتب حقوله هو. الحفظ مش بيطلب أي خانة من دور تاني: الفني بيانات العربية والأوقات، والموقع (العميل) حرارة الوصول وهبوط الموقع، والمعمل المكعبات والتوقفات والمشاكل.</div>';
+ if(canTech)h+=sec('بيانات الفني','رقم العربية والسواق والكمية وأوقات التحميل والصب، وحرارة وهبوط المحطة.',
+  fld('tf-plate','رقم السيارة',t.plate)+fld('tf-driver','اسم السائق',t.driver)+fld('tf-qty','الكمية (م³)',t.qty,'number','any')
+  +fld('tf-load','وقت التحميل',t.load,'time')+fld('tf-arr','وقت الوصول',t.arr,'time')+fld('tf-start','بدء الصب',t.start,'time')+fld('tf-fin','وقت انتهاء الصب',t.fin,'time')
+  +fld('tf-tempPlant','حرارة المحطة (°م)',t.tempPlant,'number','any')+fld('tf-slumpPlant','هبوط المحطة (مم)',t.slumpPlant,'number','any'));
+ if(canSite)h+=sec('بيانات الموقع (العميل)','حرارة الوصول وهبوط الموقع: بتتكتب من ممثل العميل في الموقع.',
+  fld('tf-temp','حرارة الوصول (°م)',t.temp,'number','any')
+  +'<div class="pq-f"><label>هبوط الموقع (مم)</label><input id="tf-slump" type="number" step="any" value="'+esc(t.slump||'')+'">'+((pour&&pour.f&&(pour.f.sMin||pour.f.sMax))?'<div class="pq-mut" style="font-size:11px">مدى المواصفة للهبوط: '+(pour.f.sMin||'—')+' إلى '+(pour.f.sMax||'—')+' مم (من مواصفات الصبة)</div>':'')+'</div>');
+ if(canLab)h+=sec('بيانات المعمل','المكعبات التي أخذها الموقع والتوقفات والرفض والمشاكل وإضافات الموقع.',
+  fld('tf-stopMin','توقف (دقيقة)',t.stopMin,'number','any')
+  +fld('tf-stopReason','سبب التوقف',t.stopReason)+sel('tf-rejected','رفض الخلاطة؟',t.rejected?true:'',[['','لا'],['1','مرفوضة']])
+  +fld('tf-rejectReason','سبب الرفض',t.rejectReason)+fld('tf-admixL','إضافات باللتر (للخلاطة)',t.admixL,'number','any')+fld('tf-problems','مشاكل حدثت بالموقع',t.problems));
+ if(canTech)h+='<details style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:700;font-size:12.5px">بيانات تشغيل إضافية (اختياري)</summary><div class="pq-grid c2" style="margin-top:8px">'
+  +sel('tf-castMethod','طريقة الصب',t.castMethod,[['','—'],['مضخة','مضخة'],['مزراب','مزراب']])+fld('tf-pumpOp','مشغل المضخة',t.pumpOp)
+  +sel('tf-vibrator','استخدام الهزاز',t.vibrator,[['','—'],['تم','تم'],['لم يتم','لم يتم'],['ليس بصورة جيدة','ليس بصورة جيدة']])+fld('tf-note','ملاحظات',t.note)+'</div></details>';
+ if(canLab)h+='<details style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:700;font-size:12.5px">بيانات المحطة (اختياري)</summary><div class="pq-grid c2" style="margin-top:8px">'
+  +fld('tf-returnedM3','خرسانة مرتجعة (م³)',t.returnedM3,'number','any')+fld('tf-wasteM3','الهالك التقديري (م³)',t.wasteM3,'number','any')+'</div></details>';
+ if(canLab&&isNew)h+='<div style="margin-top:10px;border:1.5px solid #c4b5fd;border-radius:10px;padding:10px"><label style="font-weight:800;font-size:13.5px">أُخذت من هذه الخلاطة عينة؟ (بيتسجل هنا مرة واحدة، وهو مكان عدد المكعبات) <span class="pq-chip b" id="tf-swtch" style="cursor:pointer">لا</span></label><div id="tf-samp" style="display:none;margin-top:8px"><div style="display:flex;gap:8px;flex-wrap:wrap" id="tf-agecnt">'+ages.map(function(a){return '<span class="pq-f" style="min-width:90px"><label>'+a+' يوم: عدد</label><input data-ta="'+a+'" type="number" min="0" step="1" value="0"></span>'}).join('')+'</div><div class="pq-mut" style="margin-top:6px">أكواد المكعبات تُولَّد تلقائيا مربوطة بالصبة، ومواعيد الكسر تدخل في تنبيهات المختبر.</div></div></div>';
+ h+='<div style="display:flex;gap:8px;margin-top:12px"><button class="pq-btn gr" id="tf-save">'+(isNew?'حفظ وإضافة الخلاطة التالية':'حفظ التعديل')+'</button><button class="pq-btn ghost" id="tf-cancel">إلغاء</button></div>';
+ wrap.innerHTML=h;
  root.insertBefore(wrap,root.children[1]);wrap.scrollIntoView({behavior:'smooth'});
  var sampled=false;var sw=wrap.querySelector('#tf-swtch');if(sw)sw.onclick=function(){sampled=!sampled;sw.textContent=sampled?'نعم':'لا';sw.className='pq-chip '+(sampled?'b':'n');wrap.querySelector('#tf-samp').style.display=sampled?'':'none'};
  wrap.querySelector('#tf-cancel').onclick=function(){wrap.remove()};
- wrap.querySelector('#tf-save').onclick=function(){var rec={cubesTaken:v('tf-cubes'),plate:v('tf-plate'),driver:v('tf-driver'),qty:v('tf-qty'),load:v('tf-load'),arr:v('tf-arr'),start:v('tf-start'),fin:v('tf-fin'),temp:v('tf-temp'),slump:v('tf-slump'),tempPlant:v('tf-tempPlant'),slumpPlant:v('tf-slumpPlant'),stopMin:v('tf-stopMin'),stopReason:v('tf-stopReason'),rejected:v('tf-rejected')?true:false,rejectReason:v('tf-rejectReason'),note:v('tf-note'),admixL:v('tf-admixL'),castMethod:v('tf-castMethod'),pumpOp:v('tf-pumpOp'),vibrator:v('tf-vibrator'),returnedM3:v('tf-returnedM3'),wasteM3:v('tf-wasteM3'),problems:v('tf-problems')};
-  function v(id){var el=wrap.querySelector('#'+id);return el?el.value.trim():''}
-  var miss=[];if(!v('tf-arr'))miss.push('وقت الوصول للموقع');if(!v('tf-start'))miss.push('بدء الصب');if(!v('tf-fin'))miss.push('وقت انتهاء الصب');
-  if(!v('tf-temp'))miss.push('حرارة الموقع');if(!v('tf-slump'))miss.push('هبوط الموقع');if(!v('tf-cubes'))miss.push('عدد المكعبات');
-  if(!v('tf-admixL'))miss.push('الإضافات');if(!v('tf-stopMin'))miss.push('التوقفات');if(!v('tf-problems'))miss.push('المشاكل');
-  if(miss.length&&!confirm('خانات ناقصة في ورقة الفني: '+miss.join('، ')+'\n\nمفيش حاجة إجبارية — اضغط موافق للحفظ وتزوّدهم بعدين، أو إلغاء لملأها دلوقتي.'))return;
+ wrap.querySelector('#tf-save').onclick=function(){
+  function v(id){var el=wrap.querySelector('#'+id);return el?el.value.trim():null}
+  function has(id){return !!wrap.querySelector('#'+id)}
+  var MAP=[['tf-plate','plate'],['tf-driver','driver'],['tf-qty','qty'],['tf-load','load'],['tf-arr','arr'],['tf-start','start'],['tf-fin','fin'],
+   ['tf-tempPlant','tempPlant'],['tf-slumpPlant','slumpPlant'],['tf-temp','temp'],['tf-slump','slump'],['tf-cubes','cubesTaken'],
+   ['tf-stopMin','stopMin'],['tf-stopReason','stopReason'],['tf-rejectReason','rejectReason'],['tf-admixL','admixL'],
+   ['tf-problems','problems'],['tf-note','note'],['tf-castMethod','castMethod'],['tf-pumpOp','pumpOp'],['tf-vibrator','vibrator'],
+   ['tf-returnedM3','returnedM3'],['tf-wasteM3','wasteM3']];
+  /* بنبعت الحقول اللي ظاهرة للمستخدم بس — عشان حفظ الفني ميمسحش بيانات المعمل أو الموقع */
+  var rec={};MAP.forEach(function(p){if(has(p[0]))rec[p[1]]=v(p[0])});
+  if(has('tf-rejected'))rec.rejected=!!v('tf-rejected');
+  if(has('tf-plate')&&!rec.plate)return alert('اكتب رقم السيارة.');
+  if(has('tf-qty')&&!rec.qty)return alert('اكتب الكمية بالمتر المكعب.');
   if(isNew){var ageCnt={};var anySample=false;[].forEach.call(wrap.querySelectorAll('[data-ta]'),function(i){var n=parseInt(i.value)||0;if(n>0){ageCnt[i.dataset.ta]=n;anySample=true}});if(!sampled)anySample=false;
    addTruck(rec,anySample?ageCnt:null).then(function(){wrap.remove();reload()},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}
   else{PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID+'/trucks/'+t.no,rec).then(function(){return recalcTotals()}).then(function(){wrap.remove();reload()},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}}}
