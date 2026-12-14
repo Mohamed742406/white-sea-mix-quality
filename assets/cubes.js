@@ -7,6 +7,11 @@ var sec=document.querySelector('[data-section-id="compressive"]');
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function area(r){var d=CC.num(r.dia);return d*d;}
 function strength(r){var l=CC.num(r.load);return isFinite(l)&&l>0?l*1000/area(r):NaN;}
+/* volume of the cube in cm3 = side^3 (side in mm), and fc in kg/cm2 = MPa x 10.1972 (1 kgf = 9.80665 N) */
+function vol(r){var d=CC.num(r.dia);return isFinite(d)&&d>0?d*d*d/1000:NaN;}
+function volTxt(r){var v=vol(r);return isFinite(v)?Math.round(v).toLocaleString('en-US'):'—';}
+function kgcm2(r){var s=strength(r);return isFinite(s)?s*10.197162129779:NaN;}
+function kgTxt(r){var k=kgcm2(r);return isFinite(k)?k.toFixed(1):'—';}
 
 
 
@@ -25,15 +30,17 @@ function verdict(){return null;}
 function denTxt(r){var m=CC.num(r.wt),d=CC.num(r.dia);return isFinite(m)&&m>0&&d>0?(Math.round(m/(d*d*d*1e-9)/10)*10).toLocaleString('en-US'):'—';}
 function rowHtml(r,i){
  var s=sv(r);var TD='<td class="py-2 px-2 text-center border-l border-border">',TDM='<td class="py-2 px-2 text-center font-mono text-muted-foreground border-l border-border"';
- var sizes=[100,150,200,250,300],modes=[['','—'],['S','Satisfactory (Fig. 1)'],['1','Unsat. 1 (Fig. 2)'],['2','Unsat. 2'],['3','Unsat. 3'],['4','Unsat. 4'],['5','Unsat. 5'],['6','Unsat. 6'],['7','Unsat. 7'],['8','Unsat. 8'],['9','Unsat. 9']];
+ var sizes=[[100,'100 مم'],[150,'150 مم — قياسي'],[200,'200 مم'],[250,'250 مم'],[300,'300 مم']],modes=[['','—'],['S','Satisfactory (Fig. 1)'],['1','Unsat. 1 (Fig. 2)'],['2','Unsat. 2'],['3','Unsat. 3'],['4','Unsat. 4'],['5','Unsat. 5'],['6','Unsat. 6'],['7','Unsat. 7'],['8','Unsat. 8'],['9','Unsat. 9']];
  return '<tr class="border-b border-border/30 hover:bg-muted/20" data-i="'+i+'">'+
- '<td class="py-2 px-2 text-center"><input type="date" class="input-engineering text-[10px] text-center w-28" value="'+r.date+'"></td>'+
+ '<td class="py-2 px-2 text-center"><input type="date" class="input-engineering text-[10px] text-center w-32" value="'+r.date+'"></td>'+
  TD+'<input type="text" dir="ltr" class="input-engineering text-xs text-center w-20 font-mono" placeholder="—" value="'+(r.pour||'')+'"></td>'+
  TD+'<input type="text" inputmode="decimal" dir="ltr" class="input-engineering text-xs text-center w-16 font-mono" placeholder="0" value="'+r.age+'" list="age-presets"><datalist id="age-presets"><option value="1"></option><option value="3"></option><option value="7"></option><option value="14"></option><option value="28"></option><option value="56"></option><option value="90"></option></datalist></td>'+
- TD+'<select class="input-engineering text-xs text-center w-16">'+sizes.map(function(z){return '<option value="'+z+'"'+(String(r.dia)===String(z)?' selected':'')+'>'+z+'</option>'}).join('')+'</select></td>'+
+ TD+'<select class="input-engineering text-xs text-center font-mono" style="min-width:138px" title="مقاس ضلع المكعب (EN 12390-1)">'+sizes.map(function(z){return '<option value="'+z[0]+'"'+(String(r.dia)===String(z[0])?' selected':'')+'>'+z[1]+'</option>'}).join('')+'</select></td>'+
  TD+'<input type="text" inputmode="decimal" dir="ltr" class="input-engineering w-20 text-center text-xs" placeholder="0" value="'+r.load+'"></td>'+
  TDM+' data-c="area">'+Math.round(area(r)).toLocaleString('en-US')+'</td>'+
+ TDM+' data-c="vol">'+volTxt(r)+'</td>'+
  '<td class="py-2 px-2 text-center font-mono font-bold text-base border-l border-border '+(isFinite(s)?cls(s,r):'text-muted-foreground')+'" data-c="str">'+(isFinite(s)?s.toFixed(1):'—')+'</td>'+
+ TDM+' data-c="kg">'+kgTxt(r)+'</td>'+
  TD+'<select class="input-engineering w-24 text-[10px] text-center">'+modes.map(function(m){return '<option value="'+m[0]+'"'+(String(r.mode)===m[0]?' selected':'')+'>'+m[1]+'</option>'}).join('')+'</select></td>'+
  TD+'<input type="text" class="input-engineering w-24 text-[10px] text-center" placeholder="..." value="'+r.note+'"></td>'+
  TD+'<input type="text" inputmode="decimal" dir="ltr" class="input-engineering w-16 text-center text-xs" placeholder="—" value="'+(r.wt||'')+'"></td>'+
@@ -63,7 +70,7 @@ function render(){saveStore();
   if(!rows.length)return;
   var w=document.createElement('div');w.setAttribute('data-dyn-wrap','1');w.style.cssText='display:flex;flex-direction:column;gap:1rem';
   w.innerHTML=logHtml()+cards()+'<div class="glass-card-elevated p-4"><h4 class="text-xs font-bold text-foreground mb-3 flex items-center gap-2"> منحنى تطور المقاومة مع العمر<span class="text-[9px] font-mono text-muted-foreground font-normal">Strength vs Age</span></h4><div data-chartbox>'+chart()+'</div></div>'+
-  '<div class="overflow-x-auto rounded-lg border border-border"><table class="w-full text-xs border-collapse"><thead><tr class="bg-muted/50 border-b-2 border-border">'+['التاريخ','رقم الصبة / العينة','العمر (يوم)','حجم المكعب (mm)','الحمل (kN)','المساحة mm²','fc (MPa)','نمط الكسر (EN 12390-3 7.3)','ملاحظات / حالة العينة','الكتلة (kg)','الكثافة (kg/m³)','تاريخ الصب',''].map(function(h){return '<th class="py-2.5 px-2 text-center font-bold text-foreground">'+h+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(rowHtml).join('')+'</tbody></table></div>';
+  '<div class="text-[10px] text-muted-foreground mb-1">المكعب القياسي 150 مم (EN 12390-1). المساحة = الضلع²، والحجم = الضلع³، وfc = الحمل ÷ المساحة — كلها بتتحدث مع المقاس اللي تختاره.</div>'+'<div class="overflow-x-auto rounded-lg border border-border"><table class="w-full text-xs border-collapse" style="min-width:1150px"><thead><tr class="bg-muted/50 border-b-2 border-border">'+['التاريخ','رقم الصبة / العينة','العمر (يوم)','مقاس المكعب (mm)','الحمل (kN)','المساحة mm²','الحجم cm³','fc (MPa)','fc (kg/cm²)','نمط الكسر (EN 7.3)','ملاحظات / حالة العينة','الكتلة (kg)','الكثافة (kg/m³)','تاريخ الصب',''].map(function(h){return '<th class="py-2.5 px-2 text-center font-bold text-foreground">'+h+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(rowHtml).join('')+'</tbody></table></div>';
   par.insertBefore(w,btn);
   [].forEach.call(w.querySelectorAll('tbody tr[data-i]'),function(tr){
    var i=+tr.getAttribute('data-i');var ins=tr.querySelectorAll('input'),sels=tr.querySelectorAll('select');
@@ -85,7 +92,7 @@ function sync(){saveStore();/* mirror the typed values into the other copy of th
  [].forEach.call(ts,function(t){[].forEach.call(t.querySelectorAll('tbody tr[data-i]'),function(tr,i){var r=rows[i];if(!r)return;var ins=tr.querySelectorAll('input'),sels=tr.querySelectorAll('select');ins[0].value=r.date;ins[1].value=r.pour||'';ins[2].value=r.age;ins[3].value=r.load;ins[4].value=r.note;ins[5].value=r.wt||'';sels[0].value=r.dia;sels[1].value=r.mode;});});
 }
 function upd(){
- [].forEach.call(sec.querySelectorAll('table'),function(t){[].forEach.call(t.querySelectorAll('tbody tr[data-i]'),function(tr,i){var r=rows[i];if(!r)return;var s=sv(r);tr.querySelector('[data-c=area]').textContent=Math.round(area(r)).toLocaleString('en-US');tr.querySelector('[data-c=den]').textContent=denTxt(r);var c=tr.querySelector('[data-c=str]');c.textContent=isFinite(s)?s.toFixed(1):'—';c.className='py-2 px-2 text-center font-mono font-bold text-base border-l border-border '+(isFinite(s)?cls(s,r):'text-muted-foreground');});});
+ [].forEach.call(sec.querySelectorAll('table'),function(t){[].forEach.call(t.querySelectorAll('tbody tr[data-i]'),function(tr,i){var r=rows[i];if(!r)return;var s=sv(r);tr.querySelector('[data-c=area]').textContent=Math.round(area(r)).toLocaleString('en-US');var vc=tr.querySelector('[data-c=vol]');if(vc)vc.textContent=volTxt(r);var kc=tr.querySelector('[data-c=kg]');if(kc)kc.textContent=kgTxt(r);tr.querySelector('[data-c=den]').textContent=denTxt(r);var c=tr.querySelector('[data-c=str]');c.textContent=isFinite(s)?s.toFixed(1):'—';c.className='py-2 px-2 text-center font-mono font-bold text-base border-l border-border '+(isFinite(s)?cls(s,r):'text-muted-foreground');});});
  [].forEach.call(sec.querySelectorAll('[data-dyn-wrap]'),function(w){var c=w.querySelector('[data-dyn=cards]');var nc=document.createElement('div');nc.innerHTML=cards();if(c&&nc.firstChild)c.replaceWith(nc.firstChild);var lg=w.querySelector('[data-dyn=log]');if(lg){var nl=document.createElement('div');nl.innerHTML=logHtml();if(nl.firstChild)lg.replaceWith(nl.firstChild);}var cb=w.querySelector('[data-chartbox]');if(cb)cb.innerHTML=chart();});
  badge();
 }
