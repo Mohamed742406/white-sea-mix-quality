@@ -69,8 +69,8 @@ function truckCard(t){var stt=tStatus(t);var setsT=sets.filter(function(s){retur
  var h='<div class="pq-rowcard" data-no="'+t.no+'"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b style="font-size:15px">#'+t.no+' · خلاطة '+esc(t.plate||'')+'</b>'+(t.driver?' <span class="pq-mut">'+esc(t.driver)+'</span>':'')+' ';
  if(setsT.length)h+='<span class="pq-chip b">'+setsT.length+' عينة</span>';else h+='<span class="pq-chip n">بدون عينة</span>';
  h+=' <span class="pq-chip '+cls+'">'+(stt==='—'?'—':stt+' الحدود')+'</span>'+(t.offline?'<span class="pq-chip y">لم ترفع</span>':'')+(function(){var R2=me.role||'',isM=(R2==='manager'||R2==='quality'),m=[];
-  if(isM||R2==='technician'||R2==='operator'||R2==='dispatcher'){if(!t.arr)m.push('وصول');if(!t.start)m.push('بدء');if(!t.fin)m.push('انتهاء')}
-  if(isM){if(!t.temp)m.push('حرارة الموقع');if(!t.slump)m.push('هبوط الموقع');if(!t.cubesTaken)m.push('مكعبات');if(!t.stopMin)m.push('توقفات');if(!t.problems)m.push('مشاكل')}
+  if(isM||R2==='technician'||R2==='operator'||R2==='dispatcher'){if(!t.arr)m.push('وصول');if(!t.start)m.push('بدء');if(!t.fin)m.push('انتهاء');if(!t.temp)m.push('حرارة الوصول');if(!t.slump)m.push('هبوط الموقع')}
+  if(isM){if(!t.cubesTaken)m.push('مكعبات');if(!t.stopMin)m.push('توقفات');if(!t.problems)m.push('مشاكل')}
   return m.length?'<span class="pq-chip y">ناقص عند دورك: '+esc(m.join(' · '))+'</span>':''})()+'</div>';
  if(!t.offline&&editable()&&(PQ.hasAny(['manager','quality','dispatcher','operator'])||t.by===me.email))h+='<div><button class="pq-btn ghost sm" data-edit="'+t.no+'">E</button> <button class="pq-btn ghost sm" data-del="'+t.no+'" style="color:var(--pq-red);border-color:var(--pq-red)">X</button></div>';
  h+='<div><button class="pq-btn ghost sm" data-dn="'+t.no+'" title="SMC-PR-08-F24">إذن تسليم</button></div></div><div class="pq-mut" style="margin-top:4px">تحميل '+esc(t.load||'—')+' · وصول '+esc(t.arr||'—')+' · بدء الصب '+esc(t.start||'—')+' · انتهاء الصب '+esc(t.fin||'—')+(t.stopMin?' · توقف <b style="color:var(--pq-amber)">'+esc(t.stopMin)+' د'+(t.stopReason?' ('+esc(t.stopReason)+')':'')+'</b>':'')+'</div>';
@@ -96,19 +96,18 @@ function truckForm(t){var isNew=!t;t=t||{};var wrap=document.createElement('div'
     والمعمل المكعبات والتوقفات والرفض والمشاكل. الحقول اللي مش من دور المستخدم مبتظهرش ومبتتبعتش في الحفظ. */
  var R=me.role||'',isMgr=(R==='manager'||R==='quality');
  var canTech=isMgr||R==='technician'||R==='operator'||R==='dispatcher';
- var canSite=isMgr,canLab=isMgr;
+ var canLab=isMgr;
  function fld(id,label,val,type,step,extra){return '<div class="pq-f"><label>'+label+'</label><input id="'+id+'"'+(type?' type="'+type+'"':'')+(step?' step="'+step+'"':'')+' value="'+esc(val||'')+'">'+(extra||'')+'</div>'}
  function sel(id,label,val,opts){return '<div class="pq-f"><label>'+label+'</label><select id="'+id+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(val||'')===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></div>'}
  function sec(title,note,inner){return '<div style="border:1px solid var(--pq-line);border-radius:10px;padding:10px;margin-bottom:10px"><div style="font-weight:800;font-size:13.5px">'+title+'</div><div class="pq-mut" style="font-size:11.5px;margin:2px 0 8px">'+note+'</div><div class="pq-grid c2">'+inner+'</div></div>'}
  var h='<h2>'+(isNew?'إضافة خلاطة':'تعديل خلاطة #'+(t.no||''))+'</h2>';
  if(fromQr)h+='<div class="pq-note" style="border:1.5px solid #16a34a;background:#f0fdf4;margin-bottom:8px"><b>اتحمّل من إخطار التسليم (مسح QR):</b> رقم السيارة '+esc(t.plate||'—')+' · الكمية '+esc(t.qty||'—')+' م³ · وقت التحميل / الخروج من المحطة '+esc(t.load||'—')+' · وقت الوصول للموقع '+esc(t.arr||'—')+' · حرارة المحطة '+esc(t.tempPlant||'—')+' °م · هبوط المحطة '+esc(t.slumpPlant||'—')+' مم.<br>كمّل خاناتك انت بس من الأقسام اللي تحت.</div>';
- h+='<div class="pq-mut" style="font-size:12px;margin-bottom:8px">كل دور بيكتب حقوله هو. الحفظ مش بيطلب أي خانة من دور تاني: الفني بيانات العربية والأوقات، والموقع (العميل) حرارة الوصول وهبوط الموقع، والمعمل المكعبات والتوقفات والمشاكل.</div>';
- if(canTech)h+=sec('بيانات الفني','رقم العربية والسواق والكمية وأوقات التحميل والصب، وحرارة وهبوط المحطة.',
+ h+='<div class="pq-mut" style="font-size:12px;margin-bottom:8px">كل دور بيكتب حقوله هو. الحفظ مش بيطلب أي خانة من دور تاني: الفني بيانات العربية والأوقات وقراءات الموقع، والمعمل التوقفات والرفض والمشاكل والعينات.</div>';
+ if(canTech)h+=sec('بيانات الفني','رقم العربية والسواق والكمية وأوقات التحميل والصب، وحرارة وهبوط المحطة، وحرارة الوصول وهبوط الموقع.',
   fld('tf-plate','رقم السيارة',t.plate)+fld('tf-driver','اسم السائق',t.driver)+fld('tf-qty','الكمية (م³)',t.qty,'number','any')
   +fld('tf-load','وقت التحميل',t.load,'time')+fld('tf-arr','وقت الوصول',t.arr,'time')+fld('tf-start','بدء الصب',t.start,'time')+fld('tf-fin','وقت انتهاء الصب',t.fin,'time')
-  +fld('tf-tempPlant','حرارة المحطة (°م)',t.tempPlant,'number','any')+fld('tf-slumpPlant','هبوط المحطة (مم)',t.slumpPlant,'number','any'));
- if(canSite)h+=sec('بيانات الموقع (العميل)','حرارة الوصول وهبوط الموقع: بتتكتب من ممثل العميل في الموقع.',
-  fld('tf-temp','حرارة الوصول (°م)',t.temp,'number','any')
+  +fld('tf-tempPlant','حرارة المحطة (°م)',t.tempPlant,'number','any')+fld('tf-slumpPlant','هبوط المحطة (مم)',t.slumpPlant,'number','any')
+  +fld('tf-temp','حرارة الوصول (°م)',t.temp,'number','any')
   +'<div class="pq-f"><label>هبوط الموقع (مم)</label><input id="tf-slump" type="number" step="any" value="'+esc(t.slump||'')+'">'+((pour&&pour.f&&(pour.f.sMin||pour.f.sMax))?'<div class="pq-mut" style="font-size:11px">مدى المواصفة للهبوط: '+(pour.f.sMin||'—')+' إلى '+(pour.f.sMax||'—')+' مم (من مواصفات الصبة)</div>':'')+'</div>');
  if(canLab)h+=sec('بيانات المعمل','التوقفات والرفض والمشاكل وإضافات الموقع. عدد المكعبات بيتسجل في بلوك العينات تحت — مرة واحدة، مش هنا.',
   fld('tf-stopMin','توقف (دقيقة)',t.stopMin,'number','any')
