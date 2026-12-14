@@ -110,7 +110,7 @@ function truckForm(t){var isNew=!t;t=t||{};var wrap=document.createElement('div'
  if(canSite)h+=sec('بيانات الموقع (العميل)','حرارة الوصول وهبوط الموقع: بتتكتب من ممثل العميل في الموقع.',
   fld('tf-temp','حرارة الوصول (°م)',t.temp,'number','any')
   +'<div class="pq-f"><label>هبوط الموقع (مم)</label><input id="tf-slump" type="number" step="any" value="'+esc(t.slump||'')+'">'+((pour&&pour.f&&(pour.f.sMin||pour.f.sMax))?'<div class="pq-mut" style="font-size:11px">مدى المواصفة للهبوط: '+(pour.f.sMin||'—')+' إلى '+(pour.f.sMax||'—')+' مم (من مواصفات الصبة)</div>':'')+'</div>');
- if(canLab)h+=sec('بيانات المعمل','المكعبات التي أخذها الموقع والتوقفات والرفض والمشاكل وإضافات الموقع.',
+ if(canLab)h+=sec('بيانات المعمل','التوقفات والرفض والمشاكل وإضافات الموقع. عدد المكعبات بيتسجل في بلوك العينات تحت — مرة واحدة، مش هنا.',
   fld('tf-stopMin','توقف (دقيقة)',t.stopMin,'number','any')
   +fld('tf-stopReason','سبب التوقف',t.stopReason)+sel('tf-rejected','رفض الخلاطة؟',t.rejected?true:'',[['','لا'],['1','مرفوضة']])
   +fld('tf-rejectReason','سبب الرفض',t.rejectReason)+fld('tf-admixL','إضافات باللتر (للخلاطة)',t.admixL,'number','any')+fld('tf-problems','مشاكل حدثت بالموقع',t.problems));
