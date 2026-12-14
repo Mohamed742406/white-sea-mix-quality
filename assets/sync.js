@@ -49,11 +49,20 @@ function api(method,path,query,body){var C=CCV().cfg();return CCV().getToken().t
  return fetch(u,{method:method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})})})}
 function sv(v){return v&&v.stringValue!==undefined?v.stringValue:''}
 var ST_={status:'off',role:'',lab:'',msg:'',last:0,pending:null,blocked:[],err:''};
+/* أول ثواني الصفحة: الجهاز ممكن يكون لسه ما استلمش بيانات البَكِت، فغياب عنصر محلي مش معناه إنه اتحذف.
+   ممنوع نرفع حذف قبل ما البَكِت يكون اتقرأ فعلاً في الجلسة دي وبعد مهلة أمان من فتح الصفحة. */
+var BOOT_AT=Date.now(),PULLED={};
 var listeners=[];function emit(){listeners.forEach(function(f){try{f(ST_)}catch(e){}})}
 function setS(o){for(var k in o)ST_[k]=o[k];emit();paintBadge()}
-function canWrite(role,b){if(role==='manager')return true;
+/* مين يقدر يكتب إيه في بيانات المحطة المشتركة. القراءة مسموحة للكل بعد تسجيل الدخول. */
+function canWrite(role,b){
+ if(role==='manager')return true;
+ if(role==='quality')return /^(grades|materials|over|inFields|dlFields|clientsraw)$/.test(b)||/^cube/.test(b)||/^(production|deliveries)_/.test(b);
+ if(role==='dispatcher')return b==='clientsraw'||b==='dlFields'||b==='over'||/^(deliveries|production)_/.test(b);
  if(role==='operator')return /^(inward|deliveries|production|waste|adj)_/.test(b)||b==='over'||b==='inFields'||b==='dlFields'||b==='clientsraw';
- if(role==='technician')return b==='cube'||b==='cubesraw';return false}
+ if(role==='technician')return b==='cube'||b==='cubesraw'||/^deliveries_/.test(b);
+ if(role==='sampler')return b==='cube'||b==='cubesraw';
+ return false}
 function whoAmI(){var e=email();if(!e)return Promise.reject(new Error('not signed in'));
  return api('GET','/station_users/'+encodeURIComponent(e)).then(function(r){cnt('r',1);if(r.status===404)throw new Error('no-role');if(r.status!==200)throw new Error('http '+r.status);var f=r.j.fields||{};return{role:sv(f.role),lab:sv(f.lab),name:sv(f.name),xroles:((f.xroles&&f.xroles.arrayValue&&f.xroles.arrayValue.values)||[]).map(sv)}})}
 function metaPath(lab){return '/station_labs/'+encodeURIComponent(lab)+'/m/meta'}
@@ -83,11 +92,11 @@ function doBucket(lab,me,b,L,state,remRev,blocked,conflicts,applyQ,audit){
  var bs=state.base[b]||{rev:null,items:{}},bi=bs.items;
  var needRemote=remRev[b]!==undefined;
  var get=needRemote?api('GET',bPath(lab,b)).then(function(r){cnt('r',1);if(r.status===404)return{items:{},ut:null};if(r.status!==200)throw new Error('bucket '+r.status);return{items:parseItems(r.j),ut:r.j.updateTime}}):Promise.resolve({items:{},ut:null});
- return get.then(function(R){var out={},push=false,newBase={},ids={};
+ return get.then(function(R){PULLED[b]=1;var out={},push=false,newBase={},ids={};
   Object.keys(L).forEach(function(k){if(L[k].b===b)ids[L[k].id]=1});Object.keys(R.items).forEach(function(i){ids[i]=1});Object.keys(bi).forEach(function(i){ids[i]=1});
   var allowed=[me.role].concat(me.xroles||[]).some(function(r){return canWrite(r,b)}),merged=Object.assign({},R.items);
   Object.keys(ids).forEach(function(id){var l=L[b+'\u0001'+id],r=R.items[id],bb=bi[id];
-   var lch=l?(!bb||bb.dead||bb.h!==l.h):(bb&&!bb.dead);
+   var lch=l?(!bb||bb.dead||bb.h!==l.h):(bb&&!bb.dead&&!!PULLED[b]&&Date.now()-BOOT_AT>8000);
    var rch=r?(!bb||bb.rv!==r.u+'|'+r.by):false;
    var lj=l?l.j:null,rj=r&&!r.d?r.j:null;
    var rvS=r?r.u+'|'+r.by:null;
@@ -142,6 +151,9 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden&&cfg
 function enable(){var c=cfgS();c.on=true;jset('cc_sync',c);setS({status:'syncing'});return cycle('enable')}
 function disable(){var c=cfgS();c.on=false;c.off=1;jset('cc_sync',c);setS({status:'off',pending:null});var b=document.getElementById('cc-syncbn');if(b)b.remove()}
 window.CCSync={state:function(){return ST_},on:function(f){listeners.push(f)},cycle:function(){return cycle('manual')},enable:enable,disable:disable,api:api,email:email,counters:function(){return jget('cc_sync_cnt',{d:'',r:0,w:0})},conflicts:function(){return jget('cc_sync_conf',[])},clearConflicts:function(){jset('cc_sync_conf',[])},whoAmI:whoAmI,canWrite:canWrite,_items:items,_apply:applyItem,_hsh:hsh};
-function boot(){paintBadge();if((jget('cc_sync_cfwarn',0)||0)>0)conflictBanner(0);if(cfgS().on)setTimeout(function(){cycle('load')},1500)}
+function boot(){paintBadge();if((jget('cc_sync_cfwarn',0)||0)>0)conflictBanner(0);if(!cfgS().on)return;
+ /* سحب فوري أول ما الصفحة تفتح: أي حاجة جاية من السحابة تتطبق قبل ما المستخدم يبدأ يكتب، والصفحة بتعيد الرسم بعدها */
+ lastInput=0;
+ setTimeout(function(){cycle('load').catch(function(){})},400)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
