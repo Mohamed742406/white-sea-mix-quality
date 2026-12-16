@@ -9,7 +9,7 @@ var root=document.getElementById('pq-root');
 var me=null,rows=[],cfg={stgTravelMin:45,stgWaitMin:20,stgPourMin:90},filter='all',openCard=null;
 /* default stage permissions (approved design); manager overrides per stage from the board settings card.
    manager & quality can always confirm any stage. */
-var DEF_STAGE={left:['dispatcher'],arrived:['technician'],pouring:['technician'],done:['technician'],returned:['dispatcher']};
+var DEF_STAGE={left:['dispatcher','operator'],arrived:['technician'],pouring:['technician'],done:['technician'],returned:['dispatcher','operator']};
 var stageRoles=DEF_STAGE;
 var STAGE_L={left:'تأكيد الخروج من المحطة',arrived:'تأكيد الوصول للموقع',pouring:'بدء الصب',done:'إنهاء الصب',returned:'تأكيد العودة للمحطة'};
 var GRANTABLE=[['dispatcher','مشرف التوزيع'],['technician','فني الموقع'],['operator','مشغل الخلاطة']];
@@ -119,6 +119,7 @@ function act(key){var r=rows.filter(function(x){return x.pour._id+'|'+x.t.no===k
   .then(function(){return PQ.audit('truck-'+ns,p._id+'/'+t.no,ST[ns][0]+' — خلاطة '+(t.plate||t.no)+' ('+(p.disp||p._id)+')')})
   .then(function(){toast('سُجّل: '+ST[ns][0]+' '+at);load().then(draw)},function(e){alert('فشل التسجيل: '+(e&&e.message||e))})}
 PQui.boot('لوحة متابعة خلاطات الخرسانة',function(m){me=m;
+ if(window.PQS&&PQS.sweep)PQS.sweep().then(function(){load().then(draw)}).catch(function(){});
  PQ.settings().then(function(s){if(s){['stgTravelMin','stgWaitMin','stgPourMin'].forEach(function(k){if(s[k])cfg[k]=s[k]});if(s.truckStageRoles)stageRoles=Object.assign({},DEF_STAGE,s.truckStageRoles)}
   load().then(function(){
    var qp=new URLSearchParams(location.search);

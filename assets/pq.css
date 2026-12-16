@@ -237,3 +237,17 @@ html[dir=rtl] .pq-side a,html[dir=rtl] .pq-side .sb{text-align:right}
 .pq-side .ng-body a.on{position:relative;background:rgba(255,255,255,.18);color:#fff}
 .pq-side .ng-body a.on::before{content:'';position:absolute;inset-inline-start:4px;top:7px;bottom:7px;width:3px;border-radius:2px;background:var(--pq-orange)}
 @media(max-width:800px){.pq-side .ng-h{padding:8px 8px 6px}.pq-side .ng-body a{font-size:12.4px}}
+
+/* one-page pour sheet: a status bar on top, then one collapsible section per part (16 Dec) */
+details.pq-sec{background:#fff;border:1px solid var(--pq-line);border-radius:12px;margin:0 0 12px;padding:0;overflow:hidden}
+details.pq-sec>summary{cursor:pointer;list-style:none;padding:11px 13px;font:700 14px Cairo,system-ui;color:var(--pq-navy);background:#f1f5f9;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+details.pq-sec[open]>summary{border-bottom:1px solid var(--pq-line)}
+details.pq-sec>summary::-webkit-details-marker{display:none}
+details.pq-sec>summary::after{content:'▾';font-size:12px;color:#64748b;margin-inline-start:auto}
+details.pq-sec[open]>summary::after{content:'▴'}
+.pq-sec-m{font:400 12px Cairo,system-ui;color:#64748b;margin-inline-start:auto}
+details.pq-sec[open]>summary .pq-sec-m{margin-inline-end:6px}
+details.pq-sec .pq-card{border:0;box-shadow:none;border-radius:0;margin:0;padding:10px 12px}
+.pqw-host .pq-rowcard{margin-bottom:8px}
+.pq-belllink{display:block;text-decoration:none;color:inherit}
+.pq-bellgo{display:inline-block;margin-top:4px;font:700 11.5px Cairo,system-ui;color:#1d4ed8}

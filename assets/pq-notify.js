@@ -15,7 +15,11 @@ PQui.boot('التنبيهات',function(me){
   if(!due.length)h+='<p class="pq-mut">لا مواعيد كسر قادمة.</p>';
   h+='</div>';
   if(PQ.can('breakResults'))h+='<a class="pq-btn or block" href="pq-break.html" style="margin-bottom:12px">فتح شاشة إدخال النتائج</a>';
-  h+='<div class="pq-card"><h2>الإشعارات</h2>'+(items.map(function(x){return '<div style="padding:9px 4px;border-bottom:1px solid var(--pq-line);'+(x.read?'':'background:#fffbeb;border-radius:8px')+'"><div style="font-size:13.5px">'+esc(x.text)+'</div><div class="pq-mut">'+PQ.fmtDate(x.at)+' '+PQ.fmtTime(x.at)+(x.read?'':' · <b>جديد</b>')+'</div></div>'}).join('')||'<p class="pq-mut">لا إشعارات.</p>')+'</div>';
+  h+='<div class="pq-card"><h2>الإشعارات</h2>'+(items.map(function(x){
+  var href=(window.PQui&&PQui.notifHref)?PQui.notifHref(x):'';
+  var body='<div style="font-size:13.5px">'+esc(x.text)+'</div><div class="pq-mut">'+PQ.fmtDate(x.at)+' '+PQ.fmtTime(x.at)+(x.read?'':' · <b>جديد</b>')+'</div>';
+  var box='padding:9px 4px;border-bottom:1px solid var(--pq-line);'+(x.read?'':'background:#fffbeb;border-radius:8px');
+  return href?'<a href="'+href+'" style="display:block;text-decoration:none;color:inherit;'+box+'">'+body+'<span class="pq-chip b" style="margin-top:5px">افتح الصبة ←</span></a>':'<div style="'+box+'">'+body+'</div>'}).join('')||'<p class="pq-mut">لا إشعارات.</p>')+'</div>';
   root.innerHTML=h;
   items.filter(function(x){return!x.read}).slice(0,30).forEach(function(x){PQ.patchDoc(x._path,{read:true}).catch(function(){})});
  }).catch(function(e){root.innerHTML='<div class="pq-note red">'+esc(e.message||e)+'</div>'});

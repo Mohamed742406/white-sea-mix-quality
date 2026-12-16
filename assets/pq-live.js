@@ -18,7 +18,7 @@ function draw(){var open=openPours(),closed=closedPours();
  [].forEach.call(root.querySelectorAll('.pq-tabs a'),function(a){a.onclick=function(e){e.preventDefault();filter=a.dataset.f;cur=null;draw()}});
  [].forEach.call(root.querySelectorAll('[data-pid]'),function(c){c.onclick=function(){select(c.dataset.pid)}});
  if(cur)renderDetail()}
-function pourCard(p){var st=p.status==='open'?['جارية','g']:(p.status==='closed'?['مغلقة - للمراجعة','y']:['معتمدة','b']);
+function pourCard(p){var st=p.status==='open'?['جارية','g']:(p.status==='closed'?[(p.autoClosed?'مغلقة تلقائياً - للمراجعة':'مغلقة - للمراجعة'),'y']:['معتمدة','b']);
  return '<div class="pq-rowcard" data-pid="'+p._id+'" style="cursor:pointer;'+(cur===p._id?'border:2px solid var(--pq-blue)':'')+'"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>'+esc(p.disp)+' · '+esc(p.site)+(p.code?' <span class="pq-chip b" dir="ltr">'+esc(p.code)+'</span>':'')+'</b><span class="pq-chip '+st[1]+'">'+st[0]+'</span></div><div class="pq-mut" style="margin-top:3px">'+esc((p.f&&p.f.structure)||'')+' · '+esc((p.f&&p.f.mix)||'')+' · '+(p.truckCount||0)+' خلاطة · '+(p.totalQty||0)+' م³</div><div class="pq-mut">الفنيين: '+esc(((p.techs||[]).map(function(t){return p.techNames&&p.techNames[t]||t.split('@')[0]}).join('، '))||'—')+'</div><div style="margin-top:4px" data-strip="'+p._id+'">'+(window.PQS?PQS.strip(p):'')+'</div></div>'}
 function select(pid){cur=pid;Promise.all([PQ.getDoc(PQ.labPath()+'/pq_pours/'+pid),PQ.listColl(PQ.labPath()+'/pq_pours/'+pid+'/trucks',1000),PQ.listColl(PQ.labPath()+'/pq_pours/'+pid+'/sets',200)]).then(function(r){window.__pour=r[0];trucks=r[1].sort(function(a,b){return(b.no||0)-(a.no||0)});sets=r[2];renderDetail();draw()})}
 function tStatus(t,p){if(t.rejected)return'مرفوضة';var f=p.f||{};function chk(v,mn,mx){v=parseFloat(v);if(!isFinite(v))return null;mn=parseFloat(mn);mx=parseFloat(mx);if(!isFinite(mn)&&!isFinite(mx))return null;return !((isFinite(mn)&&v<mn)||(isFinite(mx)&&v>mx))}
@@ -26,7 +26,7 @@ function tStatus(t,p){if(t.rejected)return'مرفوضة';var f=p.f||{};function 
 function setCubes(t){var cs=sets.filter(function(s){return s.truckNo===t.no||s.truckPlate===t.plate});return cs.length?cs.length+' مكعبات':''}
 function renderDetail(){var box=document.getElementById('pq-detail');if(!box||!cur)return;var p=window.__pour;if(!p)return;
  var tot=trucks.reduce(function(s,t){return s+(parseFloat(t.qty)||0)},0);
- var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h2 style="margin:0">'+esc(p.disp)+' · '+esc(p.site)+' · '+esc((p.f&&p.f.structure)||'')+'</h2><span style="display:flex;gap:6px;align-items:center"><span class="pq-chip g">جارية · مباشر</span><span class="pq-mut" id="pq-live-stamp" style="font-size:11.5px"></span></span></div>';
+ var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h2 style="margin:0">'+esc(p.disp)+' · '+esc(p.site)+' · '+esc((p.f&&p.f.structure)||'')+'</h2><span style="display:flex;gap:6px;align-items:center">'+(p.status==='open'?'<span class="pq-chip g">جارية · مباشر</span>':(p.status==='approved'?'<span class="pq-chip b">✓ معتمدة</span>':'<span class="pq-chip y">'+(p.autoClosed?'مغلقة تلقائياً - للمراجعة':'مغلقة - للمراجعة')+'</span>'))+'<span class="pq-mut" id="pq-live-stamp" style="font-size:11.5px"></span></span></div>';
  h+='<div style="margin:6px 0">'+((p.techs||[]).map(function(t){return '<span class="pq-chip b">'+esc(p.techNames&&p.techNames[t]||t.split('@')[0])+' · متصل</span>'}).join(''))+'</div>';
  h+='<div id="pq-stepswrap"></div>';
  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><a class="pq-btn gr" href="pq-pour.html?id='+p._id+'">+ إضافة خلاطة</a><input id="pq-tsearch" class="pq-inp-sm" style="flex:1;min-width:150px" placeholder="بحث برقم السيارة أو المسلسل..."></div>';
@@ -54,7 +54,7 @@ function liveTick(){if(document.hidden)return Promise.resolve();
   pours.forEach(function(p){var el=document.querySelector('[data-strip="'+p._id+'"]');if(el&&window.PQS)el.innerHTML=PQS.strip(p)});
   if(cur)return PQ.getDoc(PQ.labPath()+'/pq_pours/'+cur).then(function(p){if(p)window.__pour=p;drawSteps()});
  }).then(stamp).catch(function(){})}
-PQui.boot('مواقع الصب المتاحة',function(m){me=m;loadPours().then(function(){var q=new URLSearchParams(location.search).get('p');if(q)select(q);draw();
+PQui.boot('مواقع الصب المتاحة',function(m){me=m;var pre=(window.PQS&&PQS.sweep)?PQS.sweep().catch(function(){}):Promise.resolve();pre.then(function(){loadPours().then(function(){var q=new URLSearchParams(location.search).get('p');if(q)select(q);draw();
  PQ.poll(function(){return loadPours().then(function(){if(cur)return select(cur);draw()})},15000);
- setInterval(liveTick,5000)})});
+ setInterval(liveTick,5000)})})});
 })();

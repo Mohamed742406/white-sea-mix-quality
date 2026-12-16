@@ -23,10 +23,15 @@ function bellItems(list){return (list||[]).slice().sort(function(a,b){return (b.
 function bellCount(){PQ.myInbox(60).then(function(items){var n=items.filter(function(x){return !x.read}).length;var b=document.getElementById('pq-bdg');if(!b)return;if(n){b.style.display='';b.textContent=n>9?'9+':n}else{b.style.display='none'}}).catch(function(){})}
 function bellClose(){var p=document.getElementById('pq-bellpanel'),b=document.getElementById('pq-bell');if(p)p.style.display='none';if(b)b.setAttribute('aria-expanded','false');document.removeEventListener('click',bellOutside,true)}
 function bellOutside(e){var p=document.getElementById('pq-bellpanel'),b=document.getElementById('pq-bell');if(!p||p.style.display==='none')return;if(p.contains(e.target)||(b&&b.contains(e.target)))return;bellClose()}
+/* a notification that belongs to a pour opens that pour when it is clicked */
+function notifHref(x){var ref=x&&x.data&&x.data.ref;if(!ref)return '';return 'pq-pour.html?id='+encodeURIComponent(ref)}
+function notifRow(x){var hr=notifHref(x),cls='pq-bellitem'+(x.read?'':' new');
+ var inner='<div class="pq-belltxt">'+PQ.esc(x.text||'')+'</div><div class="pq-bellmeta">'+PQ.fmtDate(x.at)+' · '+PQ.fmtTime(x.at)+(x.read?'':' · <b>جديد</b>')+'</div>';
+ return hr?'<a class="'+cls+' pq-belllink" href="'+hr+'">'+inner+'<span class="pq-bellgo">افتح الصبة ←</span></a>':'<div class="'+cls+'">'+inner+'</div>'}
 function bellRender(items){var p=document.getElementById('pq-bellpanel');if(!p)return;
  var un=items.filter(function(x){return !x.read}).length;
  var h='<div class="pq-bellhead"><b>الإشعارات</b><span class="pq-mut">'+(items.length?(un?un+' غير مقروء':'كلها مقروءة'):'')+'</span><button type="button" class="pq-btn ghost sm" id="pq-bellx">إغلاق</button></div>';
- h+='<div class="pq-belllist">'+(items.length?items.map(function(x){return '<div class="pq-bellitem'+(x.read?'':' new')+'"><div class="pq-belltxt">'+PQ.esc(x.text||'')+'</div><div class="pq-bellmeta">'+PQ.fmtDate(x.at)+' · '+PQ.fmtTime(x.at)+(x.read?'':' · <b>جديد</b>')+'</div></div>'}).join(''):'<div class="pq-bellempty">مفيش إشعارات جديدة.</div>')+'</div>';
+ h+='<div class="pq-belllist">'+(items.length?items.map(notifRow).join(''):'<div class="pq-bellempty">مفيش إشعارات جديدة.</div>')+'</div>';
  h+='<div class="pq-bellfoot"><a href="pq-notify.html">فتح صفحة التنبيهات</a></div>';
  p.innerHTML=h;var x=document.getElementById('pq-bellx');if(x)x.onclick=bellClose}
 function bellOpen(){var p=document.getElementById('pq-bellpanel'),b=document.getElementById('pq-bell');if(!p)return;
@@ -138,5 +143,5 @@ function boot(title,fn){document.title=title+' - '+(window.PQ_BRAND||'');if(wind
   else if(e&&e.unverified)gate('البريد الإلكتروني <b>'+PQ.esc(PQ.email())+'</b> لم يتأكد بعد. افتح رسالة التأكيد التي وصلتك واضغط على الرابط، وبعدها سجل خروج وادخل مرة أخرى.<br><br><button class="pq-btn" onclick="CCVer.sendVerify().then(function(){alert(\'أُرسلت رسالة تأكيد جديدة\')},function(x){alert(x.message)})">أعد إرسال رسالة التأكيد</button> <button class="pq-btn" onclick="location.reload()">تحققت من البريد — تحديث</button> <button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');
   else if(e&&/not signed in|session expired/.test(String(e.message||e))&&!sessionStorage.getItem('pq-relog')){sessionStorage.setItem('pq-relog','1');try{CCVer.signOut()}catch(x){}location.reload()}
   else gate('مشكلة في الاتصال: '+PQ.esc(e&&e.message||e)+'<br><br><button class="pq-btn" onclick="location.reload()">إعادة المحاولة</button>')})}
-window.PQui={boot:boot,head:head,esc:PQ.esc};
+window.PQui={boot:boot,head:head,esc:PQ.esc,notifHref:notifHref,notifRow:notifRow};
 })();

@@ -39,6 +39,52 @@ function rowsHtml(p,limit){var a=list(p);if(!a.length)return '<span class="pq-mu
 function techNames(p){var n=(p&&p.techNames)||{};return((p&&p.techs)||[]).map(function(t){return n[t]||String(t).split('@')[0]})}
 function isOpen(p){return !!p&&(p.status==='open'||p.status==='planned')}
 function mine(p,email){if(!p)return false;return(p.techs||[]).indexOf(email)>=0||p.createdBy===email}
+/* ---------- auto close: the pour closes itself, no one has to press «إنهاء الصب» ----------
+   Rule (approved by the user, 16 Dec): the pour closes at the last real step (التذكرة اتسلمت),
+   and if nobody reaches it, 3 hours after the pour started. The steps stay open for the technician
+   until the pour is closed, and the record says it was closed automatically. */
+var AUTO_MS=3*60*60*1000;
+function startAt(p){var a=list(p).filter(function(s){return s.k==='start'});if(a.length&&a[0].at)return a[0].at;return (p&&(p.createdAt||p.updatedAt))||0}
+function closeReasonText(r){return r==='timeout3h'?'بعد ٣ ساعات من بداية الصبة':'بعد خطوة «التذكرة اتسلمت»'}
+function autoClose(p,reason){
+ if(!p||!p._id||!isOpen(p))return Promise.resolve(p);
+ var now=Date.now();
+ return PQ.patchDoc(PQ.labPath()+'/pq_pours/'+p._id,{status:'closed',closedAt:now,closedBy:'auto',autoClosed:true,closeReason:reason,autoClosedAt:now,updatedAt:now}).then(function(){
+  p.status='closed';p.autoClosed=true;p.closeReason=reason;p.closedAt=now;p.closedBy='auto';
+  return PQ.audit('auto-close-pour',p._id,(p.code||p.disp||'')+' — أُغلقت تلقائياً '+closeReasonText(reason));
+ }).then(function(){
+  var tx='الصبة '+((p.disp||p.code||''))+' ('+(p.site||'')+') أُغلقت تلقائياً وجاهزة للمراجعة';
+  return PQ.notifyRole('quality','pour-review',tx,{ref:p._id}).then(function(){return PQ.notifyRole('manager','pour-review',tx,{ref:p._id})});
+ }).then(function(){return p},function(){return p})}
+/* 3 hours from the pour start: checked on every station screen, so no pour waits for a person */
+function sweep(){
+ if(sweep._run)return sweep._run;
+ if(!PQ.email()||!PQ.lab())return Promise.resolve(0);
+ sweep._run=PQ.listColl(PQ.labPath()+'/pq_pours',500).then(function(ps){
+  var due=(ps||[]).filter(function(p){return p&&p.status==='open'&&startAt(p)&&(Date.now()-startAt(p))>AUTO_MS&&((p.truckCount||0)>0||list(p).length>0)});
+  return due.reduce(function(ch,p){return ch.then(function(){return autoClose(p,'timeout3h')})},Promise.resolve()).then(function(){return due.length})},function(){return 0}).then(function(n){sweep._run=null;return n},function(){sweep._run=null;return 0});
+ return sweep._run}
+if(!window.__pqsSweepTimer){window.__pqsSweepTimer=setInterval(function(){try{if(!document.hidden)sweep()}catch(e){}},5*60*1000)}
+/* the steps the technician presses are the same stages the mixer board shows, so the two screens never disagree */
+var STEP_STAGE={arrive:'arrived',start:'pouring',end:'done',ticket:'done'};
+var STAGE_FIELD={arrived:'arr',pouring:'pourAt',done:'fin'};
+function stageState(t){return t.state||(t.fin?'done':(t.arr?'arrived':'loaded'))}
+function syncStages(pid,p,k){
+ var to=STEP_STAGE[k];if(!to||!pid)return Promise.resolve();
+ var base=PQ.labPath()+'/pq_pours/'+pid;
+ return PQ.listColl(base+'/trucks',500).then(function(ts){
+  var chain=Promise.resolve();
+  (ts||[]).forEach(function(t){
+   if(t.rejected)return;
+   var c=stageState(t);
+   var ok=(to==='arrived'&&(c==='loaded'||c==='left'))||(to==='pouring'&&c==='arrived')||(to==='done'&&(c==='arrived'||c==='pouring'));
+   if(!ok)return;
+   var now=Date.now(),at=PQ.fmtTime(now);
+   var rec={state:to,stateLog:(t.stateLog||[]).concat([{s:to,ts:now,at:at,by:'auto',byName:'تلقائي — من خطوات الصب'}])};
+   rec[STAGE_FIELD[to]]=at;
+   chain=chain.then(function(){return PQ.patchDoc(base+'/trucks/'+t.no,rec)});
+  });
+  return chain}).catch(function(){})}
 /* pours assigned to this technician that are still open, newest scheduled first */
 function openMine(pours,email){return(pours||[]).filter(function(p){return isOpen(p)&&mine(p,email)})
  .sort(function(a,b){return String(a.time||'99:99').localeCompare(String(b.time||'99:99'))||((a.createdAt||0)-(b.createdAt||0))})}
@@ -58,7 +104,10 @@ function add(pid,p,k,o){o=o||{};
    PQ.audit('pour-step',pid+'/'+k,label(k)+(rec.v?' — '+rec.v:''));
    if(k==='note'&&rec.ty==='fault'){var tx='عطل في صبة '+((p&&(p.code||p.disp))||'')+' ('+((p&&p.site)||'')+'): '+(rec.v||'');
     PQ.notifyRole('quality','fault',tx,{ref:pid});PQ.notifyRole('manager','fault',tx,{ref:pid})}
-   return fresh||p})})}
+   var doc=fresh||p;
+   return syncStages(pid,doc,k).then(function(){
+    if(k==='ticket'&&doc&&isOpen(doc))return autoClose(doc,'ticket');
+    return doc}).then(function(d){return d||doc})})})}
 /* ---------- technician card ---------- */
 function head(p,me,opt){opt=opt||{};
  var serial=(p&&(p.code||p.disp))||'';
@@ -225,5 +274,5 @@ function assign(p,me,after){
    }).then(function(){box.remove();if(after)after()},function(e){box.querySelector('#pqs-asok').textContent='حفظ وإشعار الفنيين';alert('فشل الحفظ: '+(e&&e.message||e))})};
  },function(e){box.querySelector('#pqs-asl').innerHTML='<span style="color:#b91c1c">تعذر تحميل الفنيين: '+esc(e&&e.message||e)+'</span>'});
 }
-window.PQS={STEPS:STEPS,label:label,list:list,lastOf:lastOf,tempVerdict:tempVerdict,rows:rowsHtml,card:card,strip:strip,wire:wire,add:add,assign:assign,isOpen:isOpen,mine:mine,openMine:openMine,techNames:techNames};
+window.PQS={STEPS:STEPS,label:label,list:list,lastOf:lastOf,tempVerdict:tempVerdict,rows:rowsHtml,card:card,strip:strip,wire:wire,add:add,assign:assign,isOpen:isOpen,mine:mine,openMine:openMine,techNames:techNames,autoClose:autoClose,sweep:sweep,pourStart:startAt,closeReasonText:closeReasonText,syncStages:syncStages,AUTO_MS:AUTO_MS};
 })();

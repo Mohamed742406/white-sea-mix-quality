@@ -3,6 +3,7 @@
 var root=document.getElementById('pq-root');
 function esc(s){return PQ.esc(s)}
 PQui.boot('الرئيسية',function(me){
+ if(window.PQS&&PQS.sweep)PQS.sweep().catch(function(){});
  try{var nx=sessionStorage.getItem('pq-next');if(nx){sessionStorage.removeItem('pq-next');if(/^[a-z0-9_-]+\.html$/i.test(nx)&&nx!=='pq-home.html'){location.replace(nx);return}}}catch(e){}
  var h='';
  if(me.role==='technician'){
