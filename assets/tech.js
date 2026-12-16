@@ -17,28 +17,33 @@ function rec(serial){if(!db[serial]){var p=proj();db[serial]={f:{client:'',proje
 function num(v){var x=parseFloat(String(v).replace(',','.'));return isFinite(x)?x:NaN}
 function chk(v,mn,mx){v=num(v);if(!isFinite(v))return null;mn=num(mn);mx=num(mx);if(!isFinite(mn)&&!isFinite(mx))return null;return !((isFinite(mn)&&v<mn)||(isFinite(mx)&&v>mx))}
 window.CCTech={db:function(){return db},groups:groups,rec:rec,chk:chk};
-function draw(){var gs=groups();var sers=gs.map(function(g){return g.serial});Object.keys(db).forEach(function(k){if(sers.indexOf(k)<0)sers.push(k)});
- if(!cur||sers.indexOf(cur)<0)cur=sers[0]||null;
- var h='<div class="glass-card-elevated p-4 space-y-3" dir="rtl"><div class="flex items-center justify-between flex-wrap gap-2"><h2 class="text-xl font-black text-foreground">ورقة متابعة الفني — الخرسانة الطازجة</h2><div class="flex gap-2"><a href="c39.html" class="px-3 py-2 rounded-lg border text-xs font-bold">رجوع لاختبار C39</a><button id="t-print" class="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold">طباعة / PDF</button></div></div>';
- h+='<div class="flex items-center gap-2 flex-wrap"><label class="text-xs font-bold">رقم تسلسل العينة</label><select id="t-ser" class="input-engineering text-xs" data-cc-skip>'+sers.map(function(s){return '<option'+(s===cur?' selected':'')+'>'+esc(s)+'</option>'}).join('')+'</select><input id="t-new" placeholder="تسلسل جديد" class="input-engineering text-xs" data-cc-skip style="width:120px"><button id="t-add" class="px-3 py-2 rounded-lg border text-xs font-bold">+ إضافة</button></div>';
- if(!cur){root.innerHTML=h+'<p class="text-xs text-muted-foreground">لا توجد مجموعات. أضف مجموعة صب في اختبار C39 أو أدخل تسلسلاً هنا.</p></div>';wire();return}
- var r=rec(cur),g=gs.filter(function(x){return x.serial===cur})[0];
- h+='<div class="text-xs text-muted-foreground">تاريخ الصب: <b class="text-foreground">'+esc(g?g.cast:'—')+'</b> · مواعيد الكسر: <b class="text-foreground">'+esc(g?g.ages.map(function(a){return a.age+' يوم ← '+a.due}).join(' · '):'—')+'</b></div>';
- h+='<div class="grid grid-cols-2 md:grid-cols-3 gap-2">'+FIELDS.map(function(f){return '<div><label class="text-[10px] font-bold block">'+f[1]+'</label><input data-f="'+f[0]+'" type="'+(f[2]||'text')+'" step="any" class="input-engineering w-full text-xs" data-cc-skip value="'+esc(r.f[f[0]])+'"></div>'}).join('')+'</div>';
- h+='<p class="text-[10px] text-muted-foreground">حدود الحرارة والهبوط تُدخل من مواصفات المشروع. لا توجد قيم مسبقة.</p>';
- h+='<div style="overflow:auto"><table class="w-full text-xs" id="t-tab"><thead><tr><th>#</th>'+TH.map(function(x){return '<th class="p-1">'+x+'</th>'}).join('')+'<th>ضمن الحدود</th><th></th></tr></thead><tbody></tbody></table></div><button id="t-row" class="px-3 py-2 rounded-lg border text-xs font-bold">+ خلاطة</button></div>';
- root.innerHTML=h;rows();wire()}
+/* ورقة متابعة الفني بقت جوه سجل الصبة نفسه: الصفحة دي بتفتح ورقة الصبة (أو تقريرها) بدل ما يكون فيه
+   إدخال تاني منفصل. كل حقل كان في الورقة موجود في سجل الصبة، ومفيش حقل بيتكتب مرتين. */
 function status(t,f){var a=chk(t.temp,f.tMin,f.tMax),b=chk(t.slump,f.sMin,f.sMax);if(a==null&&b==null)return '—';return (a===false||b===false)?'✗':'✓'}
-function rows(){var r=rec(cur),tb=root.querySelector('#t-tab tbody');tb.innerHTML=r.trucks.map(function(t,i){return '<tr data-i="'+i+'"><td class="p-1">'+(i+1)+'</td>'+TK.map(function(k,j){return '<td><input data-k="'+k+'" type="'+TT[j]+'" step="any" class="input-engineering text-xs" data-cc-skip style="width:'+(k==='note'?130:(TT[j]==='time'?104:78))+'px" value="'+esc(t[k])+'"></td>'}).join('')+'<td class="p-1 text-center" data-st>'+status(t,r.f)+'</td><td><button data-del="'+i+'" class="text-xs px-2">×</button></td></tr>'}).join('')}
+function draw(){
+ var h='<div class="glass-card-elevated p-4 space-y-3" dir="rtl">'
+  +'<div class="flex items-center justify-between flex-wrap gap-2"><h2 class="text-xl font-black text-foreground">ورقة متابعة الفني — جوه سجل الصبة</h2><a class="px-3 py-2 rounded-lg border text-xs font-bold" href="pq-live.html">كل الصبات</a></div>'
+  +'<p class="text-xs" style="line-height:1.95">كل اللي الفني بيسجله — وقت الوصول، بدء وانتهاء الصب، حرارة وهبوط الموقع، عدد المكعبات، الإضافات، التوقف وسببه، عربية مرفوضة وسببها، والملاحظات — بيتسجل مرة واحدة في ورقة الصبة، والتقرير بيطلع منها على طول. مفيش ورقة تانية بتتكتب لوحدها.</p>'
+  +'<div class="flex items-center gap-2 flex-wrap"><label class="text-xs font-bold">اختار الصبة</label>'
+  +'<select id="t-pour" class="input-engineering text-xs" style="min-width:280px"><option value="">جارٍ تحميل الصبات…</option></select>'
+  +'<button id="t-open" class="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold">افتح ورقة الصبة</button>'
+  +'<a id="t-rep" class="px-3 py-2 rounded-lg border text-xs font-bold" href="#" target="_blank" style="opacity:.55">تقرير الصبة</a></div>'
+  +'<p class="text-[10px] text-muted-foreground">الصبات اللي اتسجلت في الورقة القديمة على الجهاز لسه محفوظة زي ما هي (cc-tech) — ما اتحذفتش، بس الإدخال الجديد بقى في ورقة الصبة.</p></div>';
+ root.innerHTML=h;wire()}
 function wire(){var q=function(s){return root.querySelector(s)};
- var s=q('#t-ser');if(s)s.onchange=function(){cur=s.value;draw()};
- q('#t-add').onclick=function(){var v=q('#t-new').value.trim();if(v){rec(v);cur=v;save();draw()}};
- q('#t-print').onclick=function(){if(cur)window.CC_reportPage()};
- if(!cur)return;var r=rec(cur);
- [].forEach.call(root.querySelectorAll('input[data-f]'),function(i){i.oninput=function(){r.f[i.dataset.f]=i.value;save();[].forEach.call(root.querySelectorAll('tr[data-i]'),function(tr){tr.querySelector('[data-st]').textContent=status(r.trucks[+tr.dataset.i],r.f)})}});
- q('#t-row').onclick=function(){r.trucks.push({no:String(r.trucks.length+1)});save();rows();wire2()};wire2();
- function wire2(){[].forEach.call(root.querySelectorAll('tr[data-i] input'),function(i){i.oninput=function(){var tr=i.closest('tr'),t=r.trucks[+tr.dataset.i];t[i.dataset.k]=i.value;save();tr.querySelector('[data-st]').textContent=status(t,r.f)}});
-  [].forEach.call(root.querySelectorAll('button[data-del]'),function(b){b.onclick=function(){r.trucks.splice(+b.dataset.del,1);save();rows();wire2()}})}}
+ var sel=q('#t-pour'),op=q('#t-open'),rp=q('#t-rep');
+ function go(){var id=sel&&sel.value;if(!id)return;location.href='pq-pour.html?id='+encodeURIComponent(id)}
+ if(op)op.onclick=go;
+ if(sel)sel.onchange=function(){if(rp){rp.href=sel.value?('pq-report.html?id='+encodeURIComponent(sel.value)):'#';rp.style.opacity=sel.value?'1':'.55'}};
+ if(!window.PQ){if(sel)sel.innerHTML='<option value="">تعذر تحميل سجل المنصة</option>';return}
+ PQ.whoAmI().then(function(){return PQ.listColl(PQ.labPath()+'/pq_pours',300).then(function(ps){
+  ps=(ps||[]).filter(function(p){return PQ.onPour(p)}).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||((b.createdAt||0)-(a.createdAt||0))});
+  if(!sel)return;
+  if(!ps.length){sel.innerHTML='<option value="">مفيش صبات مسجلة باسمك</option>';return}
+  sel.innerHTML=ps.slice(0,60).map(function(p){return '<option value="'+esc(p._id)+'">'+esc(p.disp||'')+' — '+esc(p.site||'')+' — '+esc(p.date||'')+(p.code?' · '+esc(p.code):'')+' · '+(p.truckCount||0)+' خلاطة</option>'}).join('');
+  sel.onchange();
+ })}).catch(function(e){if(sel)sel.innerHTML='<option value="">تعذر تحميل الصبات: '+esc(e&&e.message||e)+'</option>'})}
+draw();
 draw();
 /* ---- report (Arabic, shared template, 4 styles) ---- */
 var ENM=[["ورقة متابعة الفني - الخرسانة الطازجة", "Technician Follow-up Sheet - Fresh Concrete"], ["حدود المواصفات (من مواصفات المشروع)", "Specification limits (from project specs)"], ["مقاومة 28 يوم المطلوبة* (MPa)", "Required 28-day strength* (MPa)"], ["درجة حرارة الجو المحيط (°م)", "Ambient temperature (°C)"], ["نوع الخرسانة / رقم الخلطة", "Concrete type / mix no."], ["الأسمنت ومقاومة المواصفات", "Cement and specified strength"], ["المبنى / العنصر الإنشائي", "Building / structural element"], ["تقرير معمل White Sea Mix", "White Sea Mix Laboratory Report"], ["محتوى الأسمنت* (كجم/م٣)", "Cement content* (kg/m³)"], ["متابعة الخلاطات (تابع)", "Truck follow-up (continued)"], ["الأعمار المطلوبة (يوم)", "Required ages (days)"], ["بيانات الصبة والعينة", "Pour and sample data"], ["تاريخ استلام العينة", "Sample receipt date"], ["حرارة الخرسانة (°م)", "Concrete temperature (°C)"], ["طريقة أخذ العينة*", "Sampling method*"], ["رقم تسلسل العينة", "Sample serial no."], ["المصدر / المحطة*", "Source / plant*"], ["متابعة الخلاطات", "Truck follow-up"], ["تم الفحص بواسطة", "Tested by"], ["وقت انتهاء الصب", "Pour end time"], ["رقم المرجع REF", "Reference no."], ["عدد الأسطوانات", "Cylinders"], ["رقم التصريح*", "Permit no.*"], ["نوع الأسمنت*", "Cement type*"], ["عدد المكعبات", "Cubes"], ["الهبوط (مم)", "Slump (mm)"], ["رقم السيارة", "Truck no."], ["الكمية (م٣)", "Qty (m³)"], ["وقت التحميل", "Loading time"], ["رقم التقرير", "Report No."], ["ضمن الحدود", "Within limits"], ["تاريخ الصب", "Pour date"], ["الاستشاري*", "Consultant*"], ["وقت الوصول", "Arrival time"], ["التاريخ:", "Date:"], ["المشروع*", "Project*"], ["حرارة: ", "Temp: "], ["العميل*", "Client*"], ["الموقع*", "Location*"], ["ملاحظات", "Remarks"], ["اعتمده", "Approved by"], ["هبوط: ", "Slump: "], ["مراجعة", "Rev."], ["راجعه", "Reviewed by"], [" إلى ", " to "], ["الفني", "Technician"], [" °م", " °C"], [" مم", " mm"]];function toEn(h){ENM.forEach(function(p){h=h.split(p[0]).join(p[1])});return h}

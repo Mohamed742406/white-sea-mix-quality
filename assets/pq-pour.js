@@ -152,7 +152,7 @@ function truckForm(t){var isNew=!t;t=t||{};var wrap=document.createElement('div'
  function sel(id,label,val,opts){return '<div class="pq-f"><label>'+label+'</label><select id="'+id+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(val||'')===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></div>'}
  function sec(title,note,inner){return '<div style="border:1px solid var(--pq-line);border-radius:10px;padding:10px;margin-bottom:10px"><div style="font-weight:800;font-size:13.5px">'+title+'</div><div class="pq-mut" style="font-size:11.5px;margin:2px 0 8px">'+note+'</div><div class="pq-grid c2">'+inner+'</div></div>'}
  var h='<h2>'+(isNew?'إضافة خلاطة':'تعديل خلاطة #'+(t.no||''))+'</h2>';
- if(fromQr)h+='<div class="pq-note" style="border:1.5px solid #16a34a;background:#f0fdf4;margin-bottom:8px"><b>اتحمّل من إخطار التسليم (مسح QR):</b> رقم السيارة '+esc(t.plate||'—')+' · الكمية '+esc(t.qty||'—')+' م³ · وقت التحميل / الخروج من المحطة '+esc(t.load||'—')+' · وقت الوصول للموقع '+esc(t.arr||'—')+' · حرارة المحطة '+esc(t.tempPlant||'—')+' °م · هبوط المحطة '+esc(t.slumpPlant||'—')+' مم.<br>كمّل خاناتك انت بس من الأقسام اللي تحت.</div>';
+ if(fromQr)h+='<div class="pq-note" style="border:1.5px solid #16a34a;background:#f0fdf4;margin-bottom:8px"><b>اتحمّل من إخطار التسليم (مسح QR):</b> رقم السيارة '+esc(t.plate||'—')+' · السائق '+esc(t.driver||'—')+' · الكمية '+esc(t.qty||'—')+' م³ · نوع الخلطة '+esc((pour&&pour.f&&pour.f.mix)||t.mix||'—')+' · وقت التحميل '+esc(t.load||'—')+(t.leftAt?' · وقت الخروج من المحطة '+esc(t.leftAt):'')+' · وقت الوصول للموقع '+esc(t.arr||'—')+' · حرارة المحطة '+esc(t.tempPlant||'—')+' °م · هبوط المحطة '+esc(t.slumpPlant||'—')+' مم.<br>الباقي عليك: بدء وانتهاء الصب، الهبوط وحرارة الوصول، الإضافات وأسبابها، التوقف والملاحظات — خاناتهم فاضية تحت.</div>';
  h+='<div class="pq-mut" style="font-size:12px;margin-bottom:8px">كل دور بيكتب حقوله هو. الحفظ مش بيطلب أي خانة من دور تاني: الفني بيانات العربية والأوقات وقراءات الموقع، والمعمل التوقفات والرفض والمشاكل والعينات.</div>';
  if(canPlant)h+=sec('بيانات العربية — المحطة','رقم السيارة والسائق والكمية ووقت التحميل، وقراءات المحطة.',
   fld('tf-plate','رقم السيارة',t.plate)+fld('tf-driver','اسم السائق',t.driver)+fld('tf-qty','الكمية (م³)',t.qty,'number','any')
@@ -190,6 +190,7 @@ function truckForm(t){var isNew=!t;t=t||{};var wrap=document.createElement('div'
    ['tf-problems','problems'],['tf-note','note'],['tf-castMethod','castMethod'],['tf-pumpOp','pumpOp'],['tf-vibrator','vibrator'],
    ['tf-returnedM3','returnedM3'],['tf-wasteM3','wasteM3'],
    ['tf-plantIssue','plantIssue'],['tf-plantDelayMin','plantDelayMin'],['tf-plantAddL','plantAddL'],['tf-plantIssueNote','plantIssueNote']];
+  if(isNew&&pour&&pour.f&&pour.f.mix&&!rec.mix)rec.mix=pour.f.mix;
   /* بنبعت الحقول اللي ظاهرة للمستخدم بس — عشان حفظ الفني ميمسحش بيانات المعمل أو الموقع */
   var rec={};MAP.forEach(function(p){if(has(p[0]))rec[p[1]]=v(p[0])});
   if(has('tf-rejected'))rec.rejected=!!v('tf-rejected');
@@ -439,7 +440,8 @@ PQui.boot(PID?'تسجيل الصبة — ورقة الفني':'تسجيل صبة
   if(!sites.length&&!PID){root.innerHTML='<div class="pq-card"><p>لا توجد مواقع متسجلة. '+(PQ.hasRole('manager')?'<a href="pq-sites.html">أضف موقعا من هنا</a> أولا.':'يضيف مدير المحطة المواقع أولا.')+'</p></div>';return}
   PQ.flush().then(processPendSets).then(loadAll).then(function(){if(PID&&!pour){root.innerHTML='<div class="pq-card"><p>الصبة غير موجودة.</p></div>';return}
    var pend=PID?(PQ.jget('cc-pq-pendtrucks',{})[PID]||[]):[];if(pend.length){pend.forEach(function(t){trucks.unshift(t)})}
-   draw();scanTruck();
-   if(window.PQS&&PQS.sweep)PQS.sweep().then(function(n){if(n)reload()}).catch(function(){});
+   var go=function(){draw();scanTruck()};
+   /* sweep first: any pour that closed itself is reloaded before the sheet is drawn, so a scan is never wiped */
+   if(window.PQS&&PQS.sweep)PQS.sweep().then(function(n){if(n)return loadAll()}).catch(function(){}).then(go);else go();
    if(PID&&pour&&pour.status==='open')stopPoll=PQ.poll(function(){return PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000).then(function(ts){if(ts.length!==trucks.filter(function(t){return!t.offline}).length){trucks=ts.sort(function(a,b){return(b.no||0)-(a.no||0)});mergePend();drawTList()}})},15000)})})});
 })();
