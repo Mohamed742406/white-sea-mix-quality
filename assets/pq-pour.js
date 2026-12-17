@@ -31,16 +31,17 @@ function mixField(f,ro){
  var other=!!cur&&codes.indexOf(cur)<0;
  var opts='<option value="">اختر الخلطة</option>'+gs.map(function(g){var c=String(g.code||'').trim();var has=gradeRates(g).length;
   return '<option value="'+esc(c)+'"'+(cur===c?' selected':'')+'>'+esc(c)+(g.desc?' — '+esc(g.desc):'')+(has?'':' (بدون معدلات)')+'</option>'}).join('')
-  +'<option value="__other"'+(other?' selected':'')+'>أخرى (كتابة يدوية)</option>';
+  +(other?'<option value="'+esc(cur)+'" selected>'+esc(cur)+' (غير مسجلة في خلطات المحطة)</option>':'');
  if(ro)return '<div class="pq-f"><label>نوع الخرسانة / رقم الخلطة</label><input class="ro" readonly value="'+esc(cur)+'"></div>';
  return '<div class="pq-f"><label>نوع الخرسانة / رقم الخلطة</label><input type="hidden" data-f="mix" id="pq-mix" value="'+esc(cur)+'">'
+  +(gs.length>6?'<input id="pq-mixq" placeholder="ابحث في الخلطات..." style="margin-bottom:4px">':'')
   +'<select id="pq-mixsel">'+opts+'</select>'
-  +'<input id="pq-mixother" placeholder="اكتب نوع الخرسانة" value="'+esc(other?cur:'')+'" style="margin-top:4px'+(other?'':';display:none')+'">'
-  +(gs.length?'':'<div class="pq-mut" style="font-size:11px">مفيش خلطات في «الخلطات والمعدلات». اكتب النوع يدويا، أو عرّف الخلطات من صفحة المحطة.</div>')
+  +(other?'<div class="pq-mut" style="font-size:11px;color:var(--pq-red);font-weight:700;margin-top:4px">الخلطة دي محفوظة على الصبة بس مش مسجلة في «الخلطات والمعدلات» — اختار خلطة مسجلة عشان المسحوبات تتحسب.</div>':'')
+  +(gs.length?'<div class="pq-mut" style="font-size:11px;margin-top:4px">القائمة من خلطات المحطة المسجلة في «الخلطات والمعدلات».</div>':'<div class="pq-mut" style="font-size:11px;color:var(--pq-red);font-weight:700;margin-top:4px">مفيش خلطات مسجلة في «الخلطات والمعدلات». عرّف الخلطات من صفحة المحطة الأول.</div>')
   +'</div>'}
-function mixSync(){var s=document.getElementById('pq-mixsel'),o=document.getElementById('pq-mixother'),hid=document.getElementById('pq-mix');
+function mixSync(){var s=document.getElementById('pq-mixsel'),hid=document.getElementById('pq-mix');
  if(!hid)return String((pour&&pour.f&&pour.f.mix)||'').trim();
- var v=s?s.value:hid.value;var out=(v==='__other')?String((o&&o.value)||'').trim():v;hid.value=out;return out}
+ var out=s?s.value:String(hid.value||'').trim();hid.value=out;return out}
 /* كارت كميات الخامات للصبة: معدل الدرجة × حجم الصبة الفعلي (مجموع الخلاطات) */
 function drawMats(){var box=document.getElementById('pq-mats');if(!box)return;
  var code=mixSync();var vol=pourVol();var h='<div class="pq-card"><h2>كميات الخامات للصبة</h2>';
@@ -335,8 +336,11 @@ function draw(){var h=hBar()+hWay();
  if(pour&&window.PQW)PQW.wire(root,pour,trucks,me,reload)}
 function wire(){drawAges();
  var ms=document.getElementById('pq-mixsel');
- if(ms)ms.onchange=function(){var o=document.getElementById('pq-mixother');if(ms.value==='__other'){if(o){o.style.display='';o.focus()}}else if(o){o.style.display='none';o.value=''}mixSync();drawMats()};
- var mo=document.getElementById('pq-mixother');if(mo)mo.oninput=function(){mixSync();drawMats()};
+ if(ms)ms.onchange=function(){mixSync();drawMats()};
+ var mq=document.getElementById('pq-mixq');
+ if(mq&&ms)mq.oninput=function(){var t=mq.value.trim().toLowerCase(),first=null,n=0;
+  [].forEach.call(ms.options,function(o,i){if(!i)return;var hit=!t||o.text.toLowerCase().indexOf(t)>=0;o.hidden=!hit;o.style.display=hit?'':'none';if(hit){n++;if(!first)first=o}});
+  if(t&&n===1&&first){ms.value=first.value;mixSync();drawMats()}};
  drawMats();
  [].forEach.call(root.querySelectorAll('input[data-f]'),function(i){i.onchange=function(){if(!pour)return;}});
  var sv=document.getElementById('pq-save');if(sv)sv.onclick=savePour;
@@ -392,19 +396,21 @@ try{window.mixSnapshot=mixSnapshot}catch(e){}
 function savePour(){mixSync();var f={};[].forEach.call(root.querySelectorAll('input[data-f]'),function(i){f[i.dataset.f]=i.value.trim()});[].forEach.call(root.querySelectorAll('select[data-sf]'),function(i){f[i.dataset.sf]=i.value.trim()});
  var date=(document.getElementById('pq-date')||{}).value||PQ.today();
  if(!f.client||!f.project){alert('العميل والمشروع حقول مطلوبة.');return}
- var _mg=gradeByCode(f.mix);var mixMeta={mixGrade:_mg?_mg.id:'',mixDesc:_mg?(_mg.desc||''):''};
+ var _mg=gradeByCode(f.mix);var mixMeta={mixId:_mg?(_mg.id||''):'',mixGrade:_mg?_mg.id:'',mixDesc:_mg?(_mg.desc||''):'',mixComponents:_mg?gradeRates(_mg).map(function(x){return{name:x.name,unit:x.unit,rate:x.rate}}):[]};
+ if(!_mg){if(!pour)return alert('اختر الخلطة من خلطات المحطة. القائمة بتتولد من «الخلطات والمعدلات» — مش كتابة حرة.');
+  if(!confirm('الخلطة «'+(f.mix||'')+'» مش مسجلة في خلطات المحطة، فمفيش مكونات تتحسب عليها. تحفظ زي ما هي؟'))return}
  if(!pour){var siteName=((document.getElementById('pq-site')||{}).value||'').trim();if(!siteName){alert('اكتب اسم الموقع.');return}
   var site=sites.filter(function(s){return s.name===siteName})[0];
   var siteP=site?Promise.resolve(site):PQ.createDoc(PQ.labPath()+'/pq_sites',null,{name:siteName,project:f.project||'',client:f.client||'',consultant:f.consultant||'',active:true,at:Date.now()}).then(function(ns){sites.push(ns);return ns});
   var seqP=siteP.then(function(site2){site=site2;return navigator.onLine?PQ.nextPourSeq():Promise.resolve(Date.now()%100000)});
   var codeP=seqP.then(function(seq){return(navigator.onLine?PQ.allocCodes(date,1).catch(function(){return null}):Promise.resolve(null)).then(function(cd){return{seq:seq,cd:cd}})});
   return codeP.then(function(sc){var seq=sc.seq,cd=sc.cd||{};var disp=PQ.pourDisplayId(site,seq);var plan={};Object.keys(agesPlan).forEach(function(a){if(agesPlan[a]>0)plan[a]=agesPlan[a]});
-   return PQ.withSpec(f).then(function(ff){return PQ.createDoc(PQ.labPath()+'/pq_pours',null,{disp:disp,seq:seq,site:site.name,siteId:site._id,project:site.project||ff.project,date:date,f:ff,agesPlan:plan,status:'open',createdBy:me.email,createdByName:me.name||me.email,createdAt:Date.now(),updatedAt:Date.now(),truckCount:0,totalQty:0,techs:(PQ.hasRole('technician')?[me.email]:[]),code:(cd.codes||[])[0]||'',codeSeq:(cd.codeSeqs||[])[0]||null,codeYear:cd.codeYear||null,mix:mixSnapshot(),mixGrade:mixMeta.mixGrade,mixDesc:mixMeta.mixDesc})})}).then(function(p){
+   return PQ.withSpec(f).then(function(ff){return PQ.createDoc(PQ.labPath()+'/pq_pours',null,{disp:disp,seq:seq,site:site.name,siteId:site._id,project:site.project||ff.project,date:date,f:ff,agesPlan:plan,status:'open',createdBy:me.email,createdByName:me.name||me.email,createdAt:Date.now(),updatedAt:Date.now(),truckCount:0,totalQty:0,techs:(PQ.hasRole('technician')?[me.email]:[]),code:(cd.codes||[])[0]||'',codeSeq:(cd.codeSeqs||[])[0]||null,codeYear:cd.codeYear||null,mix:mixSnapshot(),mixId:mixMeta.mixId,mixGrade:mixMeta.mixGrade,mixDesc:mixMeta.mixDesc,mixComponents:mixMeta.mixComponents})})}).then(function(p){
    return PQ.audit('new-pour',p.disp,'تسجيل الصبة '+p.disp+' في '+p.site).then(function(){
     var plan2=agesPlan,chain=Promise.resolve();var any=Object.keys(plan2).some(function(a){return plan2[a]>0});
     if(any)chain=PQ.incr(PQ.labPath()+'/pq_pours/'+p._id+'/m/meta','setSeq',0).then(function(){return makeSetsOn(p._id,0,plan2,p.disp,date,p.code)});
     return chain.then(function(){location.href='pq-pour.html?id='+p._id})})},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}
- PQ.withSpec(f).then(function(ff){var np={f:ff,date:date,agesPlan:pour.agesPlan||{},updatedAt:Date.now(),mixGrade:mixMeta.mixGrade,mixDesc:mixMeta.mixDesc};if(!pour.mix)np.mix=mixSnapshot();if(pour.status==='planned')np.status='open';
+ PQ.withSpec(f).then(function(ff){var np={f:ff,date:date,agesPlan:pour.agesPlan||{},updatedAt:Date.now(),mixId:mixMeta.mixId,mixGrade:mixMeta.mixGrade,mixDesc:mixMeta.mixDesc,mixComponents:mixMeta.mixComponents};if(!pour.mix)np.mix=mixSnapshot();if(pour.status==='planned')np.status='open';
  return PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,np)}).then(function(){alert('حُفظت.')},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}
 function makeSetsOn(pid,truckNo,ageCnt,disp,date,code){var save=pour;pour={disp:disp,date:date,code:code||''};PID=pid;var r=makeSets(truckNo,ageCnt);return r}
 /* QR scan from the delivery notice: any number of technicians can scan the same truck. All open the same pour/truck record.

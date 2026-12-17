@@ -2,17 +2,36 @@
    copy yesterday, join requests with approval, move techs, full audit log. Technician: my day + join. */
 (function(){
 var root=document.getElementById('pq-root');
-var me=null,date=PQ.today(),sched=null,pours=[],techs=[],joins=[];
+var me=null,date=PQ.today(),sched=null,pours=[],techs=[],joins=[],ST=null;
 function esc(s){return PQ.esc(s)}
-function load(){return Promise.all([PQ.getDoc(PQ.labPath()+'/pq_sched/'+date),PQ.listColl(PQ.labPath()+'/pq_pours',500),PQ.query('station_users',[{f:'lab',v:PQ.lab()}],null,100).catch(function(){return[]}),PQ.listColl(PQ.labPath()+'/pq_join',200)]).then(function(r){
+function load(){return Promise.all([PQ.getDoc(PQ.labPath()+'/pq_sched/'+date),PQ.listColl(PQ.labPath()+'/pq_pours',500),PQ.query('station_users',[{f:'lab',v:PQ.lab()}],null,100).catch(function(){return[]}),PQ.listColl(PQ.labPath()+'/pq_join',200),stationDoc()]).then(function(r){
  sched=r[0]||{entries:[],log:[]};pours=r[1];techs=r[2].filter(function(u){return u.role==='technician'&&u.active!==false});
- joins=r[3].filter(function(j){return j.status==='pending'})})}
+ joins=r[3].filter(function(j){return j.status==='pending'});ST=r[4]})}
+/* خلطات المحطة المسجلة (نفس مصدر صفحة «الخلطات والمعدلات»)، عشان اختيار الخلطة يبقى من القائمة مش كتابة حرة */
+function stationDoc(){var loc=null;try{loc=window.CCSt?CCSt.load():null}catch(e){loc=null}
+ if(loc&&(loc.grades||[]).length)return Promise.resolve({materials:loc.materials||[],grades:loc.grades||[]});
+ return PQ.getDoc(PQ.labPath()+'/pq_meta/station').then(function(d){if(!d||!d.json)return {materials:[],grades:[]};
+  try{var j=JSON.parse(d.json);return {materials:j.materials||[],grades:j.grades||[]}}catch(e){return {materials:[],grades:[]}}},function(){return {materials:[],grades:[]}})}
+function gradesList(){return ((ST&&ST.grades)||[]).filter(function(g){return String(g.code||'').trim()})}
+function gradeByCode(c){c=String(c||'').trim();if(!c)return null;return gradesList().filter(function(g){return String(g.code||'').trim()===c})[0]||null}
+function gradeById(id){if(!id)return null;return gradesList().filter(function(g){return g.id===id})[0]||null}
+function gradeRates(g){var out=[];((ST&&ST.materials)||[]).forEach(function(m){var r=parseFloat(((g&&g.rates)||{})[m.id]);if(isFinite(r)&&r!==0)out.push({name:m.name||'',unit:m.unit||'',rate:r})});return out}
+/* الصبة اللي الجدول بيشاور عليها: المعرّف المحفوظ أولا، وبعده مطابقة نصية لو مطابقة واحدة بس (دفاعي) */
+function pourOf(e){if(!e)return null;
+ if(e.pid){var byId=pours.filter(function(x){return x._id===e.pid})[0];if(byId)return byId}
+ var m=pours.filter(function(x){return x.disp===e.disp&&(!x.date||x.date===date)});
+ if(m.length===1)return m[0];
+ return null}
+/* ترحيل دفاعي: بياخد المعرّف بس لو فيه مطابقة واحدة، ومبيكسرش أي صف قديم */
+function migratePids(){var changed=false;(sched.entries||[]).forEach(function(e){if(!e||e.pid)return;
+ var m=pours.filter(function(x){return x.disp===e.disp&&(!x.date||x.date===date)});if(m.length===1){e.pid=m[0]._id;changed=true}});
+ return changed?save('ربط صبات الجدول بمعرّف الصبة (ترحيل تلقائي)'):Promise.resolve()}
 function save(logText){sched._logDirty=undefined;if(logText)sched.log=(sched.log||[]).concat([{at:Date.now(),by:me.email,byName:me.name||me.email,text:logText}]);
  var o={entries:sched.entries||[],log:(sched.log||[]).slice(-80),date:date};return PQ.patchDoc(PQ.labPath()+'/pq_sched/'+date,o).catch(function(){return PQ.createDoc(PQ.labPath()+'/pq_sched',date,o)})}
 function codeOf(e){if(e.code)return e.code;var l=pours.filter(function(p){return p.disp===e.disp})[0];return(l&&l.code)||''}
 function codeChip(e){var c=codeOf(e);return c?'<br><span class="pq-chip b" dir="ltr" style="margin-top:3px">'+esc(c)+'</span>':''}
-function planBits(e){var a=[];if(e.mix)a.push('خلطة '+e.mix);if(e.qty)a.push(e.qty+' م³');if(e.method)a.push(e.method);if(e.techOrder)a.push('ترتيب الفني '+e.techOrder);return a}
-function planLine(e){var a=planBits(e);return a.length?'<div class="pq-plan">'+a.map(function(x){return '<span><bdi>'+esc(x)+'</bdi></span>'}).join('<i class="pq-plan-s">·</i>')+'</div>':''}
+function planBits(e){var a=[];if(e.mix)a.push('خلطة '+e.mix);if(e.strength)a.push('جهد '+e.strength+' MPa');if(e.qty)a.push(e.qty+' م³');if(e.method)a.push(e.method);if(e.techOrder)a.push('ترتيب الفني '+e.techOrder);return a}
+function planLine(e){var a=planBits(e);var ph=String((e&&e.phone)||'').trim();if(ph)a.push('ت: '+ph);return a.length?'<div class="pq-plan">'+a.map(function(x){return '<span><bdi>'+esc(x)+'</bdi></span>'}).join('<i class="pq-plan-s">·</i>')+'</div>':''}
 function siteRange(ents){var cs=ents.map(codeOf).filter(Boolean);if(!cs.length)return '';return ' <span class="pq-chip b" dir="ltr" title="الأكواد المخصصة للموقع اليوم">'+esc(cs.length===1?cs[0]:cs[0]+' → '+cs[cs.length-1])+'</span>'}
 function genDay(){if(!navigator.onLine)return alert('توليد الأكواد يحتاج اتصال بالإنترنت.');var sites=[];(sched.entries||[]).forEach(function(e){if(sites.indexOf(e.site)<0)sites.push(e.site)});
  var list=[];sites.forEach(function(s){entriesOf(s).forEach(function(e){if(!codeOf(e))list.push(e)})});
@@ -25,7 +44,7 @@ function draw(){var mgr=me.role==='manager'||me.role==='quality';
  var sites=[];(sched.entries||[]).forEach(function(e){if(sites.indexOf(e.site)<0)sites.push(e.site)});
  var dayName=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][new Date(date+'T12:00:00').getDay()];
  var h='<div class="pq-card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between"><div style="display:flex;gap:6px;align-items:center"><button class="pq-btn ghost sm" id="pq-prev">◀</button><b style="font-size:15px">'+dayName+' · '+date+'</b><button class="pq-btn ghost sm" id="pq-next">▶</button></div>';
- if(mgr)h+='<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pq-btn sm" id="pq-copy">نسخ جدول أمس</button><button class="pq-btn sm" id="pq-gen">توليد أكواد اليوم</button><button class="pq-btn sm" id="pq-addplan">+ إضافة صبة مخططة</button><button class="pq-btn ghost sm" id="pq-print">طباعة الجدول</button><button class="pq-btn ghost sm" id="pq-exp">تصدير</button><button class="pq-btn ghost sm" id="pq-imp">استيراد</button><input type="file" id="pq-impf" accept=".json" style="display:none"></div>';
+ if(mgr)h+='<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pq-btn sm" id="pq-copy">نسخ جدول أمس</button><button class="pq-btn sm" id="pq-gen">توليد أكواد اليوم</button><button class="pq-btn sm" id="pq-addplan">+ إضافة صبة مخططة</button><button class="pq-btn ghost sm" id="pq-print">طباعة الجدول</button><button class="pq-btn sm" id="pq-printprog">طباعة برنامج اليوم</button><button class="pq-btn ghost sm" id="pq-copyprog">نسخ البرنامج كنص</button><button class="pq-btn ghost sm" id="pq-exp">تصدير</button><button class="pq-btn ghost sm" id="pq-imp">استيراد</button><input type="file" id="pq-impf" accept=".json" style="display:none"></div>';
  h+='</div>';
  var side='';
  if(mgr){
@@ -40,7 +59,8 @@ function draw(){var mgr=me.role==='manager'||me.role==='quality';
   var hasLive=ents.some(function(e){var l=pours.filter(function(p){return p.disp===e.disp})[0];return l&&l.status==='open'});
   h+='<div class="pq-card pq-sitecard'+(hasLive?' live':'')+'"><h2>الموقع: '+esc(site)+' <span class="pq-chip n">'+ents.length+' صبة</span>'+siteRange(ents)+'</h2><div class="pq-tw"><table class="pq-tbl"><thead><tr><th>الصبة</th><th>العميل</th><th>العنصر</th><th>الوقت</th><th>الحالة</th><th>الفنيين المسندين</th>'+(mgr?'<th class="no-print">إجراءات</th>':'')+'</tr></thead><tbody>';
   h+=ents.map(function(e,i){var gi=(sched.entries||[]).indexOf(e);var live=pours.filter(function(p){return p.disp===e.disp})[0];
-   return '<tr><td><b>'+esc(e.disp)+'</b>'+codeChip(e)+'</td><td>'+esc((live&&live.f&&live.f.client)||e.client||'')+'</td><td>'+esc(e.element||'')+planLine(e)+'</td><td>'+esc(e.time||'')+'</td><td>'+(live&&live.status==='open'?'<span class="pq-chip g">جارية</span>':'<span class="pq-chip n">مخططة</span>')+'</td><td>'+((e.techs||[]).length?(e.techs||[]).map(function(t){return '<span class="pq-chip b">'+esc((e.techNames||{})[t]||t.split('@')[0])+'</span>'}).join(''):'<span style="color:var(--pq-red);font-weight:800">لا يوجد فني مسند</span>')+'</td>'+(mgr?'<td class="no-print"><div class="pq-acts"><button class="pq-addchip" data-assign="'+gi+'">+ فني</button><button class="pq-btn ghost sm" data-edit="'+gi+'">تعديل</button><button class="pq-btn rd sm" data-del="'+gi+'">حذف</button></div></td>':'')+'</tr>'}).join('');
+   var lp=pourOf(e);
+   return '<tr><td>'+(lp?'<a href="pq-pour.html?id='+lp._id+'" style="text-decoration:none;color:inherit;border-bottom:1px dashed var(--pq-navy)"><b>'+esc(e.disp)+'</b></a>':'<b>'+esc(e.disp)+'</b>')+codeChip(e)+'</td><td>'+esc((live&&live.f&&live.f.client)||e.client||'')+'</td><td>'+esc(e.element||'')+planLine(e)+'</td><td>'+esc(e.time||'')+'</td><td>'+(live&&live.status==='open'?'<span class="pq-chip g">جارية</span>':'<span class="pq-chip n">مخططة</span>')+'</td><td>'+((e.techs||[]).length?(e.techs||[]).map(function(t){return '<span class="pq-chip b">'+esc((e.techNames||{})[t]||t.split('@')[0])+'</span>'}).join(''):'<span style="color:var(--pq-red);font-weight:800">لا يوجد فني مسند</span>')+'</td>'+(mgr?'<td class="no-print"><div class="pq-acts">'+(lp?'<a class="pq-btn sm" href="pq-pour.html?id='+lp._id+'" style="text-decoration:none">فتح الصبة</a>':'')+'<button class="pq-addchip" data-assign="'+gi+'">+ فني</button><button class="pq-btn ghost sm" data-edit="'+gi+'">تعديل</button><button class="pq-btn rd sm" data-del="'+gi+'">حذف</button></div></td>':'')+'</tr>'}).join('');
   h+='</tbody></table></div></div>'});
  if(mgr){h+='<div class="pq-card"><h3>سجل التعديلات</h3>'+((sched.log||[]).slice().reverse().slice(0,20).map(function(l){return '<div class="pq-mut" style="padding:3px 0">'+PQ.fmtTime(l.at)+' — '+esc(l.byName||l.by)+': '+esc(l.text)+'</div>'}).join('')||'<p class="pq-mut">لا تعديلات بعد.</p>')+'</div>';
   h+='<div class="pq-mut">التعديل: مدير الجودة ومدير المحطة. يوزّع الفنيين مدير الجودة، ويعدل مدير المحطة، ويظهر للفني إشعار عند أي تعديل.</div>'}
@@ -53,6 +73,50 @@ function draw(){var mgr=me.role==='manager'||me.role==='quality';
    return '<div class="pq-rowcard"><div style="display:flex;justify-content:space-between;align-items:center"><span><b>'+esc(p.disp)+'</b> · '+esc(p.site)+' <span class="pq-chip o">'+(p.techs||[]).length+' فنيين</span></span>'+(asked?'<span class="pq-chip y">طلبك قيد المراجعة</span>':'<button class="pq-btn ghost sm" data-join="'+p._id+'" data-disp="'+esc(p.disp)+'">طلب انضمام</button>')+'</div><div class="pq-mut">الانضمام بموافقة مدير الجودة</div></div>'}).join('')+'</div>'}
  if(mgr&&side)h=h.slice(0,mainStart)+'<div class="pq-grid rsp r21" style="align-items:start"><div>'+h.slice(mainStart)+'</div>'+side+'</div>';
  root.innerHTML=h;wire()}
+/* برنامج اليوم: نسخة نظيفة للطباعة A4 (من غير لوحة الفنيين والسجل)، ونسخة نصية للواتساب */
+function progRows(){var list=(sched.entries||[]).slice().sort(function(a,b){return String(a.time||'99').localeCompare(String(b.time||'99'))});
+ return list.map(function(e){var lp=pourOf(e);var g=(e.mixId&&gradeById(e.mixId))||gradeByCode(e.mix);
+  return {time:e.time||'',disp:e.disp,site:e.site,element:e.element||'',mix:e.mix||'',mixDesc:(g&&g.desc)||'',
+   strength:e.strength||'',qty:e.qty||'',method:e.method||'',client:(lp&&lp.f&&lp.f.client)||e.client||'',
+   phone:e.phone||(lp&&lp.phone)||'',techs:(e.techs||[]).map(function(t){return (e.techNames||{})[t]||t.split('@')[0]}),
+   status:(lp&&lp.status)||'planned'}})}
+function progSites(){var out=[],seen={};progRows().forEach(function(r){if(!seen[r.site]){seen[r.site]=1;out.push(r.site)}});return out}
+function buildProgHtml(){
+ var rows=progRows(),bySite=progSites();if(!rows.length)return '<div style="padding:10mm;text-align:center;font-weight:700">لا صبات مخططة في '+esc(date)+'</div>';
+ var h='<div style="direction:rtl;font-family:Cairo,system-ui,sans-serif;color:#111;padding:4mm 0">'
+  +'<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a5f;padding-bottom:4px">'
+  +'<div><div style="font-size:16px;font-weight:800">White Sea Mix — برنامج صبات اليوم</div>'
+  +'<div style="font-size:11px;color:#444;margin-top:2px">'+esc(PQ.lab?PQ.lab():'')+'</div></div>'
+  +'<div style="text-align:left;font-size:11px"><div><b>التاريخ:</b> '+esc(date)+'</div><div><b>عدد الصبات:</b> '+rows.length+'</div></div></div>';
+ bySite.forEach(function(site){var rs=rows.filter(function(r){return r.site===site});
+  h+='<div style="margin-top:6mm"><div style="font-size:12.5px;font-weight:800;margin-bottom:3px">الموقع: '+esc(site)+' <span style="font-weight:600;color:#555">('+rs.length+' صبة)</span></div>'
+   +'<table style="width:100%;border-collapse:collapse;font-size:10.5px"><thead><tr>'
+   +['الوقت','الصبة','العنصر','الخلطة','الجهد MPa','الكمية م³','طريقة الصب','العميل / التواصل','الفنيين'].map(function(t){return '<th style="border:1px solid #666;background:#eef2f7;padding:3px 4px;text-align:right">'+t+'</th>'}).join('')
+   +'</tr></thead><tbody>';
+  rs.forEach(function(r){h+='<tr>'+[esc(r.time),esc(r.disp),esc(r.element),(esc(r.mix)+(r.mixDesc?' — '+esc(r.mixDesc):'')),esc(r.strength),esc(r.qty),esc(r.method),(esc(r.client)+(r.phone?' · '+esc(r.phone):'')),(r.techs.length?esc(r.techs.join('، ')):'—')].map(function(c,i){return '<td style="border:1px solid #999;padding:3px 4px;'+(i===4||i===5?'text-align:center;':'')+'">'+(c||'—')+'</td>'}).join('')+'</tr>'});
+  h+='</tbody></table></div>'});
+ h+='<div style="margin-top:6mm;font-size:9.5px;color:#555;display:flex;justify-content:space-between"><span>توقيع مسؤول المحطة: ..............................</span><span>توقيع مدير الجودة: ..............................</span></div></div>';
+ return h}
+function printProg(){var d=document.createElement('div');d.className='fp-page';d.id='pq-progsheet';
+ d.setAttribute('style','display:block;background:#fff;padding:6mm;box-sizing:border-box');
+ d.innerHTML=buildProgHtml();document.body.appendChild(d);
+ PQ.printAs(['برنامج صبات',date]);
+ var kill=function(){var x=document.getElementById('pq-progsheet');if(x)x.parentNode.removeChild(x);window.removeEventListener('afterprint',kill)};
+ window.addEventListener('afterprint',kill);setTimeout(kill,20000)}
+function progText(){var rows=progRows();if(!rows.length)return 'لا صبات مخططة في '+date;
+ var t=['برنامج صبات يوم '+date,''];
+ progSites().forEach(function(site){t.push('■ '+site);rows.filter(function(r){return r.site===site}).forEach(function(r){
+  var a=[r.time,r.disp,r.element].filter(Boolean).join(' · ');
+  var b=[];if(r.mix)b.push('خلطة '+r.mix+(r.mixDesc?' ('+r.mixDesc+')':''));if(r.strength)b.push('جهد '+r.strength+' MPa');if(r.qty)b.push(r.qty+' م³');if(r.method)b.push(r.method);
+  t.push('- '+a+(b.length?' — '+b.join(' · '):''));
+  if(r.client||r.phone)t.push('  العميل: '+[r.client,r.phone].filter(Boolean).join(' — '));
+  if(r.techs.length)t.push('  الفنيين: '+r.techs.join('، '))});t.push('')});
+ return t.join('\n')}
+function copyProg(){var t=progText();
+ var done=function(ok){alert(ok?'تم نسخ البرنامج كنص. الصقه في جروب الواتساب أو الرسائل.':'تعذر النسخ تلقائيا. اطبع الورقة أو انسخ من هنا:\n\n'+t.slice(0,900))};
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){done(1)},function(){fallback()})}else fallback();
+ function fallback(){var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+  var ok=false;try{ok=document.execCommand('copy')}catch(e){ok=false}ta.parentNode.removeChild(ta);done(ok)}}
 function wire(){var q=function(s){return root.querySelector(s)};
  var pv=q('#pq-prev'),nx=q('#pq-next');if(pv)pv.onclick=function(){date=PQ.addDays(date,-1);load().then(draw)};if(nx)nx.onclick=function(){date=PQ.addDays(date,1);load().then(draw)};
  var cp=q('#pq-copy');if(cp)cp.onclick=function(){var y=PQ.addDays(date,-1);PQ.getDoc(PQ.labPath()+'/pq_sched/'+y).then(function(ys){if(!ys||!(ys.entries||[]).length)return alert('لا يوجد جدول أمس ('+y+').');
@@ -70,6 +134,8 @@ function wire(){var q=function(s){return root.querySelector(s)};
   PQ.patchDoc(PQ.labPath()+'/pq_join/'+j._id,{status:'rejected',by2:me.email,at2:Date.now()}).then(function(){return PQ.notify(j.by,'join-no','رُفض طلب انضمامك للصبة '+j.disp,{ref:j.pid})}).then(function(){load().then(draw)})}});
  [].forEach.call(root.querySelectorAll('[data-join]'),function(b){b.onclick=function(){PQ.createDoc(PQ.labPath()+'/pq_join',null,{pid:b.dataset.join,disp:b.dataset.disp,by:me.email,byName:me.name||me.email,status:'pending',at:Date.now()}).then(function(){return PQ.notifyRole('quality','join-req',(me.name||me.email)+' يطلب الانضمام للصبة '+b.dataset.disp,{ref:b.dataset.join})}).then(function(){load().then(draw)})}});
  var pr=q('#pq-print');if(pr)pr.onclick=function(){PQ.printAs(['جدول التوزيع اليومي',date])};
+ var pp=q('#pq-printprog');if(pp)pp.onclick=printProg;
+ var cpp=q('#pq-copyprog');if(cpp)cpp.onclick=copyProg;
  var ex=q('#pq-exp');if(ex)ex.onclick=function(){var blob=new Blob([JSON.stringify({app:'pqplant-sched',v:1,date:date,entries:sched.entries||[]},null,1)],{type:'application/json'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pq-sched-'+date+'.json';a.click()};
  var im=q('#pq-imp'),imf=q('#pq-impf');if(im&&imf){im.onclick=function(){imf.click()};imf.onchange=function(){var f=imf.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result);if(!j||!j.entries)throw 0;sched.entries=(sched.entries||[]).concat(j.entries);save('استيراد جدول ('+j.entries.length+' صبة)').then(function(){load().then(draw)})}catch(e){alert('ملف غير صالح')}};r.readAsText(f)}}}
 function planForm(gi){
@@ -78,6 +144,13 @@ function planForm(gi){
  PQ.listColl(PQ.labPath()+'/pq_sites',100).then(function(ss){ss=ss.filter(function(s){return s.active!==false});
  if(document.getElementById('pq-planform'))return;var w=document.createElement('div');w.id='pq-planform';w.className='pq-card';w.style.border='2px solid var(--pq-navy)';
  var mixes=[];pours.forEach(function(p){var m=(p.f&&p.f.mix)||p.planMix||'';if(m&&mixes.indexOf(m)<0)mixes.push(m)});
+ /* قائمة الخلطات = خلطات المحطة المسجلة فقط. قيمة قديمة مش في القائمة تظهر للقراءة بس، عشان ما نضيّعش بيانات صبة قديمة */
+ var gs=gradesList(),known=gs.map(function(g){return String(g.code||'').trim()});
+ var curMix=(edit&&edit.mix)||'',curMixId=(edit&&edit.mixId)||'';
+ var mixOpts='<option value="">— اختر الخلطة —</option>'+gs.map(function(g){var c=String(g.code||'').trim();
+  return '<option value="'+esc(g.id||c)+'" data-code="'+esc(c)+'"'+(curMixId?curMixId===g.id:(curMix===c)?' selected':'')+'>'+esc(c)+(g.desc?' — '+esc(g.desc):'')+'</option>'}).join('');
+ if(curMix&&known.indexOf(curMix)<0)mixOpts='<option value="__legacy" data-code="'+esc(curMix)+'" selected>'+esc(curMix)+' (غير مسجلة في خلطات المحطة)</option>'+mixOpts;
+ if(!gs.length)mixOpts='<option value="">لا توجد خلطات مسجلة — أضفها من «الخلطات والمعدلات»</option>'+mixOpts;
  var curSite=edit?ss.filter(function(s){return s.name===edit.site})[0]:null;
  var opts=ss.map(function(s){return '<option value="'+esc(s._id)+'"'+(curSite&&curSite._id===s._id?' selected':'')+'>'+esc(s.name)+'</option>'}).join('');
  if(edit&&!curSite)opts='<option value="__cur" selected>'+esc(edit.site||'')+'</option>'+opts;
@@ -89,7 +162,9 @@ function planForm(gi){
   +'<div class="pq-f" id="pf-newbox" style="display:none"><label>اسم الموقع</label><input id="pf-nn"><label style="margin-top:6px">العميل / المشروع</label><input id="pf-nc"></div>'
   +'<div class="pq-f"><label>العنصر</label><input id="pf-el" value="'+v('element')+'"></div>'
   +'<div class="pq-f"><label>الوقت</label><input id="pf-time" type="time" value="'+v('time')+'"></div>'
-  +'<div class="pq-f"><label>الخلطة المطلوبة</label><input id="pf-mix" list="pf-mixl" value="'+v('mix')+'" placeholder="مثال: C35/20 أو رقم الخلطة"><datalist id="pf-mixl">'+mixes.map(function(m){return '<option value="'+esc(m)+'">'}).join('')+'</datalist></div>'
+  +'<div class="pq-f"><label>الخلطة المطلوبة (من خلطات المحطة)</label>'+(gs.length>6?'<input id="pf-mixq" placeholder="ابحث في الخلطات..." style="margin-bottom:4px">':'')+'<select id="pf-mix">'+mixOpts+'</select><div class="pq-mut" id="pf-mixinfo" style="margin-top:4px"></div></div>'
+  +'<div class="pq-f"><label>الجهد المطلوب (MPa)</label><input id="pf-str" type="number" step="any" min="0" inputmode="decimal" value="'+v('strength')+'" placeholder="مثال: 30"></div>'
+  +'<div class="pq-f"><label>رقم تواصل العميل</label><input id="pf-ph" dir="ltr" inputmode="tel" value="'+v('phone')+'" placeholder="من سجل العملاء، ويمكن تعديله"></div>'
   +'<div class="pq-f"><label>الكمية (م³)</label><input id="pf-qty" type="number" step="any" min="0" inputmode="decimal" value="'+v('qty')+'"></div>'
   +'<div class="pq-f"><label>طريقة الصب</label><select id="pf-method"><option value="">—</option>'+['مضخة','مزراب'].map(function(m){return '<option'+(edit&&edit.method===m?' selected':'')+'>'+m+'</option>'}).join('')+'</select></div>'
   +'<div class="pq-f"><label>ترتيب الفني</label><input id="pf-order" type="number" step="1" min="1" inputmode="numeric" value="'+v('techOrder')+'"></div>'
@@ -105,10 +180,31 @@ function planForm(gi){
   var parts=[];if(sr.client)parts.push('العميل: '+esc(sr.client));if(sr.project)parts.push('المشروع: '+esc(sr.project));if(sr.consultant)parts.push('الاستشاري: '+esc(sr.consultant));if(sr.manager)parts.push('المسؤول: '+esc(sr.manager));if(sr.phone)parts.push('تليفون: '+esc(sr.phone));if(sr.address)parts.push('العنوان: '+esc(sr.address));
   inf.innerHTML=parts.length?('من سجل العملاء — '+parts.join(' · ')+'<div class="pq-mut" style="margin-top:4px">بتتكتب في الصبة تلقائيا.</div>'):'<span class="pq-mut">السجل مفيش فيه بيانات لهذا العميل. كمّلها من «سجل العملاء والمواقع».</span>';
   inf.style.display=''};sel0.onchange=chg;if(!ss.length&&!edit){sel0.value='__new'}chg();
+ var mixSel=w.querySelector('#pf-mix'),mixInf=w.querySelector('#pf-mixinfo'),phIn=w.querySelector('#pf-ph'),qtyIn=w.querySelector('#pf-qty');
+ var showMix=function(){var opt=mixSel.options[mixSel.selectedIndex]||{};var g=(mixSel.value&&mixSel.value!=='__legacy')?gradeById(mixSel.value):gradeByCode(opt.getAttribute?opt.getAttribute('data-code'):'');
+  if(!g){mixInf.innerHTML=mixSel.value?'<span style="color:var(--pq-red);font-weight:700">الخلطة غير مسجلة في المحطة — اختر خلطة من القائمة عشان المسحوبات تتحسب صح.</span>':'مكونات الخلطة تظهر هنا بعد الاختيار.';return}
+  var rr=gradeRates(g);if(!rr.length){mixInf.innerHTML='<span style="color:var(--pq-red);font-weight:700">الخلطة '+esc(g.code||'')+' ملهاش معدلات مسجلة في «الخلطات والمعدلات» — المسحوبات مش هتتحسب.</span>';return}
+  var q=parseFloat(qtyIn&&qtyIn.value);
+  mixInf.innerHTML='مكونات '+esc(g.code||'')+' لكل م³: '+rr.map(function(x){return esc(x.name)+' '+x.rate+(x.unit?' '+esc(x.unit):'')}).join(' · ')+(isFinite(q)&&q>0?'<div style="margin-top:3px">للكمية '+q+' م³: '+rr.map(function(x){return esc(x.name)+' '+(Math.round(x.rate*q*100)/100)}).join(' · ')+'</div>':'')};
+ mixSel.onchange=showMix;if(qtyIn)qtyIn.oninput=showMix;showMix();
+ /* البحث بيفلتر نفس القائمة، والقيمة بتتاخد من القائمة نفسها (مفيش كتابة حرة) */
+ var mixQ=w.querySelector('#pf-mixq');
+ if(mixQ)mixQ.oninput=function(){var t=mixQ.value.trim().toLowerCase(),first=null,n=0;
+  [].forEach.call(mixSel.options,function(o,i){if(!i)return;var hit=!t||o.text.toLowerCase().indexOf(t)>=0;o.hidden=!hit;o.style.display=hit?'':'none';if(hit){n++;if(!first)first=o}});
+  if(t&&n===1&&first){mixSel.value=first.value;showMix()}};
+ var fillPh=function(){if(phIn&&!phIn.value){var s1=ss.filter(function(x){return x._id===sel0.value})[0];if(s1&&s1.phone)phIn.value=s1.phone}};
+ fillPh();var oldChg=chg;sel0.onchange=function(){oldChg();fillPh()};
  w.querySelector('#pf-ok').onclick=function(){
   var el=w.querySelector('#pf-el').value.trim(),tm=w.querySelector('#pf-time').value;
-  var mx=w.querySelector('#pf-mix').value.trim().slice(0,60),qy=w.querySelector('#pf-qty').value.trim();
+  var mixSelEl=w.querySelector('#pf-mix'),mixOpt=mixSelEl.options[mixSelEl.selectedIndex]||{};
+  var mixId=(mixSelEl.value&&mixSelEl.value!=='__legacy')?mixSelEl.value:'';
+  var mx=String((mixOpt.getAttribute?mixOpt.getAttribute('data-code'):'')||'').trim().slice(0,60);
+  var mixG=mixId?gradeById(mixId):gradeByCode(mx);
+  var st=w.querySelector('#pf-str').value.trim(),ph=w.querySelector('#pf-ph').value.trim().slice(0,40);
+  var qy=w.querySelector('#pf-qty').value.trim();
   var md=w.querySelector('#pf-method').value,od=w.querySelector('#pf-order').value.trim();
+  if(st&&!(+st>0))return alert('الجهد المطلوب يجب أن يكون رقما أكبر من صفر.');
+  if(st)st=String(Math.round(+st*10)/10);
   if(qy&&!(+qy>0))return alert('الكمية يجب أن تكون رقما أكبر من صفر.');
   if(qy)qy=String(Math.round(+qy*100)/100);
   if(od&&!(+od>0))return alert('ترتيب الفني يجب أن يكون رقما من 1 فأكثر.');
@@ -119,11 +215,13 @@ function planForm(gi){
    var siteName=s2?s2.name:(edit.site||''),siteId=s2?s2._id:edit.siteId;
    var ch=[],mv=function(k,label,nv){var ov=(edit[k]==null?'':String(edit[k]));if(ov!==nv)ch.push(label+': '+(ov===''?'—':ov)+' ← '+(nv===''?'—':nv))};
    mv('element','العنصر',el);mv('time','الوقت',tm);mv('mix','الخلطة',mx);mv('qty','الكمية',qy);mv('method','طريقة الصب',md);mv('techOrder','ترتيب الفني',od);
+   mv('strength','الجهد المطلوب',st);mv('phone','رقم التواصل',ph);
    if((edit.site||'')!==siteName)ch.push('الموقع: '+(edit.site||'—')+' ← '+siteName);
    if(!ch.length)return alert('لا يوجد تغيير لحفظه.');
-   edit.element=el;edit.time=tm;edit.mix=mx;edit.qty=qy;edit.method=md;edit.techOrder=od;edit.site=siteName;edit.siteId=siteId;
-   var p=pours.filter(function(x){return x.disp===edit.disp&&x.date===date})[0],pr=Promise.resolve();
-   if(p){var pf={site:siteName,siteId:siteId,time:tm,client:(s2&&s2.client)||(curSite&&curSite.client)||'',updatedAt:Date.now(),planMix:mx,planQty:qy?+qy:null,planMethod:md,planTechOrder:od?+od:null,'f.structure':el};if(mx)pf['f.mix']=mx;
+   edit.element=el;edit.time=tm;edit.mix=mx;edit.mixId=mixId;edit.strength=st;edit.phone=ph;edit.qty=qy;edit.method=md;edit.techOrder=od;edit.site=siteName;edit.siteId=siteId;
+   var p=pourOf(edit),pr=Promise.resolve();
+   if(p){var pf={site:siteName,siteId:siteId,time:tm,client:(s2&&s2.client)||(curSite&&curSite.client)||'',updatedAt:Date.now(),planMix:mx,planMixId:mixId,planQty:qy?+qy:null,planMethod:md,planTechOrder:od?+od:null,planStrength:st?+st:null,planPhone:ph,'f.structure':el};
+    if(mx)pf['f.mix']=mx;if(mixId)pf.mixGrade=mixId;if(st)pf['f.spec28']=+st;if(ph)pf.phone=ph;
     pr=PQ.patchDoc(PQ.labPath()+'/pq_pours/'+p._id,pf)}
    return pr.then(function(){return save('عدّل صبة مخططة '+edit.disp+' — '+ch.join(' · '))}).then(function(){w.remove();load().then(draw)},function(er){alert('فشل الحفظ: '+(er&&er.message||er))});
   }
@@ -134,14 +232,16 @@ function planForm(gi){
    pre=PQ.createDoc(PQ.labPath()+'/pq_sites',null,{name:nn,project:'',client:nc,consultant:'',prefix:'P',active:true}).then(function(){return PQ.audit('site-add',nn,'إضافة موقع '+nn)}).then(function(){return PQ.listColl(PQ.labPath()+'/pq_sites',100)}).then(function(l){s=l.filter(function(x){return x.name===nn})[0];if(!s)throw new Error('تعذر حفظ الموقع')})}
   else if(!s)return alert('اختر الموقع.');
   pre.then(function(){return PQ.nextPourSeq()}).then(function(seq){return PQ.allocCodes(date,1).then(function(cd){return{seq:seq,cd:cd}})}).then(function(sc){var seq=sc.seq,cd=sc.cd,disp=PQ.pourDisplayId(s,seq);
-   var pf={client:s.client||'',project:s.project||'',consultant:s.consultant||'',structure:el,source:s.name};if(mx)pf.mix=mx;
-   return PQ.withSpec(pf).then(function(ff){return PQ.createDoc(PQ.labPath()+'/pq_pours',null,{disp:disp,seq:seq,site:s.name,siteId:s._id,project:s.project||'',client:s.client||'',date:date,f:ff,agesPlan:{},status:'planned',createdBy:me.email,createdByName:me.name||me.email,createdAt:Date.now(),updatedAt:Date.now(),truckCount:0,totalQty:0,techs:[],time:tm,code:cd.codes[0],codeSeq:cd.codeSeqs[0],codeYear:cd.codeYear,planMix:mx,planQty:qy?+qy:null,planMethod:md,planTechOrder:od?+od:null})}).then(function(){
-    sched.entries=(sched.entries||[]).concat([{disp:disp,site:s.name,siteId:s._id,element:el,time:tm,techs:[],techNames:{},code:cd.codes[0],mix:mx,qty:qy,method:md,techOrder:od}]);
+   if(!mixId&&!mx)return alert('اختر الخلطة من خلطات المحطة. القائمة بتتولد من «الخلطات والمعدلات».');
+   if(mx&&!mixG)return alert('الخلطة «'+mx+'» غير مسجلة في خلطات المحطة. سجّلها في «الخلطات والمعدلات» أو اختر خلطة من القائمة.');
+   var pf={client:s.client||'',project:s.project||'',consultant:s.consultant||'',structure:el,source:s.name};if(mx)pf.mix=mx;if(st)pf.spec28=+st;
+   return PQ.withSpec(pf).then(function(ff){return PQ.createDoc(PQ.labPath()+'/pq_pours',null,{disp:disp,seq:seq,site:s.name,siteId:s._id,project:s.project||'',client:s.client||'',date:date,f:ff,agesPlan:{},status:'planned',createdBy:me.email,createdByName:me.name||me.email,createdAt:Date.now(),updatedAt:Date.now(),truckCount:0,totalQty:0,techs:[],time:tm,code:cd.codes[0],codeSeq:cd.codeSeqs[0],codeYear:cd.codeYear,planMix:mx,planMixId:mixId,planQty:qy?+qy:null,planMethod:md,planTechOrder:od?+od:null,planStrength:st?+st:null,planPhone:ph,mixGrade:mixId,mixDesc:(mixG&&mixG.desc)||'',phone:ph})}).then(function(){
+    sched.entries=(sched.entries||[]).concat([{disp:disp,site:s.name,siteId:s._id,element:el,time:tm,techs:[],techNames:{},code:cd.codes[0],mix:mx,mixId:mixId,strength:st,phone:ph,qty:qy,method:md,techOrder:od}]);
     var bits=planBits({mix:mx,qty:qy,method:md,techOrder:od});
     return save('أضاف صبة مخططة '+disp+' ('+cd.codes[0]+') في '+s.name+(bits.length?' — '+bits.join(' · '):''))}).then(function(){load().then(draw)},function(er){alert('فشل الحفظ: '+(er&&er.message||er))})})}})}
 function delEntry(gi){
  var e=(sched.entries||[])[gi];if(!e)return;
- var p=pours.filter(function(x){return x.disp===e.disp&&x.date===date})[0];
+ var p=pourOf(e);
  if(p&&p.status==='open')return alert('الصبة '+e.disp+' جارية الآن — أغلقها أولا ثم احذفها.');
  if(p&&(p.status==='closed'||p.status==='approved'))return alert('الصبة '+e.disp+' مسجّلة ومقفولة — لا يمكن حذفها.');
  if(p&&(+p.truckCount||0)>0)return alert('الصبة '+e.disp+' بها '+p.truckCount+' خلاطة مسجّلة — لا يمكن حذفها.');
@@ -169,11 +269,11 @@ function assignForm(gi){var e=(sched.entries||[])[gi];if(!e)return;
 /* Assignment is only real when it reaches the pour and the technician: copy the entry's technicians to the pour record
    (pour.techs/techNames, keeping the pour's creator). Access is per pour: PQ.onPour and the security rules both check pour.techs,
    so the technician's user doc (sites) is NOT touched. Best effort: a failure here never blocks the schedule save. */
-function syncPourTechs(e,removedEmails){var p=pours.filter(function(x){return x.disp===e.disp})[0];if(!p)return Promise.resolve();
+function syncPourTechs(e,removedEmails){var p=pourOf(e);if(!p)return Promise.resolve();
  var cur=(p.techs||[]).slice();(e.techs||[]).forEach(function(t){if(cur.indexOf(t)<0)cur.push(t)});
  cur=cur.filter(function(t){return t===p.createdBy||(removedEmails||[]).indexOf(t)<0});
  var tn=Object.assign({},p.techNames);Object.keys(e.techNames||{}).forEach(function(k){tn[k]=e.techNames[k]});(removedEmails||[]).forEach(function(t){if(t!==p.createdBy)delete tn[t]});
  var chain=PQ.patchDoc(PQ.labPath()+'/pq_pours/'+p._id,{techs:cur,techNames:tn,updatedAt:Date.now()}).then(function(){p.techs=cur;p.techNames=tn},function(){});
  return chain}
-PQui.boot('جدول توزيع العمل اليومي',function(m){me=m;load().then(function(){draw();PQ.poll(function(){return load().then(draw)},30000)})});
+PQui.boot('جدول توزيع العمل اليومي',function(m){me=m;load().then(function(){return migratePids()}).then(function(){draw();PQ.poll(function(){return load().then(draw)},30000)})});
 })();
