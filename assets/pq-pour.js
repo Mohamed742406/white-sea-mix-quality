@@ -15,10 +15,13 @@ var STF=null;
 function stationLocal(){try{return window.CCSt?CCSt.load():null}catch(e){return null}}
 function stationD(){var d=stationLocal();if(d&&(d.grades||[]).length)return d;if(STF)return STF;return d||{materials:[],grades:[]}}
 function loadStationFallback(){var d=stationLocal();if(d&&(d.grades||[]).length)return Promise.resolve('local');
- return PQ.getDoc(PQ.labPath()+'/pq_meta/station').then(function(doc){
-  if(!doc||!doc.json)return 'none';
-  try{var j=JSON.parse(doc.json);if(j&&(j.grades||[]).length){STF={materials:j.materials||[],grades:j.grades||[]};return 'cloud'}}catch(e){}
-  return 'none'}).catch(function(){return 'error'})}
+ /* مش على الجهاز ده: النسخة المتزامنة من السحابة، وبعدها لقطة المحطة */
+ return PQ.stationCloud().then(function(c){
+  if(c&&(c.grades||[]).length){STF={materials:c.materials||[],grades:c.grades||[],admLock:c.admLock||{}};return 'cloud'}
+  return PQ.getDoc(PQ.labPath()+'/pq_meta/station').then(function(doc){
+   if(!doc||!doc.json)return 'none';
+   try{var j=JSON.parse(doc.json);if(j&&(j.grades||[]).length){STF={materials:j.materials||[],grades:j.grades||[],admLock:j.admLock||{}};return 'cloud'}}catch(e){}
+   return 'none'},function(){return 'none'})}).catch(function(){return 'error'})}
 function gradesList(){return (stationD().grades||[]).filter(function(g){return String(g.code||'').trim()})}
 function gradeByCode(c){c=String(c||'').trim();if(!c)return null;return gradesList().filter(function(g){return String(g.code||'').trim()===c})[0]||null}
 function gradeById(id){if(!id)return null;return (stationD().grades||[]).filter(function(g){return g.id===id})[0]||null}
@@ -261,7 +264,7 @@ function wirePhotos(){var f=document.getElementById('pq-phf');if(!f)return;f.onc
 /* ---------- assemble ---------- */
 function admLockWarn(){
  try{
-  var lock='';try{lock=(JSON.parse((CCk.g('cc-station')||'null')||'{}').admLock||{}).productId||''}catch(e){}
+  var lock=((stationD()||{}).admLock||{}).productId||'';
   if(!lock)return '';
   var used=((pour.mix&&pour.mix.admixtures)||[]).map(function(a){return {id:a.productId||'',name:a.productName||a.name||''}});
   if(!used.length)return '';
@@ -385,8 +388,8 @@ function mixSnapshot(){
    snap.src.push('صفحة تصميم الخلطة')}
  }catch(e){}
  try{
-  var st=(window.CCk&&CCk.g)?CCk.g('cc-station'):localStorage.getItem('cc-station');
-  if(st){var s2=JSON.parse(st);snap.station={grades:s2.grades||s2.g||null,materials:s2.materials||s2.m||null};snap.src.push('صفحة المحطة (الدرجات ومعدلات الخامات)')}
+  var s2=stationD()||{};
+  if(s2&&((s2.grades||[]).length||(s2.materials||[]).length)){snap.station={grades:s2.grades||null,materials:s2.materials||null};snap.src.push('صفحة المحطة (الدرجات ومعدلات الخامات)')}
  }catch(e){}
  if(!snap.src.length)snap.src.push('مفيش تصميم خلطة محفوظ وقت تسجيل الصبة');
  return snap;
@@ -452,7 +455,15 @@ function scanCard(t,at){var old=document.getElementById('pq-scan');if(old)old.re
    var rec={readings:cur};if(s&&!(f&&f.slump)&&!t.slump)rec.slump=s;if(tm&&!(f&&f.temp)&&!t.temp)rec.temp=tm;
    return PQ.patchDoc(path,rec).then(function(){return PQ.audit('truck-reading',PID+'/'+t.no,'قياسات خلاطة '+(t.plate||t.no))}).then(function(){Object.assign(t,rec);d.querySelector('#rd-list').innerHTML=rdList(cur);['#rd-s','#rd-t','#rd-n'].forEach(function(q){d.querySelector(q).value=''});var a=document.getElementById('tf-slump');if(a&&rec.slump&&!a.value)a.value=rec.slump;var b=document.getElementById('tf-temp');if(b&&rec.temp&&!b.value)b.value=rec.temp})}).catch(function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}}
 function rdList(rd){return rd.length?'<table class="pq-tbl resp"><thead><tr><th>الفني</th><th>الوقت</th><th>الهبوط</th><th>الحرارة</th><th>ملاحظة</th></tr></thead><tbody>'+rd.map(function(r){return '<tr><td data-h="الفني">'+esc(r.byName||r.by)+'</td><td data-h="الوقت">'+esc(r.at||'')+'</td><td data-h="الهبوط">'+esc(r.slump||'-')+'</td><td data-h="الحرارة">'+esc(r.temp||'-')+'</td><td data-h="ملاحظة">'+esc(r.note||'')+'</td></tr>'}).join('')+'</tbody></table>':'<span class="pq-mut">لا قياسات متسجلة بعد.</span>'}
-PQui.boot(PID?'تسجيل الصبة — ورقة الفني':'تسجيل صبة جديدة',function(m){me=m;try{
+/* نسخة تصميم الخلطة محفوظة في المتصفح اللي اتعمل عليه التصميم؛ لو الجهاز ده مفيهوش تصميم بنجيب النسخة المتزامنة من السحابة مرة واحدة، عشان لقطة الخلطة وقت تسجيل الصبة متبقاش فاضية على جهاز تاني. */
+function hydrateMixDesign(){try{
+ if((window.CCk&&CCk.g?CCk.g('cc-mix'):localStorage.getItem('cc-mix')))return;
+ PQ.getDoc(PQ.labPath()+'/b/dk_ccmix').then(function(d){
+  var it=d&&d.items&&d.items['K:cc-mix'];if(!it||it.j==null)return;
+  var v=typeof it.j==='string'?it.j:JSON.stringify(it.j);
+  if(window.CCk)CCk.s('cc-mix',v);else localStorage.setItem('cc-mix',v)
+ }).catch(function(){})}catch(e){}}
+PQui.boot(PID?'تسجيل الصبة — ورقة الفني':'تسجيل صبة جديدة',function(m){me=m;hydrateMixDesign();try{
  Promise.resolve().then(function(){return loadStationFallback()}).catch(function(){return null}).then(function(){return PQ.seedSources()}).catch(function(){return[]}).then(function(ss){sources=ss;return PQ.listColl(PQ.labPath()+'/pq_sites',100)}).then(function(ss){sites=ss;return PQ.listColl(PQ.labPath()+'/pq_pours',200).catch(function(){return[]})}).then(function(ps){pours=ps;sites=sites.filter(function(s){return s.active!==false});
   if(me.role==='technician')sites=sites.filter(function(s){return PQ.inSites(s.name)});
   if(!sites.length&&!PID){root.innerHTML='<div class="pq-card"><p>لا توجد مواقع متسجلة. '+(PQ.hasRole('manager')?'<a href="pq-sites.html">أضف موقعا من هنا</a> أولا.':'يضيف مدير المحطة المواقع أولا.')+'</p></div>';return}

@@ -12,7 +12,7 @@ function hsh(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i
 var DKEYS=['cc-c136','cc-tech','cc-c39','cc-c40-res','cc-class','cc-bs','cc-mix','cc-stats','cc-proj','cc-custom','cc-sig','cc-style','cc-cf-print','wsm-projects'];
 function dkb(k){return 'dk_'+k.replace(/[^A-Za-z0-9]/g,'')}
 var DATED={inward:1,deliveries:1,production:1,waste:1,adj:1},FLAT={materials:'materials',grades:'grades',inFields:'inFields',dlFields:'dlFields'};
-var MAPS=['settings','over','cost.prices','cost.sell','cube.req','cube.link'],SCAL=['cost.extra','cost.demoExtra','cost.demoSet'];
+var MAPS=['settings','over','cost.prices','cost.sell','cube.req','cube.link','admLock'],SCAL=['cost.extra','cost.demoExtra','cost.demoSet'];
 function bucketOfDate(sl,d){return sl+'_'+(/^\d{4}-\d\d-\d\d$/.test(d||'')?d:'nodate')}
 function mapBucket(p){return p.indexOf('cost')===0?'cost':p.indexOf('cube')===0?'cube':p}
 function getPath(S,p){var o=S;p.split('.').forEach(function(k){o=o==null?undefined:o[k]});return o}

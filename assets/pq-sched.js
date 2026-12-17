@@ -10,8 +10,10 @@ function load(){return Promise.all([PQ.getDoc(PQ.labPath()+'/pq_sched/'+date),PQ
 /* خلطات المحطة المسجلة (نفس مصدر صفحة «الخلطات والمعدلات»)، عشان اختيار الخلطة يبقى من القائمة مش كتابة حرة */
 function stationDoc(){var loc=null;try{loc=window.CCSt?CCSt.load():null}catch(e){loc=null}
  if(loc&&(loc.grades||[]).length)return Promise.resolve({materials:loc.materials||[],grades:loc.grades||[]});
- return PQ.getDoc(PQ.labPath()+'/pq_meta/station').then(function(d){if(!d||!d.json)return {materials:[],grades:[]};
-  try{var j=JSON.parse(d.json);return {materials:j.materials||[],grades:j.grades||[]}}catch(e){return {materials:[],grades:[]}}},function(){return {materials:[],grades:[]}})}
+ /* مش متسجلة على الجهاز ده: النسخة المتزامنة من السحابة، وبعدها لقطة المحطة */
+ return PQ.stationCloud().then(function(c){if(c&&(c.grades||[]).length)return c;
+  return PQ.getDoc(PQ.labPath()+'/pq_meta/station').then(function(d){if(!d||!d.json)return {materials:[],grades:[]};
+   try{var j=JSON.parse(d.json);return {materials:j.materials||[],grades:j.grades||[]}}catch(e){return {materials:[],grades:[]}}},function(){return {materials:[],grades:[]}})})}
 function gradesList(){return ((ST&&ST.grades)||[]).filter(function(g){return String(g.code||'').trim()})}
 function gradeByCode(c){c=String(c||'').trim();if(!c)return null;return gradesList().filter(function(g){return String(g.code||'').trim()===c})[0]||null}
 function gradeById(id){if(!id)return null;return gradesList().filter(function(g){return g.id===id})[0]||null}

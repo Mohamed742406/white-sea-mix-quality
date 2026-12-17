@@ -202,7 +202,22 @@ function seedSources(){return listColl(labPath()+'/pq_sources',500).then(functio
  var chain=Promise.resolve();SEED_SOURCES.forEach(function(p2){chain=chain.then(function(){return createDoc(labPath()+'/pq_sources',null,{mat:p2[0],name:p2[1],at:Date.now()})})});
  return chain.then(function(){return listColl(labPath()+'/pq_sources',500)})})}
 
-window.PQ={fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,onPour:onPour,PERM:PERM,
+/* خلطات وخامات المحطة من الباكِتات المتزامنة في السحابة (نفس اللي محرك المزامنة بيكتبها)،
+   للصفحات اللي مش بتحمّل محرك المزامنة (البرنامج اليومي وورقة الصب) عشان الخلطات تبان على أي جهاز. */
+function bucketRaw(b){if(!lab())return Promise.resolve([]);
+ return api('GET',labPath()+'/b/'+encodeURIComponent(b)).then(function(r){if(r.status!==200)return [];
+  var m=(((r.j||{}).fields||{}).items||{}).mapValue;m=(m&&m.fields)||{};var out=[];
+  Object.keys(m).forEach(function(id){var f=(m[id].mapValue||{}).fields||{};if(!f.j||!f.j.stringValue)return;
+   try{out.push({id:id,val:JSON.parse(f.j.stringValue)})}catch(e){}});
+  return out},function(){return []})}
+function stationCloud(){if(!lab())return Promise.resolve(null);
+ return Promise.all([bucketRaw('grades'),bucketRaw('materials'),bucketRaw('admLock')]).then(function(r){
+  var gs=(r[0]||[]).map(function(x){return x.val}).filter(function(g){return g&&typeof g==='object'&&!g.demo});
+  var ms=(r[1]||[]).map(function(x){return x.val}).filter(function(m){return m&&typeof m==='object'&&!m.demo});
+  var al={};(r[2]||[]).forEach(function(x){var k=x.id.split(':').slice(-1)[0];if(k)al[k]=x.val});
+  if(!gs.length&&!ms.length)return null;
+  return {materials:ms,grades:gs,admLock:(al.productId?al:{})}}).catch(function(){return null})}
+window.PQ={fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,onPour:onPour,PERM:PERM,stationCloud:stationCloud,
  getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,

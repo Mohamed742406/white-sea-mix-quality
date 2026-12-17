@@ -117,7 +117,7 @@ function openSummary(pid){var g=groupOf(pid);var p=pours[pid]||{};
    var ak=Object.keys(ages).sort(function(a,b){return a-b});var tot=0,brk=0;
    var arows=ak.map(function(a){var ss=ages[a];var n=0,b=0,ms=[],dates=[];ss.forEach(function(s){var c=(s.__cubes||[]).length||s.count||(s.results||[]).length||0;n+=c;if(s.stage==='broken'){var rs=s.results||[];b+=rs.length||c;rs.forEach(function(x){if(x.mpa!==''&&x.mpa!=null)ms.push(+x.mpa)});dates.push(s.brokenAt?PQ.fmtDate(s.brokenAt):(s.due||''))}});
     tot+=n;brk+=b;var avg=ms.length?r1(ms.reduce(function(x,y){return x+y},0)/ms.length):'';
-    var tg=localStorage.getItem(tgtKey(pid,a))||((window.__st&&window.__st.targets&&window.__st.targets[a])||'');
+    var tg=(p['tgt'+a]!=null&&p['tgt'+a]!=='')?p['tgt'+a]:(localStorage.getItem(tgtKey(pid,a))||((window.__st&&window.__st.targets&&window.__st.targets[a])||''));
     var cmp=(tg!==''&&avg!=='')?(avg>=+tg?'المتوسط أعلى من المستهدف المُدخل أو يساويه':'المتوسط أقل من المستهدف المُدخل'):'—';
     return '<tr><td>'+a+' يوم</td><td>'+n+'</td><td>'+b+'</td><td>'+(n-b)+'</td><td>'+(dates.length?esc(dates.filter(function(x,i,ar){return ar.indexOf(x)===i}).join(' / ')):'—')+'</td><td><b>'+(avg===''?'—':avg)+'</b></td><td class="no-print-inp"><input data-tg="'+a+'" type="number" step="any" value="'+esc(tg)+'" placeholder="أدخله" style="max-width:70px"></td><td>'+cmp+'</td></tr>'}).join('');
    var crow='';g.slice().sort(function(a,b){return(a.sampleCode||'').localeCompare(b.sampleCode||'')}).forEach(function(s){var rs=s.results||[];
@@ -141,7 +141,7 @@ function openSummary(pid){var g=groupOf(pid);var p=pours[pid]||{};
    window.__printParts=[PQ.today(),cl,'ملخص مجموعة المكعبات',p.code||p.disp||''];
    box.querySelector('#sm-x').onclick=function(){box.innerHTML='';root.style.display=''};
    box.querySelector('#sm-qrc').onchange=function(){if(this.checked&&!confirm('الرابط يفتح دون تسجيل دخول، وكل من يملكه يرى صفحة الصبة. هل تريد إضافة الـ QR؟')){this.checked=false;return}qrOn=this.checked;render()};
-   [].forEach.call(box.querySelectorAll('[data-tg]'),function(i){i.onchange=function(){localStorage.setItem(tgtKey(pid,i.dataset.tg),i.value);render()}})}
+   [].forEach.call(box.querySelectorAll('[data-tg]'),function(i){i.onchange=function(){var a=i.dataset.tg,v=String(i.value||'').trim();try{localStorage.setItem(tgtKey(pid,a),v)}catch(e){};p['tgt'+a]=v;var o={};o['tgt'+a]=v;PQ.patchDoc(PQ.labPath()+'/pq_pours/'+pid,o).catch(function(){});render()}})}
   root.style.display='none';render();window.scrollTo(0,0)}}
 function q(s){return root.querySelector(s)}
 PQui.boot('جدول الكسر وإدخال النتيجة',function(m){me=m;PQ.settings().then(function(st){window.__st=st;return load()}).then(function(){draw();PQ.poll(function(){if(cur)return Promise.resolve();return load().then(draw)},40000)})});

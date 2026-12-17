@@ -2,7 +2,29 @@
 (function(){
 var D=CCSt.load(),head;
 function uid(){return CCSt.uid()}
-function save(){CCSt.save(D)}
+function save(){CCSt.save(D);pubMixes()}
+/* لقطة الخلطات والخامات تتكتب في مستند المحطة pq_meta/station، عشان صفحات الصب والبرنامج اليومي تقراها من أي جهاز مش من المتصفح اللي اتسجلت فيه بس */
+var pubBody='',pubT=null,pubLab='';
+function pubEmail(){try{return (((JSON.parse(CCk.g('cc_fb_auth')||'{}')||{}).e)||'').toLowerCase()}catch(e){return ''}}
+function pubSnapshot(){var mats=(D.materials||[]).filter(function(m){return !m.demo}),gs=(D.grades||[]).filter(function(g){return !g.demo});
+ if(!mats.length&&!gs.length)return '';var o={materials:mats,grades:gs};
+ if(D.admLock&&D.admLock.productId)o.admLock=D.admLock;
+ return JSON.stringify(o)}
+function pubMixes(){try{
+ if(!(window.CCVer&&CCVer.signedIn&&CCVer.signedIn()))return;
+ var b=pubSnapshot();if(!b||b===pubBody)return;
+ clearTimeout(pubT);pubT=setTimeout(function(){pubSend(b)},2500)}catch(e){}}
+function pubSend(body){try{
+ var C=CCVer.cfg(),e=pubEmail();if(!e||!C||!C.fs)return;
+ CCVer.getToken().then(function(t){var H={Authorization:'Bearer '+t,'Content-Type':'application/json'};
+  var users=C.fs+'/v1/projects/'+C.projectId+'/databases/(default)/documents/station_users/'+encodeURIComponent(e);
+  return fetch(users,{headers:{Authorization:'Bearer '+t}}).then(function(r){return r.json()}).then(function(j){
+   var lab=((j&&j.fields&&j.fields.lab&&j.fields.lab.stringValue)||pubLab||'').trim();if(!lab)return;pubLab=lab;
+   var base=C.fs+'/v1/projects/'+C.projectId+'/databases/(default)/documents/station_labs/'+encodeURIComponent(lab)+'/pq_meta';
+   var fields={json:{stringValue:body},at:{integerValue:String(Date.now())},by:{stringValue:e}};
+   return fetch(base+'/station',{method:'PATCH',headers:H,body:JSON.stringify({fields:fields})}).then(function(r){
+    if(r.ok){pubBody=body;return}
+    return fetch(base+'?documentId=station',{method:'POST',headers:H,body:JSON.stringify({fields:fields})}).then(function(r2){if(r2.ok)pubBody=body})})})}).catch(function(){})}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
 function $(i){return document.getElementById(i)}
 function inp(v,attrs){return '<input value="'+esc(v)+'" '+(attrs||'')+'>'}
@@ -36,4 +58,4 @@ $('print').onclick=function(){var E=CCSt.esc,hasDemo=CCSt.hasDemo(D);
    +R.sec(3,'Limits and settings')+R.kv([['Waste review limit (%)',D.settings.waste],['Maximum plant capacity (m3/day)',D.settings.cap],['Daily target (m3/day)',D.settings.tgt]],3);
   return [b]}})};
 CCSt.bar(D,'mix',render);
-render()})();
+render();pubMixes()})();
