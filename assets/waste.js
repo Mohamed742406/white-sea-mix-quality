@@ -1,5 +1,7 @@
 /* Station phase 5: waste log, material cost per m3 and per grade, period cost, plant capacity use. Every price, cost and limit is typed by the user. Capacity, target and waste limit come from the settings on the mixes page. */
 (function(){
+/* A few design tabs also load this script; never bind their controls to the waste log. */
+if(!document.getElementById('wt')||!document.getElementById('wsum'))return;
 var D=CCSt.load(),E=CCSt.esc;
 D.cost=D.cost||{};D.cost.dens=D.cost.dens||{};
 function $(i){return document.getElementById(i)}
