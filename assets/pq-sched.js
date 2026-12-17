@@ -77,40 +77,97 @@ function draw(){var mgr=me.role==='manager'||me.role==='quality';
 function progRows(){var list=(sched.entries||[]).slice().sort(function(a,b){return String(a.time||'99').localeCompare(String(b.time||'99'))});
  return list.map(function(e){var lp=pourOf(e);var g=(e.mixId&&gradeById(e.mixId))||gradeByCode(e.mix);
   return {time:e.time||'',disp:e.disp,site:e.site,element:e.element||'',mix:e.mix||'',mixDesc:(g&&g.desc)||'',
-   strength:e.strength||'',qty:e.qty||'',method:e.method||'',client:(lp&&lp.f&&lp.f.client)||e.client||'',
+   strength:e.strength||'',qty:e.qty||'',method:e.method||'',op:e.operation||'',notes:e.notes||'',client:(lp&&lp.f&&lp.f.client)||e.client||'',
    phone:e.phone||(lp&&lp.phone)||'',techs:(e.techs||[]).map(function(t){return (e.techNames||{})[t]||t.split('@')[0]}),
    status:(lp&&lp.status)||'planned'}})}
 function progSites(){var out=[],seen={};progRows().forEach(function(r){if(!seen[r.site]){seen[r.site]=1;out.push(r.site)}});return out}
+var EL_EN={'قواعد':'Foundations','سقف':'Slab','بلاطات':'Hollow blocks','أعمدة':'Columns','أرضيات':'Floor slab','حوائط':'Walls','سلالم':'Stairs','مسلحة':'Reinforced','لبشة':'Raft','ميدة':'Beam','ميدات':'Beams'};
+var MTH_EN={'مضخة':'Pump','مزراب':'Chute'};
+var AR_DAY=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],EN_DAY=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function dayBi(d){var x=new Date(String(d)+'T00:00:00');if(isNaN(x.getTime()))return['',''];return[AR_DAY[x.getDay()],EN_DAY[x.getDay()]]}
+function elBi(v,plain){var t=String(v==null?'':v).trim();if(!t)return'—';var e=EL_EN[t];if(!e)return esc(t);return plain?(esc(t)+' ('+e+')'):(esc(t)+'<span class="en">'+e+'</span>')}
+function mthBi(v,plain){var t=String(v==null?'':v).trim();if(!t)return'—';var e=MTH_EN[t];if(!e)return esc(t);return plain?(esc(t)+' / '+e):(esc(t)+'<span class="en">'+e+'</span>')}
+var PROG_CSS=['@page{size:A4 landscape;margin:7mm}',
+'#pq-progsheet{width:100%;background:#fff;color:#111;direction:rtl;font-family:Cairo,"Noto Sans Arabic",system-ui,sans-serif;box-sizing:border-box}',
+'#pq-progsheet *{box-sizing:border-box}',
+'#pq-progsheet .frame{border:1.6pt solid #14395c;padding:3.5mm 4.5mm}',
+'#pq-progsheet .top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.6pt solid #14395c;padding-bottom:2mm;gap:4mm}',
+'#pq-progsheet .brand{font-size:13pt;font-weight:800;color:#14395c;white-space:nowrap}',
+'#pq-progsheet .brand small{display:block;font-size:6.8pt;font-weight:600;color:#4a6b85;margin-top:.4mm}',
+'#pq-progsheet .ttl{flex:1;text-align:center}',
+'#pq-progsheet .ttl h1{font-size:14pt;margin:0;font-weight:800;color:#14395c}',
+'#pq-progsheet .ttl .en{display:block;font-size:8pt;font-weight:700;letter-spacing:.6px;color:#3d5b74;margin-top:.3mm}',
+'#pq-progsheet .meta{font-size:7.4pt;line-height:1.45;text-align:left;color:#22445c;min-width:44mm;flex:0 0 auto}',
+'#pq-progsheet .meta div{white-space:nowrap}',
+'#pq-progsheet .meta .en{display:block;font-size:6.8pt;color:#4a6b85}',
+'#pq-progsheet table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:2.5mm}',
+'#pq-progsheet th,#pq-progsheet td{border:.6pt solid #6b7c8c;padding:1.1mm .7mm;font-size:7.8pt;text-align:center;vertical-align:middle;line-height:1.22}',
+'#pq-progsheet th{background:#dfe8f1;color:#14395c;font-weight:800;font-size:7.6pt}',
+'#pq-progsheet th .en{display:block;font-size:6.2pt;font-weight:700;color:#3d5b74;margin-top:.4mm;letter-spacing:.2px}',
+'#pq-progsheet td .en{display:block;font-size:6.2pt;color:#4a6b85}',
+'#pq-progsheet td.r{text-align:right;padding-right:1.4mm}',
+'#pq-progsheet tbody td{height:8.2mm;background:#fff}','#pq-progsheet tr.blank td{height:8.2mm}',
+'#pq-progsheet tfoot td{background:#eef3f8;font-weight:800;font-size:8pt}',
+'#pq-progsheet tfoot td .en{display:inline;font-size:6.4pt;font-weight:700;color:#3d5b74;margin-inline-start:1mm}',
+'#pq-progsheet .note{margin-top:1.4mm;font-size:6.4pt;color:#5a7184;line-height:1.4}',
+'#pq-progsheet .foot{display:flex;justify-content:space-between;margin-top:3.5mm;font-size:7.4pt;color:#33475b}',
+'#pq-progsheet .sig{border-top:.6pt dotted #6b7c8c;padding-top:.8mm;width:72mm;text-align:center}',
+'#pq-progsheet .foot{break-inside:avoid;page-break-inside:avoid}',
+'#pq-progsheet .frame.compact tbody td{height:auto;padding:.55mm .5mm;font-size:7pt;line-height:1.14}',
+'#pq-progsheet .frame.compact td .en{font-size:5.6pt}',
+'#pq-progsheet .frame.compact th{padding:.6mm .45mm;font-size:6.8pt}',
+'#pq-progsheet .frame.compact th .en{font-size:5.6pt}',
+'#pq-progsheet .frame.compact table{margin-top:1.8mm}',
+'#pq-progsheet .sig .en{display:block;font-size:6.2pt;color:#5a7184}',
+'@media print{#pq-progsheet{width:auto;margin:0;padding:0;box-shadow:none;min-height:0}}'].join('');
+
+/* برنامج الصب: النسخة العربية بس هي المعتمدة دلوقتي. النسخة الثنائية (عربي+إنجليزي) محفوظة في فرع bilingual-print — رجّع PROG_BI=true لتفعيلها. */
+var PROG_BI=false;
 function buildProgHtml(){
- var rows=progRows(),bySite=progSites();if(!rows.length)return '<div style="padding:10mm;text-align:center;font-weight:700">لا صبات مخططة في '+esc(date)+'</div>';
- var h='<div style="direction:rtl;font-family:Cairo,system-ui,sans-serif;color:#111;padding:4mm 0">'
-  +'<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a5f;padding-bottom:4px">'
-  +'<div><div style="font-size:16px;font-weight:800">White Sea Mix — برنامج صبات اليوم</div>'
-  +'<div style="font-size:11px;color:#444;margin-top:2px">'+esc(PQ.lab?PQ.lab():'')+'</div></div>'
-  +'<div style="text-align:left;font-size:11px"><div><b>التاريخ:</b> '+esc(date)+'</div><div><b>عدد الصبات:</b> '+rows.length+'</div></div></div>';
- bySite.forEach(function(site){var rs=rows.filter(function(r){return r.site===site});
-  h+='<div style="margin-top:6mm"><div style="font-size:12.5px;font-weight:800;margin-bottom:3px">الموقع: '+esc(site)+' <span style="font-weight:600;color:#555">('+rs.length+' صبة)</span></div>'
-   +'<table style="width:100%;border-collapse:collapse;font-size:10.5px"><thead><tr>'
-   +['الوقت','الصبة','العنصر','الخلطة','الجهد MPa','الكمية م³','طريقة الصب','العميل / التواصل','الفنيين'].map(function(t){return '<th style="border:1px solid #666;background:#eef2f7;padding:3px 4px;text-align:right">'+t+'</th>'}).join('')
-   +'</tr></thead><tbody>';
-  rs.forEach(function(r){h+='<tr>'+[esc(r.time),esc(r.disp),esc(r.element),(esc(r.mix)+(r.mixDesc?' — '+esc(r.mixDesc):'')),esc(r.strength),esc(r.qty),esc(r.method),(esc(r.client)+(r.phone?' · '+esc(r.phone):'')),(r.techs.length?esc(r.techs.join('، ')):'—')].map(function(c,i){return '<td style="border:1px solid #999;padding:3px 4px;'+(i===4||i===5?'text-align:center;':'')+'">'+(c||'—')+'</td>'}).join('')+'</tr>'});
-  h+='</tbody></table></div>'});
- h+='<div style="margin-top:6mm;font-size:9.5px;color:#555;display:flex;justify-content:space-between"><span>توقيع مسؤول المحطة: ..............................</span><span>توقيع مدير الجودة: ..............................</span></div></div>';
+ var rows=progRows();
+ if(!rows.length)return '<div style="padding:10mm;text-align:center;font-weight:700">لا صبات مخططة في '+esc(date)+'<div style="font-size:10pt;color:#555;margin-top:2mm">No planned pours on '+esc(date)+'</div></div>';
+ var dn=dayBi(date),tot=0;rows.forEach(function(r){var q=parseFloat(r.qty);if(isFinite(q))tot+=q});tot=Math.round(tot*100)/100;
+ var cols=[['م','#','2.5'],['الوقت','Time','5.5'],['رقم الصبة','Pour No.','6.5'],['العميل','Client','10.5'],['العملية','Operation','7.5'],['الموقع','Site','9.5'],['العنصر','Element','6.5'],['نوع الخلطة','Mix','11.5'],['الجهد','MPa','5','الجهد MPa'],['الكمية','m³','5','الكمية م³'],['طريقة الصب','Method','6'],['رقم التواصل','Phone','9'],['الفنيين','Technicians','6'],['ملاحظات','Notes','9']];
+ var busy=rows.length>12,BI=PROG_BI;
+ var h='<div class="frame'+(busy?' compact':'')+'"><div class="top">'
+  +'<div class="brand">White Sea Mix<small>قسم الإنتاج والتشغيل'+(BI?' · Production &amp; Operations':'')+'</small></div>'
+  +'<div class="ttl"><h1>برنامج الصب اليومي'+(BI?'<span class="en">DAILY POUR PROGRAM</span>':'')+'</h1></div>'
+  +'<div class="meta"><div>'+esc(dn[0])+' · '+esc(date)+(BI?'<span class="en">'+esc(dn[1])+' · '+esc(date)+'</span>':'')+'</div>'
+  +'<div>عدد الصبات: '+rows.length+(BI?'<span class="en">Pours: '+rows.length+'</span>':'')+'</div>'
+  +'<div>إجمالي الكمية: '+tot+' م³'+(BI?'<span class="en">Total: '+tot+' m³</span>':'')+'</div></div></div>'
+  +'<table><colgroup>'+cols.map(function(c){return '<col style="width:'+c[2]+'%">'}).join('')+'</colgroup><thead><tr>'
+  +cols.map(function(c){return '<th>'+esc(!BI&&c[3]?c[3]:c[0])+(BI?'<span class="en">'+esc(c[1])+'</span>':'')+'</th>'}).join('')+'</tr></thead><tbody>';
+ rows.forEach(function(r,i){h+='<tr><td>'+(i+1)+'</td><td>'+esc(r.time||'—')+'</td><td dir="ltr">'+esc(r.disp||'—')+'</td>'
+  +'<td class="r">'+esc(r.client||'—')+'</td><td>'+esc(r.op||'—')+'</td><td class="r">'+esc(r.site||'—')+'</td>'
+  +'<td>'+(BI?elBi(r.element):esc(r.element))+'</td><td class="r">'+esc(r.mix||'—')+(r.mixDesc?'<span class="en">'+esc(r.mixDesc)+'</span>':'')+'</td>'
+  +'<td>'+esc(r.strength||'—')+'</td><td>'+esc(r.qty||'—')+'</td><td>'+(BI?mthBi(r.method):esc(r.method))+'</td>'
+  +'<td dir="ltr">'+esc(r.phone||'—')+'</td><td>'+esc(r.techs.length?r.techs.join('، '):'—')+'</td><td class="r">'+esc(r.notes||'—')+'</td></tr>'});
+ var blanks=busy?0:Math.max(0,14-rows.length);
+ for(var i=0;i<blanks;i++)h+='<tr class="blank"><td>'+(rows.length+i+1)+'</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+ h+='</tbody><tfoot><tr><td colspan="9">الإجمالي'+(BI?'<span class="en">TOTAL</span>':'')+'</td><td>'+tot+'</td><td colspan="4"></td></tr></tfoot></table>'
+  +'<div class="note">الأسماء والمواقع والملاحظات تُطبع كما اتكتبت'+(BI?' — Names, sites and notes are printed as entered':'')+'. الصفوف الفاضية للكتابة باليد'+(BI?' — blank rows are for handwriting':'')+'.</div>'
+  +'<div class="foot"><div class="sig">توقيع مسؤول المحطة'+(BI?'<span class="en">Plant Supervisor</span>':'')+'</div><div class="sig">توقيع مدير الجودة'+(BI?'<span class="en">Quality Manager</span>':'')+'</div></div></div>';
  return h}
-function printProg(){var d=document.createElement('div');d.className='fp-page';d.id='pq-progsheet';
- d.setAttribute('style','display:block;background:#fff;padding:6mm;box-sizing:border-box');
+
+function printProg(){
+ var st=document.getElementById('pq-progcss');
+ if(!st){st=document.createElement('style');st.id='pq-progcss';st.appendChild(document.createTextNode(PROG_CSS));document.head.appendChild(st)}
+ var d=document.createElement('div');d.className='fp-page';d.id='pq-progsheet';
+ d.setAttribute('style','display:block;background:#fff');
  d.innerHTML=buildProgHtml();document.body.appendChild(d);
- PQ.printAs(['برنامج صبات',date]);
- var kill=function(){var x=document.getElementById('pq-progsheet');if(x)x.parentNode.removeChild(x);window.removeEventListener('afterprint',kill)};
+ PQ.printAs(['برنامج صبات','Pour Program',date]);
+ var kill=function(){var x=document.getElementById('pq-progsheet');if(x)x.parentNode.removeChild(x);var y=document.getElementById('pq-progcss');if(y)y.parentNode.removeChild(y);window.removeEventListener('afterprint',kill)};
  window.addEventListener('afterprint',kill);setTimeout(kill,20000)}
-function progText(){var rows=progRows();if(!rows.length)return 'لا صبات مخططة في '+date;
- var t=['برنامج صبات يوم '+date,''];
+
+function progText(){var BI=PROG_BI;var rows=progRows();if(!rows.length)return 'لا صبات مخططة في '+date+(BI?' — No planned pours on '+date:'');
+ var t=['برنامج صب يوم '+date+(BI?' — Daily Pour Program':''),''];
  progSites().forEach(function(site){t.push('■ '+site);rows.filter(function(r){return r.site===site}).forEach(function(r){
-  var a=[r.time,r.disp,r.element].filter(Boolean).join(' · ');
-  var b=[];if(r.mix)b.push('خلطة '+r.mix+(r.mixDesc?' ('+r.mixDesc+')':''));if(r.strength)b.push('جهد '+r.strength+' MPa');if(r.qty)b.push(r.qty+' م³');if(r.method)b.push(r.method);
+  var a=[r.time,r.disp,(r.element?(BI?elBi(r.element,1):r.element):''),(r.op||'')].filter(Boolean).join(' · ');
+  var b=[];if(r.mix)b.push((BI?'الخلطة / Mix: ':'الخلطة: ')+r.mix+(r.mixDesc?' ('+r.mixDesc+')':''));if(r.strength)b.push((BI?'الجهد / Strength: ':'الجهد: ')+r.strength+' MPa');if(r.qty)b.push((BI?'الكمية / Qty: ':'الكمية: ')+r.qty+(BI?' m³':' م³'));if(r.method)b.push(BI?mthBi(r.method,1):r.method);
   t.push('- '+a+(b.length?' — '+b.join(' · '):''));
-  if(r.client||r.phone)t.push('  العميل: '+[r.client,r.phone].filter(Boolean).join(' — '));
-  if(r.techs.length)t.push('  الفنيين: '+r.techs.join('، '))});t.push('')});
+  if(r.client||r.phone)t.push('  العميل'+(BI?' / Client':'')+': '+[r.client,r.phone].filter(Boolean).join(' — '));
+  if(r.techs.length)t.push('  الفنيين'+(BI?' / Technicians':'')+': '+r.techs.join('، '));
+  if(r.notes)t.push('  ملاحظات'+(BI?' / Notes':'')+': '+r.notes)});t.push('')});
  return t.join('\n')}
 function copyProg(){var t=progText();
  var done=function(ok){alert(ok?'تم نسخ البرنامج كنص. الصقه في جروب الواتساب أو الرسائل.':'تعذر النسخ تلقائيا. اطبع الورقة أو انسخ من هنا:\n\n'+t.slice(0,900))};
@@ -167,6 +224,8 @@ function planForm(gi){
   +'<div class="pq-f"><label>رقم تواصل العميل</label><input id="pf-ph" dir="ltr" inputmode="tel" value="'+v('phone')+'" placeholder="من سجل العملاء، ويمكن تعديله"></div>'
   +'<div class="pq-f"><label>الكمية (م³)</label><input id="pf-qty" type="number" step="any" min="0" inputmode="decimal" value="'+v('qty')+'"></div>'
   +'<div class="pq-f"><label>طريقة الصب</label><select id="pf-method"><option value="">—</option>'+['مضخة','مزراب'].map(function(m){return '<option'+(edit&&edit.method===m?' selected':'')+'>'+m+'</option>'}).join('')+'</select></div>'
+  +'<div class="pq-f"><label>العملية</label><input id="pf-op" maxlength="80" value="'+v('operation')+'" placeholder="مثال: صب أساسات"></div>'
+  +'<div class="pq-f"><label>ملاحظات</label><input id="pf-note" maxlength="200" value="'+v('notes')+'" placeholder="مثال: تأكيد وصول المضخة 6:00"></div>'
   +'<div class="pq-f"><label>ترتيب الفني</label><input id="pf-order" type="number" step="1" min="1" inputmode="numeric" value="'+v('techOrder')+'"></div>'
   +'</div>'
   +'<div class="pq-mut" style="margin-top:6px">تأخذ الصبة كود عينة تلقائيا بالتسلسل، وكل الفنيين على الصبة يسجّلون عيناتهم تحت نفس الكود.</div>'
@@ -203,6 +262,7 @@ function planForm(gi){
   var st=w.querySelector('#pf-str').value.trim(),ph=w.querySelector('#pf-ph').value.trim().slice(0,40);
   var qy=w.querySelector('#pf-qty').value.trim();
   var md=w.querySelector('#pf-method').value,od=w.querySelector('#pf-order').value.trim();
+  var op=w.querySelector('#pf-op').value.trim().slice(0,80),nt=w.querySelector('#pf-note').value.trim().slice(0,200);
   if(st&&!(+st>0))return alert('الجهد المطلوب يجب أن يكون رقما أكبر من صفر.');
   if(st)st=String(Math.round(+st*10)/10);
   if(qy&&!(+qy>0))return alert('الكمية يجب أن تكون رقما أكبر من صفر.');
@@ -215,12 +275,12 @@ function planForm(gi){
    var siteName=s2?s2.name:(edit.site||''),siteId=s2?s2._id:edit.siteId;
    var ch=[],mv=function(k,label,nv){var ov=(edit[k]==null?'':String(edit[k]));if(ov!==nv)ch.push(label+': '+(ov===''?'—':ov)+' ← '+(nv===''?'—':nv))};
    mv('element','العنصر',el);mv('time','الوقت',tm);mv('mix','الخلطة',mx);mv('qty','الكمية',qy);mv('method','طريقة الصب',md);mv('techOrder','ترتيب الفني',od);
-   mv('strength','الجهد المطلوب',st);mv('phone','رقم التواصل',ph);
+   mv('strength','الجهد المطلوب',st);mv('phone','رقم التواصل',ph);mv('operation','العملية',op);mv('notes','ملاحظات',nt);
    if((edit.site||'')!==siteName)ch.push('الموقع: '+(edit.site||'—')+' ← '+siteName);
    if(!ch.length)return alert('لا يوجد تغيير لحفظه.');
-   edit.element=el;edit.time=tm;edit.mix=mx;edit.mixId=mixId;edit.strength=st;edit.phone=ph;edit.qty=qy;edit.method=md;edit.techOrder=od;edit.site=siteName;edit.siteId=siteId;
+   edit.element=el;edit.time=tm;edit.mix=mx;edit.mixId=mixId;edit.strength=st;edit.phone=ph;edit.qty=qy;edit.method=md;edit.techOrder=od;edit.operation=op;edit.notes=nt;edit.site=siteName;edit.siteId=siteId;
    var p=pourOf(edit),pr=Promise.resolve();
-   if(p){var pf={site:siteName,siteId:siteId,time:tm,client:(s2&&s2.client)||(curSite&&curSite.client)||'',updatedAt:Date.now(),planMix:mx,planMixId:mixId,planQty:qy?+qy:null,planMethod:md,planTechOrder:od?+od:null,planStrength:st?+st:null,planPhone:ph,'f.structure':el};
+   if(p){var pf={site:siteName,siteId:siteId,time:tm,client:(s2&&s2.client)||(curSite&&curSite.client)||'',updatedAt:Date.now(),planMix:mx,planMixId:mixId,planQty:qy?+qy:null,planMethod:md,planTechOrder:od?+od:null,planStrength:st?+st:null,planPhone:ph,planOperation:op,planNotes:nt,'f.structure':el};
     if(mx)pf['f.mix']=mx;if(mixId)pf.mixGrade=mixId;if(st)pf['f.spec28']=+st;if(ph)pf.phone=ph;
     pr=PQ.patchDoc(PQ.labPath()+'/pq_pours/'+p._id,pf)}
    return pr.then(function(){return save('عدّل صبة مخططة '+edit.disp+' — '+ch.join(' · '))}).then(function(){w.remove();load().then(draw)},function(er){alert('فشل الحفظ: '+(er&&er.message||er))});
@@ -235,8 +295,8 @@ function planForm(gi){
    if(!mixId&&!mx)return alert('اختر الخلطة من خلطات المحطة. القائمة بتتولد من «الخلطات والمعدلات».');
    if(mx&&!mixG)return alert('الخلطة «'+mx+'» غير مسجلة في خلطات المحطة. سجّلها في «الخلطات والمعدلات» أو اختر خلطة من القائمة.');
    var pf={client:s.client||'',project:s.project||'',consultant:s.consultant||'',structure:el,source:s.name};if(mx)pf.mix=mx;if(st)pf.spec28=+st;
-   return PQ.withSpec(pf).then(function(ff){return PQ.createDoc(PQ.labPath()+'/pq_pours',null,{disp:disp,seq:seq,site:s.name,siteId:s._id,project:s.project||'',client:s.client||'',date:date,f:ff,agesPlan:{},status:'planned',createdBy:me.email,createdByName:me.name||me.email,createdAt:Date.now(),updatedAt:Date.now(),truckCount:0,totalQty:0,techs:[],time:tm,code:cd.codes[0],codeSeq:cd.codeSeqs[0],codeYear:cd.codeYear,planMix:mx,planMixId:mixId,planQty:qy?+qy:null,planMethod:md,planTechOrder:od?+od:null,planStrength:st?+st:null,planPhone:ph,mixGrade:mixId,mixDesc:(mixG&&mixG.desc)||'',phone:ph})}).then(function(){
-    sched.entries=(sched.entries||[]).concat([{disp:disp,site:s.name,siteId:s._id,element:el,time:tm,techs:[],techNames:{},code:cd.codes[0],mix:mx,mixId:mixId,strength:st,phone:ph,qty:qy,method:md,techOrder:od}]);
+   return PQ.withSpec(pf).then(function(ff){return PQ.createDoc(PQ.labPath()+'/pq_pours',null,{disp:disp,seq:seq,site:s.name,siteId:s._id,project:s.project||'',client:s.client||'',date:date,f:ff,agesPlan:{},status:'planned',createdBy:me.email,createdByName:me.name||me.email,createdAt:Date.now(),updatedAt:Date.now(),truckCount:0,totalQty:0,techs:[],time:tm,code:cd.codes[0],codeSeq:cd.codeSeqs[0],codeYear:cd.codeYear,planMix:mx,planMixId:mixId,planQty:qy?+qy:null,planMethod:md,planTechOrder:od?+od:null,planStrength:st?+st:null,planPhone:ph,planOperation:op,planNotes:nt,mixGrade:mixId,mixDesc:(mixG&&mixG.desc)||'',phone:ph})}).then(function(){
+    sched.entries=(sched.entries||[]).concat([{disp:disp,site:s.name,siteId:s._id,element:el,time:tm,techs:[],techNames:{},code:cd.codes[0],mix:mx,mixId:mixId,strength:st,phone:ph,qty:qy,method:md,techOrder:od,operation:op,notes:nt}]);
     var bits=planBits({mix:mx,qty:qy,method:md,techOrder:od});
     return save('أضاف صبة مخططة '+disp+' ('+cd.codes[0]+') في '+s.name+(bits.length?' — '+bits.join(' · '):''))}).then(function(){load().then(draw)},function(er){alert('فشل الحفظ: '+(er&&er.message||er))})})}})}
 function delEntry(gi){
