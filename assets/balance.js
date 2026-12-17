@@ -88,7 +88,7 @@ function drawAdj(){var rows=D.adj.slice().sort(function(x,y){return (y.date||'')
 function render(){drawBal();drawAdj()}
 /* محرك المزامنة بيتحمّل بعد الملف ده، فبنستنى لحد ما يبقى موجود (بحد أقصى ~8 ثواني) وبعدها نقرا الصبات */
 var _pt=0;function bootPours(){if(!window.CCSync||!CCSync.api){if(++_pt<28)setTimeout(bootPours,300);return}
- loadPours().then(function(ok){if(ok)render()})}
+ loadPours().then(function(ok){if(ok)drawBal()})}
 bootPours();
 function rec(id){return D.adj.filter(function(x){return x.id===id})[0]}
 document.addEventListener('input',function(e){var t=e.target;var tr=t.closest&&t.closest('#at tr');if(!tr||!t.dataset.f)return;var r=rec(tr.dataset.id);if(!r)return;r[t.dataset.f]=t.value;save();drawBal()});

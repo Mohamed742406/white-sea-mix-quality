@@ -64,10 +64,15 @@ function wireDetail(s,p){var q=function(x){return root.querySelector(x)};
  q('#pq-back').onclick=function(){cur=null;draw()};
  var cond='سليمة';[].forEach.call(root.querySelectorAll('#pq-cond [data-c]'),function(c){c.onclick=function(){cond=c.dataset.c;[].forEach.call(root.querySelectorAll('#pq-cond [data-c]'),function(x){x.className='pq-chip n'});c.className='pq-chip '+(cond==='سليمة'?'g':cond==='مرفوضة'?'r':'y')}});
  var place='حوض 1';[].forEach.call(root.querySelectorAll('#pq-place [data-p]'),function(c){c.onclick=function(){place=c.dataset.p;[].forEach.call(root.querySelectorAll('#pq-place [data-p]'),function(x){x.className='pq-chip n'});c.className='pq-chip g'}});
- function setStage(st,note){var hist=s.history||[];hist.push({stage:st,at:Date.now(),by:me.email,byName:me.name||me.email,note:note||''});
-  return PQ.patchDoc(s._path,{stage:st,history:hist}).then(function(){return PQ.audit('sample-'+st,s.sampleCode,'العينة '+(s.sampleCode||s._id)+' → '+st)})}
- var rv=q('#pq-recv');if(rv)rv.onclick=function(){setStage(cond==='مرفوضة'?'rejected':'received',cond+((q('#pq-rnote')||{}).value?' — '+q('#pq-rnote').value:'')).then(function(){return load()}).then(function(){drawDetail();location.reload()})};
- var cu=q('#pq-cure');if(cu)cu.onclick=function(){setStage('curing',place).then(function(){location.reload()})};
+ function setStage(btn,st,note){if(btn.disabled)return;btn.disabled=true;
+  var hist=(s.history||[]).concat([{stage:st,at:Date.now(),by:me.email,byName:me.name||me.email,note:note||''}]);
+  var rec={stage:st,history:hist};if(st==='curing')rec.curePlace=place;
+  PQ.patchDoc(s._path,rec).then(function(saved){
+   if(saved&&saved._offline){btn.disabled=false;alert('حُفظ التغيير على الجهاز وسيُرسل عند عودة الاتصال.');return}
+   Object.assign(s,rec);drawDetail();return PQ.audit('sample-'+st,s.sampleCode,'العينة '+(s.sampleCode||s._id)+' → '+st);
+  },function(e){btn.disabled=false;alert('فشل حفظ المرحلة: '+(e&&e.message||e))})}
+ var rv=q('#pq-recv');if(rv)rv.onclick=function(){setStage(this,cond==='مرفوضة'?'rejected':'received',cond+((q('#pq-rnote')||{}).value?' — '+q('#pq-rnote').value:''))};
+ var cu=q('#pq-cure');if(cu)cu.onclick=function(){setStage(this,'curing',place)};
  var ca=q('#pq-cadd');if(ca)ca.onclick=function(){var n=q('#pq-cnote').value.trim();if(!n)return;var log=s.cureLog||[];log.push({at:Date.now(),by:me.email,note:n});
   PQ.patchDoc(s._path,{cureLog:log}).then(function(){s.cureLog=log;drawCureLog(s);q('#pq-cnote').value=''})};
  if(s.stage==='curing'||s.stage==='ready')drawCureLog(s)}

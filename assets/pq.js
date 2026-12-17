@@ -181,7 +181,7 @@ function settings(){return getDoc(labPath()+'/pq_meta/settings').then(function(s
 function saveSettings(o){return patchDoc(labPath()+'/pq_meta/settings',o)}
 /* ---- polling helper ---- */
 function busy(){try{var a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.type!=='button')return true;
- if(document.querySelector('#pq-planform,.pq-modal,.pq-dlg,dialog[open],[role=dialog]'))return true;
+ if([].some.call(document.querySelectorAll('#pq-planform,.pq-modal,.pq-dlg,dialog[open],[role=dialog]'),function(el){return el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden'}))return true;
  var c=document.querySelectorAll('input,select,textarea');for(var i=0;i<c.length;i++){var e=c[i];if(e.type==='hidden'||e.type==='button'||e.type==='file')continue;
   if(e.type==='checkbox'||e.type==='radio'){if(e.checked!==e.defaultChecked)return true}else if(e.tagName==='SELECT'){var o=e.options[e.selectedIndex];if(o&&!o.defaultSelected&&e.options.length>1&&e.selectedIndex!==0&&!e.hasAttribute('data-filter'))return true}else if(e.value!==e.defaultValue&&e.value!=='')return true}}catch(x){}return false}
 var _pv=false;

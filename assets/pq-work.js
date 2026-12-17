@@ -9,13 +9,13 @@ var NEXT={loaded:'left',left:'arrived',arrived:'pouring',pouring:'done',done:'re
 var ACT={left:'تأكيد الخروج',arrived:'تأكيد الوصول',pouring:'بدء الصب',done:'إنهاء الصب',returned:'تأكيد العودة'};
 var DEF={left:['dispatcher','operator'],arrived:['technician'],pouring:['technician'],done:['technician'],returned:['dispatcher','operator']};
 var STG={registered:'مسجلة بالموقع',shipping:'في الشحن',lab:'استُلمت بالمعمل',curing:'تحت المعالجة',ready:'جاهزة للكسر',broken:'تم الكسر',rejected:'مرفوضة'};
-var stageRoles=DEF;
+var stageRoles=DEF,stageSettingsReady=true;
 function esc(s){return PQ.esc(s)}
 function cur(t){return t.state||(t.fin?'done':(t.arr?'arrived':'loaded'))}
 function canDo(me,pour,ns){
  if(!me)return false;
  var rl=me.role;if(rl==='manager'||rl==='quality')return true;
- if((stageRoles[ns]||[]).indexOf(rl)<0)return false;
+ if(!stageSettingsReady||(stageRoles[ns]||[]).indexOf(rl)<0)return false;
  if(rl==='technician'&&!PQ.onPour(pour))return false;
  return true}
 /* the stage board for one pour, rendered into its host by wire() once the stage roles are known */
@@ -59,11 +59,11 @@ function bind(host,pour,trucks,me,after){
   var b=ev.target.closest?ev.target.closest('[data-pqact]'):null;if(!b||!host.contains(b))return;
   var tno=b.getAttribute('data-pqact');
   var t=(trucks||[]).filter(function(x){return String(x.no)===String(tno)})[0];if(!t)return;
-  var ns=NEXT[cur(t)];if(!ns)return;
+  var ns=NEXT[cur(t)];if(!ns||!canDo(me,pour,ns)||b.disabled)return;
   if(!navigator.onLine)return alert('لا يوجد اتصال بالإنترنت — حاول مرة أخرى عند عودة الشبكة');
   var now=Date.now(),at=PQ.fmtTime(now);
   var rec={state:ns,stateLog:(t.stateLog||[]).concat([{s:ns,ts:now,at:at,by:PQ.email(),byName:(me&&me.name)||PQ.email()}])};
-  if(ns==='left')rec.leftAt=at;if(ns==='arrived')rec.arr=at;if(ns==='pouring')rec.pourAt=at;if(ns==='done')rec.fin=at;if(ns==='returned')rec.retAt=at;
+  if(ns==='left')rec.leftAt=at;if(ns==='arrived')rec.arr=at;if(ns==='pouring'){rec.pourAt=at;rec.start=at;}if(ns==='done')rec.fin=at;if(ns==='returned')rec.retAt=at;
   b.disabled=true;
   PQ.patchDoc(PQ.labPath()+'/pq_pours/'+pour._id+'/trucks/'+t.no,rec)
    .then(function(){return PQ.audit('truck-'+ns,pour._id+'/'+t.no,(ST[ns]?ST[ns][0]:ns)+' — خلاطة '+(t.plate||t.no)+' ('+(pour.disp||'')+')')})
@@ -71,12 +71,15 @@ function bind(host,pour,trucks,me,after){
  })}
 function wire(root,pour,trucks,me,after){
  if(!pour)return;
- PQ.settings().catch(function(){return null}).then(function(s){
+ PQ.settings().then(function(s){stageSettingsReady=true;return s},function(){stageSettingsReady=false;return null}).then(function(s){
   if(s&&s.truckStageRoles)stageRoles=Object.assign({},DEF,s.truckStageRoles);
-  var host=root.querySelector('[data-pqw]');
-  if(host){host.innerHTML=stagesHtml(pour,trucks,me);bind(host,pour,trucks,me,after)}
+  refresh(root,pour,trucks,me,after);
   var lb=root.querySelector('.pqw-log');
   if(lb)loadLog(lb,pour);
  })}
-window.PQW={stages:stages,samples:samples,log:log,wire:wire,canDo:canDo};
+function refresh(root,pour,trucks,me,after){
+ var host=root.querySelector('[data-pqw]');if(!host)return;
+ var next=host.cloneNode(false);next.innerHTML=stagesHtml(pour,trucks,me);host.replaceWith(next);bind(next,pour,trucks,me,after);
+}
+window.PQW={refresh:refresh,stages:stages,samples:samples,log:log,wire:wire,canDo:canDo};
 })();

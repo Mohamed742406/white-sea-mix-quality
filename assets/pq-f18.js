@@ -63,7 +63,7 @@ function drawForm(){var h='<div class="pq-card"><div style="display:flex;justify
  h+='<h3 class="fh" style="margin:12px 0 6px">Batch Weights — أوزان الخلطة</h3><div class="pq-tw"><table class="pq-tbl resp"><thead><tr><th>Ingredients</th><th>kg/m3</th><th>Volume</th><th>Trial (m3)<br><small>تلقائي</small></th><th>Adjustment</th><th>Final Adjstd</th><th>Source</th></tr></thead><tbody>';
  rowsAll().forEach(function(rw){var R=cur.rows[rw[0]];
   var lbl=rw[1];if(isAgg(rw[0]))lbl='Aggregate ( <input class="tbl-in" data-sz="'+rw[0]+'" list="agg-dl" style="width:84px" placeholder="12.5" value="'+esc(aggSize(rw[0]))+'"> mm) kg.';if(rw[0]==='cem1'||rw[0]==='cem2'||rw[0]==='adm1'||rw[0]==='adm2')lbl+=' <input class="tbl-in" data-tp="'+rw[0]+'" style="width:90px" placeholder="النوع" value="'+esc(R.type||R.name||'')+'">';
-  h+='<tr><td data-h="Ingredients" style="text-align:left">'+lbl+'</td><td data-h="kg/m3"><input class="tbl-in" data-kg="'+rw[0]+'" type="number" step="any" value="'+esc(R.kg)+'"></td><td data-h="Volume"><input class="tbl-in" data-vl="'+rw[0]+'" value="'+esc(R.vol)+'"></td><td data-h="Trial">'+trial(R.kg)+'</td><td data-h="Adjustment"><input class="tbl-in" data-ad="'+rw[0]+'" value="'+esc(R.adj)+'"></td><td data-h="Final Adjstd"><input class="tbl-in" data-fn="'+rw[0]+'" value="'+esc(R.fin)+'"></td><td data-h="Source"><input class="tbl-in" data-sr="'+rw[0]+'" value="'+esc(R.src)+'"></td></tr>'});
+  h+='<tr><td data-h="Ingredients" style="text-align:left">'+lbl+'</td><td data-h="kg/m3"><input class="tbl-in" data-kg="'+rw[0]+'" type="number" step="any" value="'+esc(R.kg)+'"></td><td data-h="Volume"><input class="tbl-in" data-vl="'+rw[0]+'" value="'+esc(R.vol)+'"></td><td data-h="Trial" data-calc-trial="'+rw[0]+'">'+trial(R.kg)+'</td><td data-h="Adjustment"><input class="tbl-in" data-ad="'+rw[0]+'" value="'+esc(R.adj)+'"></td><td data-h="Final Adjstd"><input class="tbl-in" data-fn="'+rw[0]+'" value="'+esc(R.fin)+'"></td><td data-h="Source"><input class="tbl-in" data-sr="'+rw[0]+'" value="'+esc(R.src)+'"></td></tr>'});
  h+='</tbody></table></div>'+aggDL()+(canE?'<button class="pq-btn ghost sm" id="addAgg" style="margin-top:6px">+ إضافة ركام بمقاس آخر</button>':'');
  h+='<h3 class="fh" style="margin:12px 0 6px">Measured properties — القياسات</h3><div class="pq-tw"><table class="pq-tbl"><thead><tr><th>الوقت</th><th>Slump Loose (cm)</th><th>Temperature C°</th></tr></thead><tbody>';
  SLUMP_T.forEach(function(s){var S=cur.slump[s[0]];h+='<tr><td data-h="الوقت">'+s[1]+'</td><td data-h="Slump"><input class="tbl-in" data-ss="'+s[0]+'" type="number" step="any" value="'+esc(S.s)+'"></td><td data-h="Temp"><input class="tbl-in" data-st="'+s[0]+'" type="number" step="any" value="'+esc(S.t)+'"></td></tr>'});
@@ -71,17 +71,17 @@ function drawForm(){var h='<div class="pq-card"><div style="display:flex;justify
   +'<div class="pq-f"><label>Air content %</label>'+inp('air',cur.air)+'</div>'
   +'<div class="pq-f"><label>Unit Weight</label>'+inp('uw',cur.uw)+'</div>'
   +'<div class="pq-f"><label>Final slump (cm)</label>'+inp('fslump',cur.fslump)+'</div>'
-  +'<div class="pq-f"><label>Free W/C Ratio (تلقائي)</label><input class="tbl-in ro" readonly value="'+wc()+'"></div></div>';
+  +'<div class="pq-f"><label>Free W/C Ratio (تلقائي)</label><input class="tbl-in ro" readonly data-calc-wc value="'+wc()+'"></div></div>';
  h+='<h3 class="fh" style="margin:12px 0 6px">Strength according to '+esc(cur.standards||'ECP203-2007')+' — المقاومة</h3><div class="pq-tw"><table class="pq-tbl"><thead><tr><th>البند</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr></thead><tbody>';
  cur.str.forEach(function(st,si){
   h+='<tr><td data-h="البند"><b>Test date</b></td>'+st.cubes.map(function(c,ci){return ci===0?'<td colspan="2"><input class="tbl-in" data-sd="'+si+'" type="date" value="'+esc(st.date)+'"></td><td colspan="4"></td>':''}).join('')+'</tr>';
   h+='<tr><td data-h="البند"><b>Age (Days)</b></td>'+st.cubes.map(function(c,ci){return ci===0?'<td colspan="2"><input class="tbl-in" data-sa="'+si+'" type="number" step="1" value="'+esc(st.age)+'"></td><td colspan="4"></td>':''}).join('')+'</tr>';
   h+='<tr><td data-h="البند">Mass (kg.)</td>'+st.cubes.map(function(c,ci){return '<td><input class="tbl-in" data-sm="'+si+':'+ci+'" type="number" step="any" value="'+esc(c.m)+'"></td>'}).join('')+'</tr>';
-  h+='<tr><td data-h="البند">unit weight (kg/m3)</td>'+st.cubes.map(function(c){return '<td>'+uwt(c.m)+'</td>'}).join('')+'</tr>';
+  h+='<tr><td data-h="البند">unit weight (kg/m3)</td>'+st.cubes.map(function(c,ci){return '<td data-calc-uw="'+si+':'+ci+'">'+uwt(c.m)+'</td>'}).join('')+'</tr>';
   h+='<tr><td data-h="البند">Load (kn)</td>'+st.cubes.map(function(c,ci){return '<td><input class="tbl-in" data-sl="'+si+':'+ci+'" type="number" step="any" value="'+esc(c.l)+'"></td>'}).join('')+'</tr>';
   var strs=st.cubes.map(function(c){return kgcm2(c.l)});var avg=avgStr(st.cubes,'');
-  h+='<tr><td data-h="البند">Strength (kg/cm2)</td>'+strs.map(function(x){return '<td>'+x+'</td>'}).join('')+'</tr>';
-  h+='<tr class="tot"><td data-h="البند">Average Strength(kg/cm2)</td><td colspan="6"><b>'+avg+'</b></td></tr>'});
+  h+='<tr><td data-h="البند">Strength (kg/cm2)</td>'+strs.map(function(x,ci){return '<td data-calc-str="'+si+':'+ci+'">'+x+'</td>'}).join('')+'</tr>';
+  h+='<tr class="tot"><td data-h="البند">Average Strength(kg/cm2)</td><td colspan="6"><b data-calc-avg="'+si+'">'+avg+'</b></td></tr>'});
  h+='</tbody></table></div>';
  h+='<div class="pq-f" style="margin-top:8px"><label>Remarks / ملاحظات</label><input class="tbl-in" data-k="remarks" style="width:100%" value="'+esc(cur.remarks)+'"></div>';
  h+='<div class="pq-sec" style="margin-top:14px;font-weight:800;color:var(--pq-navy)">بيانات تقرير العميل (F18 الثانية)</div><div class="pq-grid c4">'
@@ -93,8 +93,17 @@ function drawForm(){var h='<div class="pq-card"><div style="display:flex;justify
  h+='<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">'+(canE?'<button class="pq-btn gr sm" id="sv">حفظ التجربة</button>':'')+'<button class="pq-btn sm" id="pt">معاينة طباعة التجربة</button><button class="pq-btn sm" id="pc">معاينة تقرير العميل</button></div></div><div id="pp"></div>';
  root.innerHTML=h;
  root.querySelector('#bk').onclick=function(){load().then(drawList)};
- [].forEach.call(root.querySelectorAll('[data-k]'),function(i){i.onchange=function(){cur[i.dataset.k]=i.value;if(i.dataset.k==='trialVol')drawForm()}});
- [].forEach.call(root.querySelectorAll('[data-kg]'),function(i){i.onchange=function(){cur.rows[i.dataset.kg].kg=i.value;drawForm()}});
+ /* Update the results in place: replacing the form on blur removes the button or field being clicked. */
+ function refreshCalc(){
+  [].forEach.call(root.querySelectorAll('[data-calc-trial]'),function(e){e.textContent=trial(cur.rows[e.dataset.calcTrial].kg)});
+  var w=root.querySelector('[data-calc-wc]');if(w)w.value=wc();
+  function cube(e,k){var a=e.getAttribute(k).split(':');return cur.str[+a[0]].cubes[+a[1]]}
+  [].forEach.call(root.querySelectorAll('[data-calc-uw]'),function(e){e.textContent=uwt(cube(e,'data-calc-uw').m)});
+  [].forEach.call(root.querySelectorAll('[data-calc-str]'),function(e){e.textContent=kgcm2(cube(e,'data-calc-str').l)});
+  [].forEach.call(root.querySelectorAll('[data-calc-avg]'),function(e){e.textContent=avgStr(cur.str[+e.dataset.calcAvg].cubes,'')});
+ }
+ [].forEach.call(root.querySelectorAll('[data-k]'),function(i){i.onchange=function(){cur[i.dataset.k]=i.value;if(i.dataset.k==='trialVol'||i.dataset.k==='cubeDims')refreshCalc()}});
+ [].forEach.call(root.querySelectorAll('[data-kg]'),function(i){i.onchange=function(){cur.rows[i.dataset.kg].kg=i.value;refreshCalc()}});
  [].forEach.call(root.querySelectorAll('[data-vl]'),function(i){i.onchange=function(){cur.rows[i.dataset.vl].vol=i.value}});
  [].forEach.call(root.querySelectorAll('[data-ad]'),function(i){i.onchange=function(){cur.rows[i.dataset.ad].adj=i.value}});
  [].forEach.call(root.querySelectorAll('[data-fn]'),function(i){i.onchange=function(){cur.rows[i.dataset.fn].fin=i.value}});
@@ -106,8 +115,8 @@ function drawForm(){var h='<div class="pq-card"><div style="display:flex;justify
  [].forEach.call(root.querySelectorAll('[data-st]'),function(i){i.onchange=function(){cur.slump[i.dataset.st].t=i.value}});
  [].forEach.call(root.querySelectorAll('[data-sd]'),function(i){i.onchange=function(){cur.str[+i.dataset.sd].date=i.value}});
  [].forEach.call(root.querySelectorAll('[data-sa]'),function(i){i.onchange=function(){cur.str[+i.dataset.sa].age=i.value}});
- [].forEach.call(root.querySelectorAll('[data-sm]'),function(i){i.onchange=function(){var p=i.dataset.sm.split(':');cur.str[+p[0]].cubes[+p[1]].m=i.value;drawForm()}});
- [].forEach.call(root.querySelectorAll('[data-sl]'),function(i){i.onchange=function(){var p=i.dataset.sl.split(':');cur.str[+p[0]].cubes[+p[1]].l=i.value;drawForm()}});
+ [].forEach.call(root.querySelectorAll('[data-sm]'),function(i){i.onchange=function(){var p=i.dataset.sm.split(':');cur.str[+p[0]].cubes[+p[1]].m=i.value;refreshCalc()}});
+ [].forEach.call(root.querySelectorAll('[data-sl]'),function(i){i.onchange=function(){var p=i.dataset.sl.split(':');cur.str[+p[0]].cubes[+p[1]].l=i.value;refreshCalc()}});
  var sv=root.querySelector('#sv');if(sv)sv.onclick=function(){var o=JSON.parse(JSON.stringify(cur));delete o._id;delete o._path;o.updatedAt=Date.now();o.updatedBy=PQ.email();
   (cur._id?PQ.patchDoc(PQ.labPath()+'/pq_f18/'+cur._id,o):PQ.createDoc(PQ.labPath()+'/pq_f18',null,Object.assign(o,{createdAt:Date.now(),createdBy:PQ.email()}))).then(function(d){return PQ.audit('f18-save',d._id||cur._id||'','حفظ تجربة خلطة '+(o.no||'')).then(function(){return d})}).then(function(d){cur._id=cur._id||(d&&d._id);alert('حُفظت التجربة.');load().then(drawList)},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})};
  root.querySelector('#pt').onclick=paperTrial;

@@ -3,9 +3,9 @@
 (function(){
 var root=document.getElementById('pq-root');
 var FIELDS=[['client','العميل*'],['project','المشروع*'],['consultant','الاستشاري*'],['ref','رقم المرجع'],['structure','المبنى / العنصر الإنشائي'],['source','المصدر / المحطة*'],['mixer','الخلاطة / رقمها'],['permit','رقم التصريح*'],['mix','نوع الخرسانة / رقم الخلطة'],['method','طريقة أخذ العينة*'],['receipt','تاريخ استلام العينة','date'],['ambient','درجة حرارة الجو المحيط (°م)','number'],['chillerTemp','حرارة الشيلر (°م)','number'],['cement','نوع الأسمنت*'],['cementContent','محتوى الأسمنت* (كجم/م٣)','number'],['spec28','مقاومة 28 يوم المطلوبة* (MPa)','number'],['tMin','حد أدنى لحرارة الخرسانة (°م)','number'],['tMax','حد أقصى لحرارة الخرسانة (°م)','number'],['sMin','حد أدنى للهبوط (مم)','number'],['sMax','حد أقصى للهبوط (مم)','number']];
-var PID=(location.search.match(/id=([^&]+)/)||[])[1]||'';
+var PID=new URLSearchParams(location.search).get('id')||'';
 var QRT=(new URLSearchParams(location.search).get('truck')||'');
-var me=null,pour=null,sites=[],trucks=[],sets=[],st='',agesPlan={},stopPoll=null,sources=[],pours=[];
+var me=null,pour=null,sites=[],trucks=[],sets=[],st='',agesPlan={},stopPoll=null,sources=[],pours=[],savingPour=false;
 function num(v){var x=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(x)?x:NaN}
 function esc(s){return PQ.esc(s)}
 function chk(v,mn,mx){v=num(v);if(!isFinite(v))return null;mn=num(mn);mx=num(mx);if(!isFinite(mn)&&!isFinite(mx))return null;return !((isFinite(mn)&&v<mn)||(isFinite(mx)&&v>mx))}
@@ -16,7 +16,7 @@ function stationLocal(){try{return window.CCSt?CCSt.load():null}catch(e){return 
 function stationD(){var d=stationLocal();if(d&&(d.grades||[]).length)return d;if(STF)return STF;return d||{materials:[],grades:[]}}
 function loadStationFallback(){var d=stationLocal();if(d&&(d.grades||[]).length)return Promise.resolve('local');
  /* مش على الجهاز ده: النسخة المتزامنة من السحابة، وبعدها لقطة المحطة */
- return PQ.stationCloud().then(function(c){
+ return (typeof PQ.stationCloud==='function'?PQ.stationCloud():Promise.resolve(null)).then(function(c){
   if(c&&(c.grades||[]).length){STF={materials:c.materials||[],grades:c.grades||[],admLock:c.admLock||{}};return 'cloud'}
   return PQ.getDoc(PQ.labPath()+'/pq_meta/station').then(function(doc){
    if(!doc||!doc.json)return 'none';
@@ -119,12 +119,12 @@ function truckCard(t){var stt=tStatus(t);var setsT=sets.filter(function(s){retur
  var h='<div class="pq-rowcard" data-no="'+t.no+'"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b style="font-size:15px">#'+t.no+' · خلاطة '+esc(t.plate||'')+'</b>'+(t.driver?' <span class="pq-mut">'+esc(t.driver)+'</span>':'')+' ';
  if(setsT.length)h+='<span class="pq-chip b">'+setsT.length+' عينة</span>';else h+='<span class="pq-chip n">بدون عينة</span>';
  h+=' <span class="pq-chip '+cls+'">'+(stt==='—'?'—':stt+' الحدود')+'</span>'+(t.offline?'<span class="pq-chip y">لم ترفع</span>':'')+(function(){var R2=me.role||'',isM=(R2==='manager'||R2==='quality'),m=[];
-  if(R2==='technician'){if(!t.arr)m.push('وصول');if(!t.start)m.push('بدء');if(!t.fin)m.push('انتهاء');if(!t.temp)m.push('حرارة الوصول');if(!t.slump)m.push('هبوط الموقع')}
+  if(R2==='technician'){if(!t.arr)m.push('وصول');if(!(t.start||t.pourAt))m.push('بدء');if(!t.fin)m.push('انتهاء');if(!t.temp)m.push('حرارة الوصول');if(!t.slump)m.push('هبوط الموقع')}
   else if(R2==='operator'||R2==='dispatcher'){if(!t.plate)m.push('رقم السيارة');if(!t.qty)m.push('الكمية');if(!t.load)m.push('وقت التحميل');if(!t.tempPlant)m.push('حرارة المحطة');if(!t.slumpPlant)m.push('هبوط المحطة')}
   if(isM){if(!t.cubesTaken)m.push('مكعبات');if(!t.stopMin)m.push('توقفات');if(!t.problems)m.push('مشاكل')}
   return m.length?'<span class="pq-chip y">ناقص عند دورك: '+esc(m.join(' · '))+'</span>':''})()+'</div>';
  if(!t.offline&&editable()&&(PQ.hasAny(['manager','quality','dispatcher','operator'])||t.by===me.email))h+='<div><button class="pq-btn ghost sm" data-edit="'+t.no+'">E</button> <button class="pq-btn ghost sm" data-del="'+t.no+'" style="color:var(--pq-red);border-color:var(--pq-red)">X</button></div>';
- h+='<div><button class="pq-btn ghost sm" data-dn="'+t.no+'" title="SMC-PR-08-F24">إذن تسليم</button></div></div><div class="pq-mut" style="margin-top:4px">تحميل '+esc(t.load||'—')+' · وصول '+esc(t.arr||'—')+' · بدء الصب '+esc(t.start||'—')+' · انتهاء الصب '+esc(t.fin||'—')+(t.stopMin?' · توقف <b style="color:var(--pq-amber)">'+esc(t.stopMin)+' د'+(t.stopReason?' ('+esc(t.stopReason)+')':'')+'</b>':'')+'</div>';
+ h+='<div><button class="pq-btn ghost sm" data-dn="'+t.no+'" title="SMC-PR-08-F24">إذن تسليم</button></div></div><div class="pq-mut" style="margin-top:4px">تحميل '+esc(t.load||'—')+' · وصول '+esc(t.arr||'—')+' · بدء الصب '+esc(t.start||t.pourAt||'—')+' · انتهاء الصب '+esc(t.fin||'—')+(t.stopMin?' · توقف <b style="color:var(--pq-amber)">'+esc(t.stopMin)+' د'+(t.stopReason?' ('+esc(t.stopReason)+')':'')+'</b>':'')+'</div>';
  h+='<div style="font-size:13.5px;margin-top:3px">الكمية <b>'+esc(t.qty||'—')+' م³</b> · الحرارة <b>'+esc(t.temp||'—')+' °م</b>'+(t.tempPlant?' <span class="pq-mut">(محطة '+esc(t.tempPlant)+' · فرق '+((+t.temp)-(+t.tempPlant)>=0?'+':'')+((+t.temp)-(+t.tempPlant)).toFixed(0)+'°)</span>':'')+' · الهبوط <b>'+esc(t.slump||'—')+' مم</b>'+(t.cubesTaken?' · مكعبات الموقع <b>'+esc(t.cubesTaken)+'</b>':'')+(t.slumpPlant?' <span class="pq-mut">(محطة '+esc(t.slumpPlant)+' · فرق '+((+t.slump)-(+t.slumpPlant))+' مم)</span>':'')+'</div>';
  if(t.readings&&t.readings.length)h+='<div class="pq-mut" style="margin-top:3px">قياسات الفنيين: '+t.readings.map(function(r){return esc(r.byName||r.by)+' ('+esc(r.at||'')+(r.slump?' هبوط '+esc(r.slump):'')+(r.temp?' حرارة '+esc(r.temp):'')+')'}).join(' · ')+'</div>';
  if(t.scans&&t.scans.length)h+='<div class="pq-mut" style="margin-top:3px">مسح QR: '+t.scans.map(function(x){return esc(x.byName||x.by)+' '+esc(x.at||'')}).join(' · ')+'</div>';
@@ -140,7 +140,7 @@ function drawTList(){var box=document.getElementById('pq-tlist');if(!box)return;
    PQ.delDoc(PQ.labPath()+'/pq_pours/'+PID+'/trucks/'+b.dataset.del).then(function(){return recalcTotals()}).then(reload)}});
  [].forEach.call(box.querySelectorAll('[data-dn]'),function(b){b.onclick=function(){var t=trucks.filter(function(x){return String(x.no)===b.dataset.dn})[0];if(t)PQForms.deliveryNote(pour,t,trucks)}});
  [].forEach.call(box.querySelectorAll('[data-edit]'),function(b){b.onclick=function(){var t=trucks.filter(function(x){return String(x.no)===b.dataset.edit})[0];if(t)truckForm(t)}})}
-function truckForm(t){var isNew=!t;t=t||{};var wrap=document.createElement('div');wrap.className='pq-card';wrap.style.border='2px solid var(--pq-navy)';
+function truckForm(t){var isNew=!t;t=t||{};var wrap=document.createElement('div');wrap.className='pq-card pq-dlg';wrap.style.border='2px solid var(--pq-navy)';
  var ages=(st.ages&&st.ages.length?st.ages:[3,7,28]);
  var fromQr=(QRT&&!isNew&&String(t.no)===String(QRT));
  /* كل دور بيكتب حقوله هو: الفني بيانات العربية والأوقات وحرارة وهبوط المحطة، والموقع (العميل) حرارة الوصول وهبوط الموقع،
@@ -162,7 +162,7 @@ function truckForm(t){var isNew=!t;t=t||{};var wrap=document.createElement('div'
   fld('tf-plate','رقم السيارة',t.plate)+fld('tf-driver','اسم السائق',t.driver)+fld('tf-qty','الكمية (م³)',t.qty,'number','any')
   +fld('tf-load','وقت التحميل',t.load,'time')+fld('tf-tempPlant','حرارة المحطة (°م)',t.tempPlant,'number','any')+fld('tf-slumpPlant','هبوط المحطة (مم)',t.slumpPlant,'number','any'));
  if(canSite)h+=sec('بيانات الموقع — فني المعمل','وقت الوصول وبدء وانتهاء الصب وحرارة وهبوط الموقع. الخانات دي بتاعة الفني في الموقع فقط.',
-  fld('tf-arr','وقت الوصول',t.arr,'time')+fld('tf-start','بدء الصب',t.start,'time')+fld('tf-fin','وقت انتهاء الصب',t.fin,'time')
+  fld('tf-arr','وقت الوصول',t.arr,'time')+fld('tf-start','بدء الصب',t.start||t.pourAt,'time')+fld('tf-fin','وقت انتهاء الصب',t.fin,'time')
   +fld('tf-temp','حرارة الوصول (°م)',t.temp,'number','any')
   +'<div class="pq-f"><label>هبوط الموقع (مم)</label><input id="tf-slump" type="number" step="any" value="'+esc(t.slump||'')+'">'+((pour&&pour.f&&(pour.f.sMin||pour.f.sMax))?'<div class="pq-mut" style="font-size:11px">مدى المواصفة للهبوط: '+(pour.f.sMin||'—')+' إلى '+(pour.f.sMax||'—')+' مم (من مواصفات الصبة)</div>':'')+'</div>');
  if(canPlant)h+='<details style="margin-bottom:10px" open><summary style="cursor:pointer;font-weight:700;font-size:12.5px">بيانات المحطة — أعطال وإضافات وتأخير</summary><div class="pq-grid c2" style="margin-top:8px">'
@@ -194,9 +194,10 @@ function truckForm(t){var isNew=!t;t=t||{};var wrap=document.createElement('div'
    ['tf-problems','problems'],['tf-note','note'],['tf-castMethod','castMethod'],['tf-pumpOp','pumpOp'],['tf-vibrator','vibrator'],
    ['tf-returnedM3','returnedM3'],['tf-wasteM3','wasteM3'],
    ['tf-plantIssue','plantIssue'],['tf-plantDelayMin','plantDelayMin'],['tf-plantAddL','plantAddL'],['tf-plantIssueNote','plantIssueNote']];
-  if(isNew&&pour&&pour.f&&pour.f.mix&&!rec.mix)rec.mix=pour.f.mix;
   /* بنبعت الحقول اللي ظاهرة للمستخدم بس — عشان حفظ الفني ميمسحش بيانات المعمل أو الموقع */
   var rec={};MAP.forEach(function(p){if(has(p[0]))rec[p[1]]=v(p[0])});
+  if(isNew&&pour&&pour.f&&pour.f.mix&&!rec.mix)rec.mix=pour.f.mix;
+  if(has('tf-start'))rec.pourAt=rec.start;
   if(has('tf-rejected'))rec.rejected=!!v('tf-rejected');
   if(has('tf-plate')&&!rec.plate)return alert('اكتب رقم السيارة.');
   if(has('tf-qty')&&!rec.qty)return alert('اكتب الكمية بالمتر المكعب.');
@@ -252,7 +253,7 @@ function makeSets(truckNo,ageCnt,cubesTaken){return PQ.getDoc(PQ.labPath()+'/pq_
 function recalcTotals(){return PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000).then(function(ts){var tot=ts.reduce(function(s,t){return s+(parseFloat(t.qty)||0)},0);
  return PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,{truckCount:ts.length,totalQty:Math.round(tot*100)/100,updatedAt:Date.now()})})}
 function mergePend(){var all=PQ.jget('cc-pq-pendtrucks',{});var pend=PID?(all[PID]||[]):[];if(!pend.length)return;var live={};trucks.forEach(function(t){live[t.no]=1});trucks=trucks.filter(function(t){return!t.offline});pend.forEach(function(t){trucks.unshift(t)})}
-function reload(){loadAll().then(function(){mergePend();draw()})}
+function reload(){return loadAll().then(function(){mergePend();draw()},showError)}
 /* ---------- photos ---------- */
 function hPhotos(){if(!pour)return'';var ro=!PQ.can('photos');return '<div class="pq-card"><h2>صور الصبة</h2><div id="pq-ph" style="display:flex;gap:8px;flex-wrap:wrap"></div>'+(ro?'':'<input type="file" id="pq-phf" accept="image/*" multiple style="margin-top:8px"><div class="pq-mut">الصور تُضغط تلقائيا قبل الرفع.</div>')+'</div>'}
 function drawPhotos(){PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/photos',50).then(function(ps){var box=document.getElementById('pq-ph');if(!box)return;
@@ -327,7 +328,7 @@ function showError(e){
   +'<div class="pq-mut" style="font-size:11.5px;margin-top:8px">لو تكرر: اخرج وادخل تاني، ولو لسه، ابعت الصورة دي للمهندس المسؤول عن المنصة.</div></div>';
  var b=document.getElementById('pq-retry');if(b)b.onclick=function(){location.reload()};
  try{console.error('pq-pour:',e)}catch(x){}}
-function draw(){var h=hBar()+hWay();
+function draw(){var old=[].map.call(root.querySelectorAll('details.pq-sec'),function(d){return d.open});var h=hBar()+hWay();
  h+='<details class="pq-sec"'+(pour?'':' open')+'>'+secBar('بيانات الصبة والعينة',pour?esc(pour.date||''):'')+hHead()+'<div id="pq-mats"></div></details>';
  h+='<details class="pq-sec" open>'+secBar('خطوات الصب',pour?(pour.status==='open'?'مفتوحة — تُسجَّل بالاسم والوقت':'مقفولة'):'')+pqsCard()+'</details>';
  h+='<details class="pq-sec" open>'+secBar('خلاطات الصبة',pour?(trucks.length+' خلاطة · '+pourVol().toFixed(1)+' م³ · '+sets.length+' عينة'):'')+hTrucks()+'</details>';
@@ -335,8 +336,21 @@ function draw(){var h=hBar()+hWay();
  h+='<details class="pq-sec">'+secBar('العينات',pour?(sets.length+' عينة'):'')+'<div class="pq-card">'+(pour&&window.PQW?PQW.samples(pour,sets):'<span class="pq-mut">تُفتح بعد حفظ الصبة.</span>')+'</div></details>';
  h+='<details class="pq-sec">'+secBar('سجل الصبة','')+'<div class="pq-card">'+(pour&&window.PQW?PQW.log(pour):'<span class="pq-mut">يُفتح بعد حفظ الصبة.</span>')+'</div></details>';
  h+='<details class="pq-sec">'+secBar('صور وملاحظات وجو الصب','')+(pour?admLockWarn()+hPhotos()+envCard()+remarksCard():'<div class="pq-card"><span class="pq-mut">تُفتح بعد حفظ الصبة.</span></div>')+'</details>';
- root.innerHTML=h;wire();
+ root.innerHTML=h;
+ [].forEach.call(root.querySelectorAll('details.pq-sec'),function(d,i){if(i<old.length)d.open=old[i]});
+ wire();
  if(pour&&window.PQW)PQW.wire(root,pour,trucks,me,reload)}
+function refreshTrucks(){return PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000).then(function(ts){
+ if(PQ.busy())return;
+ ts.sort(function(a,b){return(b.no||0)-(a.no||0)});
+ if(JSON.stringify(ts)===JSON.stringify(trucks.filter(function(t){return !t.offline})))return;
+ var n=trucks.length;trucks=ts;mergePend();
+ if(trucks.length!==n){draw();return}
+ drawTList();
+ var way=document.getElementById('pq-way'), next=hWay();if(way){if(next)way.outerHTML=next;else way.remove()}else if(next&&root.firstElementChild){root.firstElementChild.insertAdjacentHTML('afterend',next)}
+ if(pour&&window.PQW)PQW.refresh(root,pour,trucks,me,reload);
+ if(pour&&window.PQS)PQS.wire(root,[pour],me,root.__pqs&&root.__pqs.onSaved);
+ })}
 function wire(){drawAges();
  var ms=document.getElementById('pq-mixsel');
  if(ms)ms.onchange=function(){mixSync();drawMats()};
@@ -396,13 +410,14 @@ function mixSnapshot(){
 }
 
 try{window.mixSnapshot=mixSnapshot}catch(e){}
-function savePour(){mixSync();var f={};[].forEach.call(root.querySelectorAll('input[data-f]'),function(i){f[i.dataset.f]=i.value.trim()});[].forEach.call(root.querySelectorAll('select[data-sf]'),function(i){f[i.dataset.sf]=i.value.trim()});
+function savePour(){if(savingPour)return;mixSync();var f={},head=root.querySelector('details.pq-sec')||root;[].forEach.call(head.querySelectorAll('input[data-f]'),function(i){f[i.dataset.f]=i.value.trim()});[].forEach.call(head.querySelectorAll('select[data-sf]'),function(i){f[i.dataset.sf]=i.value.trim()});
  var date=(document.getElementById('pq-date')||{}).value||PQ.today();
  if(!f.client||!f.project){alert('العميل والمشروع حقول مطلوبة.');return}
  var _mg=gradeByCode(f.mix);var mixMeta={mixId:_mg?(_mg.id||''):'',mixGrade:_mg?_mg.id:'',mixDesc:_mg?(_mg.desc||''):'',mixComponents:_mg?gradeRates(_mg).map(function(x){return{name:x.name,unit:x.unit,rate:x.rate}}):[]};
  if(!_mg){if(!pour)return alert('اختر الخلطة من خلطات المحطة. القائمة بتتولد من «الخلطات والمعدلات» — مش كتابة حرة.');
   if(!confirm('الخلطة «'+(f.mix||'')+'» مش مسجلة في خلطات المحطة، فمفيش مكونات تتحسب عليها. تحفظ زي ما هي؟'))return}
  if(!pour){var siteName=((document.getElementById('pq-site')||{}).value||'').trim();if(!siteName){alert('اكتب اسم الموقع.');return}
+  savingPour=true;var saveButton=document.getElementById('pq-save');if(saveButton)saveButton.disabled=true;
   var site=sites.filter(function(s){return s.name===siteName})[0];
   var siteP=site?Promise.resolve(site):PQ.createDoc(PQ.labPath()+'/pq_sites',null,{name:siteName,project:f.project||'',client:f.client||'',consultant:f.consultant||'',active:true,at:Date.now()}).then(function(ns){sites.push(ns);return ns});
   var seqP=siteP.then(function(site2){site=site2;return navigator.onLine?PQ.nextPourSeq():Promise.resolve(Date.now()%100000)});
@@ -412,7 +427,7 @@ function savePour(){mixSync();var f={};[].forEach.call(root.querySelectorAll('in
    return PQ.audit('new-pour',p.disp,'تسجيل الصبة '+p.disp+' في '+p.site).then(function(){
     var plan2=agesPlan,chain=Promise.resolve();var any=Object.keys(plan2).some(function(a){return plan2[a]>0});
     if(any)chain=PQ.incr(PQ.labPath()+'/pq_pours/'+p._id+'/m/meta','setSeq',0).then(function(){return makeSetsOn(p._id,0,plan2,p.disp,date,p.code)});
-    return chain.then(function(){location.href='pq-pour.html?id='+p._id})})},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}
+    return chain.catch(function(e){console.error('pq-pour: sample setup',e);alert('تم حفظ الصبة، لكن لم يكتمل تسجيل العينات الأولية. راجع قسم العينات داخل الصبة قبل إضافة أي عينة مرة أخرى.')}).then(function(){location.href='pq-pour.html?id='+encodeURIComponent(p._id)})})}).catch(function(e){savingPour=false;if(saveButton)saveButton.disabled=false;alert('فشل الحفظ: '+(e&&e.message||e))})}
  PQ.withSpec(f).then(function(ff){var np={f:ff,date:date,agesPlan:pour.agesPlan||{},updatedAt:Date.now(),mixId:mixMeta.mixId,mixGrade:mixMeta.mixGrade,mixDesc:mixMeta.mixDesc,mixComponents:mixMeta.mixComponents};if(!pour.mix)np.mix=mixSnapshot();if(pour.status==='planned')np.status='open';
  return PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,np)}).then(function(){alert('حُفظت.')},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}
 function makeSetsOn(pid,truckNo,ageCnt,disp,date,code){var save=pour;pour={disp:disp,date:date,code:code||''};PID=pid;var r=makeSets(truckNo,ageCnt);return r}
@@ -472,5 +487,5 @@ PQui.boot(PID?'تسجيل الصبة — ورقة الفني':'تسجيل صبة
    var go=function(){try{draw()}catch(e){showError(e)}scanTruck()};
    /* sweep first: any pour that closed itself is reloaded before the sheet is drawn, so a scan is never wiped */
    if(window.PQS&&PQS.sweep)PQS.sweep().then(function(n){if(n)return loadAll()}).catch(function(){}).then(go);else go();
-   if(PID&&pour&&pour.status==='open')stopPoll=PQ.poll(function(){return PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000).then(function(ts){if(ts.length!==trucks.filter(function(t){return!t.offline}).length){trucks=ts.sort(function(a,b){return(b.no||0)-(a.no||0)});mergePend();drawTList()}})},15000)}).catch(showError)}).catch(showError)}catch(e0){showError(e0)}});
+   if(PID&&pour&&pour.status==='open')stopPoll=PQ.poll(refreshTrucks,15000,false)}).catch(showError)}).catch(showError)}catch(e0){showError(e0)}});
 })();

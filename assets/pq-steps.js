@@ -81,7 +81,7 @@ function syncStages(pid,p,k){
    if(!ok)return;
    var now=Date.now(),at=PQ.fmtTime(now);
    var rec={state:to,stateLog:(t.stateLog||[]).concat([{s:to,ts:now,at:at,by:'auto',byName:'تلقائي — من خطوات الصب'}])};
-   rec[STAGE_FIELD[to]]=at;
+   rec[STAGE_FIELD[to]]=at;if(to==='pouring')rec.start=at;
    chain=chain.then(function(){return PQ.patchDoc(base+'/trucks/'+t.no,rec)});
   });
   return chain}).catch(function(){})}
