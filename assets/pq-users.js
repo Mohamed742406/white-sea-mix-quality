@@ -1,4 +1,4 @@
-/* User & role management (approved mockups r1_users, r2_matrix). Manager edits; quality views.
+/* User & role management (approved mockups r1_users, r2_matrix). Manager and quality manager edit and set permissions; everyone else views.
    Users live in station_users (same collection as the plant section) with role/lab/name/sites/active/leave. */
 (function(){
 var root=document.getElementById('pq-root');
@@ -36,7 +36,7 @@ function pagesTab(){
   +'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pq-btn sm" id="pm-save"'+(pcan?'':' disabled')+'>حفظ الصلاحيات</button><button class="pq-btn ghost sm" id="pm-reset"'+(pcan?'':' disabled')+'>رجوع للافتراضي</button></div></div>'
   +'<div class="pq-note '+(pcan?'blue':'')+'" style="margin-top:8px;font-size:12.5px">'+(pcan
    ?'العلامة الملوّنة = الدور بيشوف الصفحة. شيل العلامة يقفلها عليه. ولو فتحت صفحة لدور، الأزرار اللي جوّاها بتفضل حسب صلاحياته (مثال: فتح «الكسر» لفني الموقع يعرض بس من غير إدخال نتيجة).'
-   :'عرض فقط: التعديل متاح لمدير المحطة.')+'</div></div>';
+   :'عرض فقط: التعديل متاح لمدير المحطة أو مدير الجودة.')+'</div></div>';
  pmGroups().forEach(function(g){
   h+='<div class="pq-card"><h3 style="margin:0 0 6px">'+esc(g.t)+'</h3>'
    +g.i.map(function(it){return '<div class="pp-row"><div class="pp-name"><b>'+esc(it.label)+'</b><span class="pp-href" dir="ltr">'+esc(it.href)+'</span></div><div class="pp-roles">'
@@ -56,7 +56,7 @@ function wirePages(){
   if(!confirm('رجوع كل الصفحات للمصفوفة الافتراضية؟ (هيتمسح أي تخصيص)'))return;
   RP.save({},'رجوع للمصفوفة الافتراضية').then(function(){alert('تم الرجوع للافتراضي.');location.reload()},function(e){alert('فشل: '+((e&&e.message)||e))})};
 }
-function draw(){var mgr=PQ.hasRole('manager');
+function draw(){var mgr=pcan;
  var counts={manager:0,quality:0,dispatcher:0,technician:0,sampler:0};users.forEach(function(u){if(counts[u.role]!==undefined)counts[u.role]++;(u.xroles||[]).forEach(function(x){if(counts[x]!==undefined)counts[x]++})});
  var h='<div class="pq-grid c4">'+[['مدير المحطة',counts.manager,'صلاحية كاملة: المواقع والمشاريع، المستخدمون، حذف السجلات، كل التقارير'],['مدير الجودة',counts.quality,'اعتماد الصبّات، إدخال نتائج الكسر والتقييم، إعدادات القبول، إنشاء رابط الاستشاري'],['مشرف التوزيع',counts.dispatcher,'تسجيل الصبّات والخلاطات، تأكيد خروج وعودة خلاطات الخرسانة على لوحة متابعة خلاطات الخرسانة، ملخص زمن الرحلة'],['فني الموقع',counts.technician,'تسجيل الصبّات ورفع الصور في مواقعه المسندة فقط — أكثر من فني في نفس الموقع'],['فني العينات',counts.sampler,'تسجيل مجموعات المكعبات ومتابعة المعالجة والكسر وإدخال القراءة ورفع صور شاشة الجهاز. لا يعتمد النتيجة ولا يرى الإعدادات أو التقارير'],['الاستشاري','—','قراءة فقط عبر رابط، مقيّد بمشروع وبنود يختارها مدير الجودة']].map(function(c,i){return '<div class="pq-card" style="border-top:4px solid '+['#7c3aed','#0d9488','#b45309','#16a34a','#0369a1','#c2410c'][i]+'"><h3>'+c[0]+'</h3><div style="font-size:26px;font-weight:800;color:'+['#7c3aed','#0d9488','#b45309','#16a34a','#0369a1','#c2410c'][i]+'">'+c[1]+'</div><div class="pq-mut">'+c[2]+'</div></div>'}).join('')+'</div>';
  h+='<div class="pq-card"><h3 style="margin:0 0 4px">تحديد دور شخص</h3><div class="pq-mut" style="font-size:12.5px">ابحث بالبريد الإلكتروني أو الموبايل: لو الشخص موجود في المنصة هيظهر ببياناته وتغيّر دوره من هنا — من غير ما تعمل حساب تاني.</div>'
@@ -96,12 +96,12 @@ function findUser(){
    +(hit.active===false?' <span class="pq-chip r">موقوف</span>':' <span class="pq-chip g">نشط</span>')
    +(hit.leave?' <span class="pq-chip r">إجازة</span>':'')+'</div>'
    +'<div class="pq-mut" style="font-size:12px;margin-top:4px">المواقع: '+esc((hit.sites||[]).join('، ')||'كل المواقع')+'</div></div>'
-   +(PQ.hasRole('manager')?'<div><button class="pq-btn sm" data-fu="1">تغيير الدور / تعديل</button></div>':'<span class="pq-mut">اطلاع</span>')+'</div>'
+   +(pcan?'<div><button class="pq-btn sm" data-fu="1">تغيير الدور / تعديل</button></div>':'<span class="pq-mut">اطلاع</span>')+'</div>'
    +'<div class="pq-note" style="margin-top:8px;font-size:12px">الشخص ده موجود بالفعل — تغيير دوره هنا بيسري على طول وبيتسجل باسمك ووقته.</div></div>';
   var b=box.querySelector('[data-fu]');if(b)b.onclick=function(){userForm(hit)};
   return}
  box.innerHTML='<div class="pq-note" style="font-size:12.5px">مفيش حد بالبريد أو الموبايل ده في المحطة. تقدر تضيفه جديد بدوره من القايمة.'
-  +(PQ.hasRole('manager')?'<div style="margin-top:8px"><button class="pq-btn gr sm" id="pq-fadd">+ إضافة «'+esc(q)+'»</button></div>':'')+'</div>';
+  +(pcan?'<div style="margin-top:8px"><button class="pq-btn gr sm" id="pq-fadd">+ إضافة «'+esc(q)+'»</button></div>':'')+'</div>';
  var ab=document.getElementById('pq-fadd');if(ab)ab.onclick=function(){userForm(null,/@/.test(q)?q:'')};
 }
 function userForm(u,prefill){var isNew=!u;u=u||{role:'technician',sites:[],active:true};
@@ -152,6 +152,6 @@ function shareForm(){var old=document.getElementById('pq-shareform');if(old){old
    var inp=res.querySelector('#sf-url');inp.onfocus=function(){inp.select()};inp.select();
    res.querySelector('#sf-cp').onclick=function(){copyTxt(url,function(ok){res.querySelector('#sf-cm').textContent=ok?'نُسخ الرابط. الصقه في رسالة للاستشاري.':'تعذّر النسخ تلقائيا. الرابط محدد فوق، اضغط Ctrl+C.';if(!ok)inp.select()})};
    btn.textContent='إنشاء رابط آخر';btn.disabled=false}).catch(function(e){btn.disabled=false;res.innerHTML='<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b;margin-top:8px">تعذر إنشاء الرابط: '+esc((e&&e.message)||e)+'</div>'})}})}
-PQui.boot('إدارة المستخدمين والأدوار',function(m){me=m;pcan=PQ.hasRole('manager');
+PQui.boot('إدارة المستخدمين والأدوار',function(m){me=m;pcan=PQ.hasAny(['manager','quality']);
  (window.RP?RP.load(true).then(function(x){pmap=x||{};pbase=JSON.parse(JSON.stringify(pmap))},function(){pmap={};pbase={}}):Promise.resolve()).then(function(){return load()}).then(draw).catch(function(e){root.innerHTML='<div class="pq-card"><b>تعذّر تحميل الصفحة</b><div class="pq-mut">'+esc(String(e&&e.message||e))+'</div></div>'})});
 })();

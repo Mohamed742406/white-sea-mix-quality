@@ -55,11 +55,11 @@ service cloud.firestore {
     match /station_users/{email} {
       allow get: if stSigned() && stEmail() == email;
       allow list: if stSigned() && exists(stUser()) && resource.data.lab == get(stUser()).data.lab;
-      allow create: if stSigned() && exists(stUser()) && hasR('manager')
+      allow create: if stSigned() && exists(stUser()) && isMQ()
         && request.resource.data.lab == get(stUser()).data.lab
         && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']
         && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']);
-      allow update: if stSigned() && exists(stUser()) && hasR('manager')
+      allow update: if stSigned() && exists(stUser()) && isMQ()
         && resource.data.lab == get(stUser()).data.lab
         && request.resource.data.lab == get(stUser()).data.lab
         && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']
@@ -79,7 +79,7 @@ service cloud.firestore {
 
     match /station_labs/{lab}/audit/{id} {
       allow create: if stMember(lab) && request.resource.data.by == stEmail();
-      allow read: if stMember(lab) && hasR('manager');
+      allow read: if stMember(lab) && isMQ();
       allow update, delete: if false;
     }
 

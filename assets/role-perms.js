@@ -12,6 +12,7 @@ var P={all:1,
  sched:{manager:1,quality:1,technician:1},
  trucks:{manager:1,quality:1,dispatcher:1,technician:1},
  dash:{manager:1,quality:1},
+ codes:{manager:1,quality:1,sampler:1},
  mgr:{manager:1,quality:1},
  brk:{manager:1,quality:1,sampler:1},
  nsm:{manager:1,quality:1,technician:1,dispatcher:1,operator:1},
@@ -21,7 +22,7 @@ var P={all:1,
 /* pages that have no menu entry of their own */
 var K={'mix.html':'dash','bs.html':'dash','stats.html':'dash','quality.html':'dash','cubes.html':'dash',
  'clients.html':'mgr','sync.html':'mgr','tech.html':'techp','stcubes.html':'smp','pq-samples.html':'smp',
- 'pq-load.html':'load','pq-trucks.html':'trucks','pq-report.html':'mgr'};
+ 'pq-load.html':'load','pq-trucks.html':'trucks','pq-report.html':'mgr','pq-codes.html':'codes'};
 var ROLES=['manager','quality','dispatcher','technician','operator','sampler'];
 var RN={manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مشرف التوزيع',technician:'فني موقع',operator:'مشغل المحطة',sampler:'فني عينات'};
 function clean(h){return String(h||'').split('#')[0].split('?')[0]}

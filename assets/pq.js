@@ -145,10 +145,10 @@ function nextPourSeq(){return incr(labPath()+'/pq_meta/counters','pourSeq',1)}
 function nextTruckNo(pid){return incr(labPath()+'/pq_pours/'+encodeURIComponent(pid)+'/m/meta','seq',1)}
 function pourDisplayId(site,seq){var p=(site&&site.prefix)||'P';return p+'-'+('0000'+seq).slice(-4)}
 /* ---- notifications (in-app inbox) ---- */
-function notify(toEmail,kind,text,data){if(!toEmail)return Promise.resolve();
- var id=kind+'_'+(data&&data.ref||Date.now()+'_'+Math.random().toString(36).slice(2,7));
+function notify(toEmail,kind,text,data,quiet,docId){if(!toEmail)return Promise.resolve();
+ var id=docId||(kind+'_'+(data&&data.ref||Date.now()+'_'+Math.random().toString(36).slice(2,7)));
  var doc={at:Date.now(),kind:kind,text:text,read:false,by:email()};if(data)doc.data=data;
- return api('PATCH','/station_labs/'+encodeURIComponent(lab())+'/pq_notify/'+encodeURIComponent(toEmail)+'/items/'+encodeURIComponent(id),null,{fields:encF(doc)}).then(function(r){if(r.status===200)mailNotify(text).catch(function(){});return r.status===200},function(){return false})}
+ return api('PATCH','/station_labs/'+encodeURIComponent(lab())+'/pq_notify/'+encodeURIComponent(toEmail)+'/items/'+encodeURIComponent(id),null,{fields:encF(doc)}).then(function(r){if(r.status===200&&!quiet)mailNotify(text).catch(function(){});return r.status===200},function(){return false})}
 /* optional email fan-out: EmailJS from the browser, only when the plant fills its settings and switches it on */
 function mailNotify(text,subject){return settings().catch(function(){return null}).then(function(st){
  if(!st||!st.notifyOn||!st.ejsKey||!st.ejsService||!st.ejsTemplate)return false;
@@ -163,6 +163,38 @@ function notifyRole(roleName,kind,text,data){return listColl(labPath()+'/pq_user
   return query('station_users',[{f:'role',v:roleName},{f:'lab',v:lab()}],null,50).then(function(us){var chain=Promise.resolve();
    us.forEach(function(u){chain=chain.then(function(){return notify(u._id,kind,text,data)})});return chain})})}
 function myInbox(limit){return listColl(labPath()+'/pq_notify/'+encodeURIComponent(email())+'/items',limit||50).catch(function(){return[]})}
+/* ---- تنبيهات مكعبات مستحقة الكسر (فني العينات ومدير الجودة ومدير المحطة): تُكتب في صندوق كل واحد نفسه (نفس نظام الإشعارات).
+   الموعد محسوب من تاريخ الصب + عمر الاختبار (مش من تاريخ إدخال البيانات)، وكل عمر مستقل:
+   يتوقف التنبيه أول ما تتسجل نتيجة هذا العمر. ولو تاريخ الصب مش مسجل مايتكتبش تنبيه. ---- */
+var BRK='cc-pq-brkrem';
+function breakReminders(){
+ /* التلاتة: فني العينات + مدير الجودة + مدير المحطة — كل واحد بيوصله في صندوقه هو */
+ if(!hasAny(['sampler','quality','manager']))return Promise.resolve(0);
+ var last=+(jget(BRK,0)||0);if(Date.now()-last<3600*1000)return Promise.resolve(0);
+ jset(BRK,Date.now());
+ var t=today(),tm=addDays(t,1);
+ return queryGroup('sets',null,1000).then(function(sets){
+  var cand=(sets||[]).filter(function(s){return s&&+s.age&&s.stage!=='broken'&&s.stage!=='rejected'&&!(s.results&&s.results.length)});
+  if(!cand.length)return 0;
+  var pids={};
+  cand.forEach(function(s){var pid=(s._path||'').split('/pq_pours/')[1];pid=pid?pid.split('/')[0]:'';if(pid)pids[pid]=1});
+  var pours={};
+  return Object.keys(pids).reduce(function(ch,pid){return ch.then(function(){return getDoc(labPath()+'/pq_pours/'+pid).then(function(p){pours[pid]=p||null},function(){pours[pid]=null})})},Promise.resolve()).then(function(){
+   return myInbox(200).then(function(inb){
+    var have={};(inb||[]).forEach(function(x){have[x._id]=1});
+    var n=0,chain=Promise.resolve();
+    cand.forEach(function(s){
+     var pid=(s._path||'').split('/pq_pours/')[1];pid=pid?pid.split('/')[0]:'';
+     var p=pours[pid];if(!p||!p.date)return;
+     var due=addDays(p.date,+s.age);if(due!==t&&due!==tm)return;
+     var sid=(s._path||'').split('/').pop()||s._id;
+     var id='break_'+sid+'_'+due;
+     if(have[id])return;
+     var site=p.site||'',code=p.code||s.group||s.sampleCode||'';
+     var txt='مكعبات مستحقة الكسر '+(due===t?'النهارده':'بكره')+': '+code+' — كسر '+(s.age||'')+' يوم'+(site?' · '+site:'');
+     chain=chain.then(function(){return notify(email(),'break',txt,{ref:pid,code:code,site:site,age:s.age,due:due},true,id)}).then(function(ok){if(ok)n++});
+    });
+    return chain.then(function(){return n})})})}).catch(function(){return 0})}
 /* ---- audit ---- */
 function audit(act,ref,label){return createDoc(labPath()+'/pq_audit',null,{at:Date.now(),by:email(),role:role(),act:act,ref:ref||'',label:String(label||'').slice(0,120)}).catch(function(){})}
 /* ---- share links (consultant) ---- */
@@ -221,6 +253,6 @@ window.PQ={fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmt
  getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,
- notify:notify,notifyRole:notifyRole,myInbox:myInbox,mailNotify:mailNotify,audit:audit,createShare:createShare,withSpec:withSpec,
+ notify:notify,notifyRole:notifyRole,myInbox:myInbox,mailNotify:mailNotify,breakReminders:breakReminders,audit:audit,createShare:createShare,withSpec:withSpec,
  settings:settings,saveSettings:saveSettings,poll:poll,busy:busy,today:today,fmtTime:fmtTime,fmtDate:fmtDate,addDays:addDays,esc:esc,jget:jget,jset:jset};
 })();
