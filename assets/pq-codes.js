@@ -6,6 +6,10 @@
 (function(){
 var root=document.getElementById('pq-root');
 var rows=[],setsAll=[];
+/* وضع التجربة: pq-codes.html?s=wsm-demo يعرض سجل الأكواد من بيانات النموذج (pq-sample.js) بدون تسجيل دخول
+   وبدون فايربيز، ويرسم رمز QR محليا لكل كود يفتح صفحة بيانات الكود التجريبي — نفس صفحة الرمز الحقيقي.
+   النسخة الحقيقية (فايربيز) لا يتغير فيها شيء: الرمز يظهر من المشاركة المحفوظة بنفس الكود القديم. */
+var DEMO=(function(){try{var t=new URLSearchParams(location.search).get('s');return(t&&window.PQSample&&PQSample.isDemo(t))?String(t).trim():''}catch(e){return ''}})();
 var PER=13; /* عدد صفوف الجدول في صفحة الطباعة الواحدة (A4 عرضي) */
 function esc(s){return PQ.esc(s)}
 function num(v){var x=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(x)?x:NaN}
@@ -51,6 +55,11 @@ function qrBase(){try{var c=(window.CCVer&&CCVer.cfg&&CCVer.cfg())||{};var b=Str
  var u=location.href.split('#')[0].split('?')[0];return u.replace(/\/[^\/]*$/,'')}
 function tokOf(pid){return 'q'+pid}
 function viewUrl(pid){return qrBase()+'/pq-view.html?s='+encodeURIComponent(tokOf(pid))}
+/* في التجربة الرمز يفتح صفحة بيانات الكود التجريبي: نفس الصفحة اللي بيفتحها الرمز الحقيقي، بكود النموذج */
+function demoUrl(){return qrBase()+'/pq-view.html?s='+encodeURIComponent(DEMO)}
+function viewUrlFor(pid){return DEMO?demoUrl():viewUrl(pid)}
+function qrCell(u,id){return '<a href="'+esc(u)+'" target="_blank" rel="noopener" title="فتح بيانات الكود للقراءة فقط">'+qrSvg(u,12)+'</a>'
+ +'<button type="button" class="pq-btn ghost sm" data-qrdl="'+esc(id)+'" style="margin-top:2px;padding:1px 5px;font-size:10px" title="تنزيل الرمز كصورة لإرسالها">PNG</button>'}
 function qrSvg(url,mm){try{if(!window.qrcode)return '';var q=window.qrcode(0,'M');q.addData(url);q.make();
  var n=q.getModuleCount(),m=4,d='';
  for(var r=0;r<n;r++){var c=0;while(c<n){if(q.isDark(r,c)){var s=c;while(c<n&&q.isDark(r,c))c++;d+='M'+(s+m)+' '+(r+m)+'h'+(c-s)+'v1h-'+(c-s)+'z'}else c++}}
@@ -68,12 +77,12 @@ function ensureShare(p){var tok=tokOf(p._id);
   return PQ.settings().catch(function(){return null}).then(function(st){
    return PQ.createDoc('/pq_shares',tok,{lab:PQ.lab(),at:Date.now(),by:PQ.email(),active:true,pourId:p._id,items:['pours','results'],snap:{minStrength:(st&&st.minStrength)||''}})})
   .then(function(){qrReady[tok]=tok;return tok},function(){qrReady[tok]=null;return null})},function(){qrReady[tok]=null;return null})}
-function fillQrs(rs){rs.forEach(function(r){ensureShare({_id:r.id}).then(function(tok){
- var cell=document.getElementById('qr-'+r.id);if(!cell)return;
+function fillQrs(rs){rs.forEach(function(r){var cell=document.getElementById('qr-'+r.id);
+ if(DEMO){if(cell)cell.innerHTML=qrCell(viewUrlFor(r.id),r.id);return}
+ ensureShare({_id:r.id}).then(function(tok){
+ if(!cell)return;
  if(!tok){cell.innerHTML='<span class="pq-mut" style="font-size:10.5px" title="يفتحه مدير المحطة أو مدير الجودة مرة واحدة ليظهر الرمز">—</span>';return}
- var u=viewUrl(r.id);
- cell.innerHTML='<a href="'+esc(u)+'" target="_blank" rel="noopener" title="فتح بيانات الكود للقراءة فقط">'+qrSvg(u,12)+'</a>'
-  +'<button type="button" class="pq-btn ghost sm" data-qrdl="'+esc(r.id)+'" style="margin-top:2px;padding:1px 5px;font-size:10px" title="تنزيل الرمز كصورة لإرسالها">PNG</button>';})})}
+ cell.innerHTML=qrCell(viewUrl(r.id),r.id);})})}
 function filtered(){var q=(document.getElementById('cd-q')||{}).value||'',s=(document.getElementById('cd-site')||{}).value||'',y=(document.getElementById('cd-year')||{}).value||'';q=q.trim().toLowerCase();
  return rows.filter(function(r){if(s&&r.site!==s)return false;if(y&&String(r.year)!==y)return false;
   if(q&&(r.code+' '+r.site+' '+r.client+' '+r.project+' '+r.consultant+' '+r.element+' '+r.tech+' '+r.disp+' '+r.mix+' '+r.cementTxt).toLowerCase().indexOf(q)<0)return false;return true})}
@@ -82,7 +91,7 @@ function stName(r){return (ST[r.status]||['—'])[0]}
 function drawRows(){var rs=filtered(),box=document.getElementById('cd-body');
  box.innerHTML=rs.length?rs.map(function(r){var st=ST[r.status]||['—','n'];
   return '<tr><td data-h="الكود"><div style="display:flex;gap:7px;align-items:flex-start">'
-   +'<div style="min-width:0"><a class="pq-btn ghost sm" dir="ltr" href="pq-pour.html?id='+esc(r.id)+'" data-pid="'+esc(r.id)+'" title="فتح الصبة">'+esc(r.code)+'</a>'
+   +'<div style="min-width:0"><a class="pq-btn ghost sm" dir="ltr" '+(DEMO?('href="'+esc(demoUrl())+'" target="_blank" rel="noopener" title="فتح بيانات الكود (نسخة تجريبية)"'):('href="pq-pour.html?id='+esc(r.id)+'" data-pid="'+esc(r.id)+'" title="فتح الصبة"'))+'>'+esc(r.code)+'</a>'
    +'<div style="margin-top:4px;display:flex;gap:5px;align-items:center;flex-wrap:wrap"><span class="pq-chip '+st[1]+'">'+st[0]+'</span>'+(r.disp?'<span class="pq-mut">'+esc(r.disp)+'</span>':'')+'</div></div>'
    +'<div class="cd-qr" id="qr-'+esc(r.id)+'" style="text-align:center"><span class="pq-mut" style="font-size:10.5px">…</span></div>'
    +'</div></td>'
@@ -103,13 +112,13 @@ function drawRows(){var rs=filtered(),box=document.getElementById('cd-body');
  var c=document.getElementById('cd-cnt');if(c)c.textContent=rs.length+' كود';
  fillQrs(rs)}
 /* فني العينات مايفتحش كود مش من مواقعه */
-function guardClick(e){var a=e.target&&e.target.closest?e.target.closest('a[data-pid]'):null;
+function guardClick(e){var a=(!DEMO&&e.target&&e.target.closest)?e.target.closest('a[data-pid]'):null;
  if(a){var id=a.getAttribute('data-pid'),r=null;rows.forEach(function(x){if(x.id===id)r=x});
   if(r&&!PQ.inSites(r.site)){e.preventDefault();alert('الكود '+r.code+' تابع لـ'+(r.site||'موقع غير مسجل')+'، وده مش من مواقعك. راجع مدير المحطة لو محتاج صلاحية عليه.');return}}
  var d=e.target&&e.target.closest?e.target.closest('[data-qrdl]'):null;
- if(d){e.preventDefault();qrPng(viewUrl(d.getAttribute('data-qrdl')),d.getAttribute('data-qrdl'))}}
+ if(d){e.preventDefault();qrPng(viewUrlFor(d.getAttribute('data-qrdl')),d.getAttribute('data-qrdl'))}}
 function csv(){var rs=filtered(),H=['الكود','رقم الصبة','الحالة','الموقع','العميل','المشروع','الاستشاري','العنصر','الخرسانة','نوع الأسمنت / المحتوى (كجم/م³)','جهد 28 يوم المطلوب (MPa)','الكمية (م³)','تاريخ الصب','كسر 7 أيام','كسر 28 يوم','الفني','المكعبات','رابط الكود (QR)'];
- var L=[H].concat(rs.map(function(r){return[r.code,r.disp,stName(r),r.site,r.client,r.project,r.consultant,r.element,r.mix,r.cementTxt,r.spec,r.qty,r.date,brTxt(r.b7),brTxt(r.b28),r.tech,r.cubes,(qrReady[tokOf(r.id)]?viewUrl(r.id):'')]}));
+ var L=[H].concat(rs.map(function(r){return[r.code,r.disp,stName(r),r.site,r.client,r.project,r.consultant,r.element,r.mix,r.cementTxt,r.spec,r.qty,r.date,brTxt(r.b7),brTxt(r.b28),r.tech,r.cubes,(DEMO?demoUrl():(qrReady[tokOf(r.id)]?viewUrl(r.id):''))]}));
  var t='\ufeff'+L.map(function(a){return a.map(function(v){v=String(v==null?'':v);return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download='sample-codes-'+PQ.today()+'.csv';a.click()}
 /* ---------- تنسيق الشاشة وورقة الطباعة ---------- */
@@ -205,7 +214,7 @@ function draw(){pageCss();
  var sites=[],years=[];rows.forEach(function(r){if(r.site&&sites.indexOf(r.site)<0)sites.push(r.site);if(r.year&&years.indexOf(String(r.year))<0)years.push(String(r.year))});
  root.innerHTML='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">سجل الأكواد <span class="pq-chip n" id="cd-cnt"></span></h2><div class="no-print" style="display:flex;gap:6px"><button class="pq-btn sm" id="cd-csv">تصدير CSV</button><button class="pq-btn ghost sm" id="cd-print">طباعة</button></div></div>'
  +(scopedNote?'<div class="pq-note" style="margin-top:8px">'+scopedNote+'</div>':'')
- +'<p class="pq-mut" style="margin:6px 0 10px">كل كود عينة مربوط بصبته: الموقع والمشروع والاستشاري والعنصر ونوع الخرسانة ونوع الأسمنت والجهد المطلوب بعد 28 يوم والكمية وتاريخ الصب وتاريخي الكسر 7 و28 يوم والفني وعدد المكعبات. اضغط على الكود لفتح الصبة، وعلى رمز QR لفتح بيانات الكود كاملة للقراءة فقط بدون تسجيل دخول (زر PNG ينزل الرمز كصورة لإرسالها). و«طباعة» تُخرج السجل في ورقة تقرير بترويسة المحطة.</p>'
+ +'<p class="pq-mut" style="margin:6px 0 10px">'+(DEMO?'كود نموذج تجريبي بكل بياناته: الموقع والمشروع والاستشاري والعنصر ونوع الخرسانة ونوع الأسمنت والجهد المطلوب بعد 28 يوم والكمية وتاريخ الصب وتاريخي الكسر 7 و28 يوم والفني وعدد المكعبات. اضغط على الكود أو على رمز QR لفتح بيانات الكود كاملة للقراءة فقط بدون تسجيل دخول (زر PNG ينزل الرمز كصورة لإرسالها). في النسخة الحقيقية كل كود في السجل عنده رمزه الخاص. و«طباعة» تُخرج السجل في ورقة تقرير بترويسة المحطة.':'كل كود عينة مربوط بصبته: الموقع والمشروع والاستشاري والعنصر ونوع الخرسانة ونوع الأسمنت والجهد المطلوب بعد 28 يوم والكمية وتاريخ الصب وتاريخي الكسر 7 و28 يوم والفني وعدد المكعبات. اضغط على الكود لفتح الصبة، وعلى رمز QR لفتح بيانات الكود كاملة للقراءة فقط بدون تسجيل دخول (زر PNG ينزل الرمز كصورة لإرسالها). و«طباعة» تُخرج السجل في ورقة تقرير بترويسة المحطة.</p>')
  +'<div class="pq-grid c3" id="cd-filters"><div class="pq-f"><label>بحث</label><input id="cd-q" placeholder="كود، موقع، عميل، فني، أسمنت..."></div><div class="pq-f"><label>الموقع</label><select id="cd-site"><option value="">الكل</option>'+sites.map(function(s){return '<option>'+esc(s)+'</option>'}).join('')+'</select></div><div class="pq-f"><label>السنة</label><select id="cd-year"><option value="">الكل</option>'+years.sort().map(function(s){return '<option>'+esc(s)+'</option>'}).join('')+'</select></div></div>'
  +'<div class="pq-tw" style="margin-top:10px"><table class="pq-tbl resp" id="cd-tbl"><thead><tr><th>الكود / QR</th><th>الموقع</th><th>العميل / المشروع</th><th>الاستشاري</th><th>العنصر</th><th>الخرسانة</th><th>نوع الأسمنت<br><span style="font-weight:400;font-size:10.5px">المحتوى كجم/م³</span></th><th>جهد 28 يوم (MPa)</th><th>الكمية (م³)</th><th>تاريخ الصب</th><th>كسر 7 أيام</th><th>كسر 28 يوم</th><th>الفني</th><th>المكعبات</th></tr></thead><tbody id="cd-body"></tbody></table></div></div>';
  ['cd-q','cd-site','cd-year'].forEach(function(i){var e=document.getElementById(i);e.oninput=e.onchange=drawRows});
@@ -213,7 +222,38 @@ function draw(){pageCss();
  document.getElementById('cd-body').addEventListener('click',guardClick);
  drawRows()}
 var scopedNote='';
-PQui.boot('سجل الأكواد',function(me){
+/* ---------- النسخة التجريبية: سجل من كود النموذج، رمز QR محلي، بدون فايربيز ---------- */
+function demoRows(){var p=PQSample.pour()||{},sets=PQSample.sets()||[],f=p.f||{};
+ function br(age){var due=p.date?PQ.addDays(p.date,age):'',done=false,at='',val=null;
+  sets.forEach(function(s){if(+s.age!==age)return;var hist=s.history||[];
+   for(var i=hist.length-1;i>=0;i--){if(hist[i]&&hist[i].stage==='broken'){at=hist[i].at||'';break}}
+   var ms=(s.results||[]).map(function(x){return +x.mpa}).filter(function(x){return isFinite(x)});
+   if(at||s.stage==='broken'||ms.length){done=true;if(ms.length&&val==null)val=Math.round(ms.reduce(function(a,b){return a+b},0)/ms.length*10)/10}});
+  return {age:age,known:!!p.date,due:due,done:done,at:at,val:val}}
+ var cubes=0;sets.forEach(function(s){cubes+=(+s.count||((s.results||[]).length)||0)});
+ return [{id:p._id||'demo',seq:p.codeSeq||0,year:String(p.codeYear||''),code:p.code||'',site:p.site||'',client:f.client||'',
+  project:f.project||p.project||'',consultant:f.consultant||'',element:f.structure||p.element||'',mix:f.mix||p.grade||'',
+  cement:cementOf(p),cementTxt:cementTxt(p),spec:specOf(p),qty:qtyOf(p),date:p.date||'',b7:br(7),b28:br(28),
+  tech:techs(p),cubes:cubes,status:p.status||'',disp:p.disp||'',demo:true}]}
+function demoBoot(){var b=window.PQ_BRAND||'';document.title='سجل الأكواد - '+b;
+ try{var st=document.createElement('style');st.id='cd-demo-css';
+  st.textContent='.pq-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 4px}.pq-top .brand{font-weight:800;font-size:13.5px}'
+  +'#pq-lang{top:auto!important;bottom:14px!important;left:12px!important;right:auto!important;z-index:50}'
+  +'@media(max-width:640px){.pq-top .brand{flex:1 1 100%;order:1;white-space:normal;font-size:13px;line-height:1.45;text-align:center}.pq-top .pq-chip{order:2;margin:0 auto}}'
+  /* في التجربة الرمز أكبر شوية عن السجل الحقيقي علشان يتقرأ بالموبايل من على الشاشة مباشرة */
+  +'@media(min-width:701px){#cd-tbl .cd-qr{width:96px!important}#cd-tbl .cd-qr svg{width:88px!important;height:88px!important}}'
+  +'@media(max-width:700px){#cd-tbl .cd-qr{width:104px!important}#cd-tbl .cd-qr svg{width:96px!important;height:96px!important}}';
+  document.head.appendChild(st)}catch(e){}
+ try{var tp=document.createElement('div');tp.className='pq-top no-print';
+  tp.innerHTML='<span class="brand">'+esc(b)+'</span><span class="pq-chip n">نسخة تجريبية (قراءة فقط)</span>';
+  document.body.insertBefore(tp,document.body.firstChild)}catch(e){}
+ rows=demoRows();setsAll=[];draw();
+ try{var bn=document.createElement('div');bn.className='pq-note no-print';
+  bn.setAttribute('style','margin:0 0 10px;background:#fff7e6;border:1px solid #f0c36d');
+  bn.innerHTML='<b>نسخة تجريبية للعرض فقط.</b> البيانات وهمية ولا تخص أي صبة حقيقية، ولا تُحفظ ولا تُعدّل. رمز QR على الكود يفتح صفحة بيانات الكود كاملة بدون تسجيل دخول، وزر PNG ينزّل الرمز كصورة.';
+  root.insertBefore(bn,root.firstChild)}catch(e){}}
+if(DEMO){demoBoot()}
+else PQui.boot('سجل الأكواد',function(me){
  var scoped=!PQ.hasAny(['manager','quality']);
  var mine=((me&&me.sites)||[]).filter(Boolean);
  if(scoped)scopedNote=mine.length?('بتشوف أكواد مواقعك فقط: '+mine.join('، ')+'. لو محتاج موقع تاني راجع مدير المحطة.'):'حسابك غير مرتبط بأي موقع في شاشة المستخدمين، فلن تظهر لك أكواد. راجع مدير المحطة ليضيف مواقعك.';
