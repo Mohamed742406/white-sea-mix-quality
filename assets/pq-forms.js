@@ -164,10 +164,41 @@ function saveDefaults(f,root){var L=collectLim(root);savedLim=savedLim||{};saved
  return PQ.createDoc(PQ.labPath()+'/pq_meta','formlimits',{json:JSON.stringify(savedLim)}).then(null,function(){return PQ.patchDoc(PQ.labPath()+'/pq_meta/formlimits',{json:JSON.stringify(savedLim)})})}
 function brandHdr(code,title){var lg=(window.PQ_LOGO||'');var a=document.createElement('a');a.href=lg;
  return '<div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:8px">'+(lg?'<img src="'+a.href+'" style="height:44px">':'')+'<div style="flex:1"><div style="font:800 17px Cairo,Arial">'+esc(window.PQ_BRAND_EN||window.PQ_BRAND||'')+'</div><div style="font:700 15px Cairo,Arial">'+esc(title)+'</div></div>'+(code?'<div style="font:800 14px Arial;direction:ltr;border:2px solid #1e3a8a;padding:4px 10px;border-radius:6px">'+esc(code)+'</div>':'')+'</div>'}
+/* التوقيعات الثابتة على النماذج: الفني + مدير المعمل + مدير الجودة (بلا خانات إضافية) */
+function sigRec(slot){try{var em=(window.PQ&&PQ.email&&PQ.email())||'';return JSON.parse(localStorage.getItem('pq-fsig|'+em+'|'+slot)||'null')}catch(e){return null}}
+function sigCell(slot,label){var g=sigRec(slot)||{};
+ return '<div style="flex:1;border:1px solid #444;border-radius:5px;padding:4px 6px;min-height:54px">'
+  +'<div style="font-size:11px;font-weight:700">'+esc(label)+'</div>'
+  +'<div class="fps-im" style="height:34px;display:flex;align-items:flex-end;justify-content:center">'+(g.img?'<img src="'+g.img+'" alt="" style="width:80%;max-height:34px;object-fit:contain;object-position:bottom">':'')+'</div>'
+  +'<div class="fps-ln" style="border-top:1px solid #444;font-size:9.5px;line-height:1.5;padding-top:2px">'+(g.byName?esc(g.byName)+(g.d?' · <span dir="ltr" style="unicode-bidi:isolate">'+esc(g.d)+'</span>':''):'الاسم: ........................')+'</div>'
+  +'<button type="button" class="noprint" onclick="fpsign(this,\''+slot+'\')" style="margin-top:3px;font-size:9.5px;padding:2px 8px;border:1px solid #1e3a5f;background:#1e3a5f;color:#fff;border-radius:6px;cursor:pointer">وقّع</button></div>'}
+/* لوحة توقيع مصغّرة تُركّب داخل نافذة الطباعة نفسها (نفس الأصل، تكتب في localStorage) */
+function padScript(){
+ var em=(window.PQ&&PQ.email&&PQ.email())||'',nm=(window.PQ&&PQ.me&&PQ.me()&&(PQ.me().name||''))||em;
+ var d=(function(){var x=new Date(),p2=function(n){return('0'+n).slice(-2)};var hh=x.getHours(),ap=hh>=12?'م':'ص',h12=hh%12||12;
+  return p2(x.getDate())+'/'+p2(x.getMonth()+1)+'/'+x.getFullYear()+' · '+p2(h12)+':'+p2(x.getMinutes())+' '+ap})();
+ return '<script>(function(){var EM='+JSON.stringify(em)+',NM='+JSON.stringify(nm)+',DT='+JSON.stringify(d)+';'
+ +'window.fpsign=function(btn,slot){var ov=document.createElement("div");'
+ +'ov.style.cssText="position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99;display:flex;align-items:center;justify-content:center";'
+ +'ov.innerHTML=\'<div style="background:#fff;border-radius:12px;padding:12px;width:min(520px,94vw)"><div style="font-weight:800;margin-bottom:6px">التوقيع</div><div style="border:1.5px dashed #94a3b8;border-radius:8px"><canvas id="fpc" style="width:100%;height:180px;touch-action:none;display:block"></canvas></div><div style="display:flex;gap:8px;margin-top:8px"><button id="fpk" style="flex:1;background:#1e3a5f;color:#fff;border:0;border-radius:8px;padding:10px;font-weight:700">تأكيد</button><button id="fpx" style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:10px">إلغاء</button></div></div>\';'
+ +'document.body.appendChild(ov);var cv=ov.querySelector("#fpc"),ctx=cv.getContext("2d"),dr=false,drawn=false;'
+ +'var r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineWidth=2.1;ctx.lineCap="round";ctx.strokeStyle="#0f172a";'
+ +'function pos(e){var b=cv.getBoundingClientRect(),p=(e.touches&&e.touches[0])?e.touches[0]:e;return{x:p.clientX-b.left,y:p.clientY-b.top}}'
+ +'function dn(e){e.preventDefault();dr=true;drawn=true;var q=pos(e);ctx.beginPath();ctx.moveTo(q.x,q.y)}'
+ +'function mv(e){if(!dr)return;e.preventDefault();var q=pos(e);ctx.lineTo(q.x,q.y);ctx.stroke()}'
+ +'cv.addEventListener("mousedown",dn);cv.addEventListener("mousemove",mv);window.addEventListener("mouseup",function(){dr=false});'
+ +'cv.addEventListener("touchstart",dn,{passive:false});cv.addEventListener("touchmove",mv,{passive:false});cv.addEventListener("touchend",function(){dr=false});'
+ +'ov.querySelector("#fpx").onclick=function(){ov.remove()};'
+ +'ov.querySelector("#fpk").onclick=function(){if(!drawn){alert("وقّع أولا");return}var img=cv.toDataURL("image/png");'
+ +'try{localStorage.setItem("pq-fsig|"+EM+"|"+slot,JSON.stringify({img:img,byName:NM,d:DT,at:Date.now()}))}catch(e){}'
+ +'var box=btn.parentNode;var im=box.querySelector(".fps-im");if(im)im.innerHTML="<img src=\\""+img+"\\" style=\\"width:80%;max-height:34px;object-fit:contain;object-position:bottom\\">";'
+ +'var ln=box.querySelector(".fps-ln");if(ln)ln.innerHTML=NM+" · "+DT;btn.style.display="none";ov.remove()};};})();<\/script>';
+}
+function sigBand(tech){return '<div style="display:flex;gap:10px;margin-top:16px">'+sigCell('tech',tech||'فني الموقع')+sigCell('plant','مدير المعمل')+sigCell('quality','مدير الجودة')+'</div>'}
 var PCSS='<style>body{font-family:Cairo,Segoe UI,Arial,sans-serif;direction:rtl;margin:14mm;color:#000}table{width:100%;border-collapse:collapse;margin:6px 0;font-size:12px}th,td{border:1px solid #444;padding:4px 6px;text-align:center}th{background:#eee}input{border:0;background:none;font:inherit;text-align:center;width:100%;color:#000}.pq-f{display:inline-block;width:24%;vertical-align:top;margin:3px 0}.pq-f label{display:block;font-size:11px;font-weight:700}.pq-f input{border:1px solid #999;text-align:right;padding:3px}.pq-grid{display:block}.pq-chip{font-weight:800}.fh{font-size:13px;margin:10px 0 2px}.pq-mut{font-size:10px;color:#444}.lim-in{color:#444}.pb{margin-top:10px}@media print{.noprint{display:none}}.sig{display:flex;justify-content:space-between;margin-top:26px;font-size:12px}@page{size:A4;margin:10mm}</style>';
 function prepClone(el){[].forEach.call(el.querySelectorAll('input'),function(i){i.setAttribute('value',i.value);if(i.type==='date'&&!i.value)i.setAttribute('type','text');i.setAttribute('readonly','')});[].forEach.call(el.querySelectorAll('select'),function(s){var o=s.options[s.selectedIndex];var sp=document.createElement('span');sp.textContent=o?o.text:'';s.parentNode.replaceChild(sp,s)});return el.innerHTML}
 function openPrint(inner,code,title,nosig,client){var w=window.open('','_blank');if(!w){alert('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة.');return}
- w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(PQ.fname([code,client,title]))+'</title>'+PCSS+'</head><body>'+brandHdr(code,title)+inner+(nosig?'':'<div class="sig"><div>فني المعمل: ........................</div><div>مراجعة الجودة: ........................</div></div>')+'<p class="noprint"><button onclick="window.print()">طباعة</button></p></body></html>');w.document.close();try{if(window.PQI)PQI.doc(w)}catch(e){}}
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(PQ.fname([code,client,title]))+'</title>'+PCSS+'</head><body>'+brandHdr(code,title)+inner+(nosig?'':sigBand('فني المعمل'))+'<p class="noprint"><button onclick="window.print()">طباعة</button></p>'+padScript()+'</body></html>');w.document.close();try{if(window.PQI)PQI.doc(w)}catch(e){}}
 
 /* ---------- entry form UI ---------- */
 function common(V,sources,mat){var opts=sources.filter(function(x){return x.mat===mat});
@@ -205,7 +236,7 @@ function deliveryNote(pour,t,trucks){pour=pour||{};var fl=pour.f||{};t=t||{};
  var h='<table>'+row('رقم الاذن',no)+row('التاريخ',pour.date||PQ.today())+row('العميل',fl.client)+row('المشروع / الموقع',fl.project)+row('كود / نوع الخلطة',fl.mix)+row('مقاومة الضغط المطلوبة (MPa)',fl.spec28)+row('نوع الأسمنت ومحتواه (كجم/م³)',(fl.cement||'')+(fl.cementContent?' / '+fl.cementContent:''))+row('الهبوط عند الوصول (مم)',(t.slump==null||t.slump==='')?((fl.sMin||fl.sMax)?('المدى: '+(fl.sMin||'—')+' إلى '+(fl.sMax||'—')+' مم'):''):(t.slump+((fl.sMin||fl.sMax)?(' — المدى: '+(fl.sMin||'—')+' إلى '+(fl.sMax||'—')+' مم'):'')))+row('عدد المكعبات التي أخذها الموقع',(t.cubesTaken==null?'':t.cubesTaken))+'</table>';
  h+='<h3 class="fh">تركيب المتر المكعب (يكتب يدويا او على الشاشة قبل الطباعة)</h3><table><tr><th>الأسمنت ونوعه (كجم)</th><th>المياه (كجم)</th><th>الرمل (كجم)</th><th>سن 1 (كجم)</th><th>سن 2 (كجم)</th><th>الإضافات 1</th><th>الإضافات 2</th></tr><tr>'+ed()+ed()+ed()+ed()+ed()+ed()+ed()+'</tr></table>';
  h+='<table>'+row('طريقة الصب',t.castMethod)+row('اسم السائق',t.driver)+row('رقم السيارة',t.plate)+row('حمولة الخلاطة (م³)',t.qty)+row('وقت الخروج من المحطة',t.load)+row('وقت الوصول',t.arr)+row('نهاية الصب',t.fin)+row('الكمية السابقة (م³)',prev?r(prev,1):'0')+row('الكمية الاجمالية (م³)',r(prev+q,1))+row('مشغل المضخة',t.pumpOp)+'</table>';
- h+='<p style="font-size:11px">لا يسمح بأي تغيير في تصميم الخلطة الخرسانية وبخاصة إضافة الماء. تعتمد النتيجة النهائية على طريقة الصب والدمك والمعالجة. يتم تفريغ الحمولة في مدة أقصاها 4 دقائق/م³.</p><div class="sig"><div>مدير المحطة: ............</div><div>المستلم (الاسم / المهنة / التوقيع): ............</div></div>';
+ h+='<p style="font-size:11px">لا يسمح بأي تغيير في تصميم الخلطة الخرسانية وبخاصة إضافة الماء. تعتمد النتيجة النهائية على طريقة الصب والدمك والمعالجة. يتم تفريغ الحمولة في مدة أقصاها 4 دقائق/م³.</p>'+sigBand('فني الموقع')+'';
  openPrint(h,no,'اذن تسليم خرسانة',true,fl.client)}
 
 window.PQForms={FORMS:FORMS,byId:byId,mount:mount,loadLimits:loadLimits,printRecord:printRecord,deliveryNote:deliveryNote,code:CODE,_calc:calc,_body:body};

@@ -61,7 +61,46 @@ function head(o){ensure();o=o||[];return info().then(function(i){
  var h='<div class="fp-hd"><div class="co">'+(i.logo?'<img src="'+i.logo+'" alt="">':'')+'<div><div class="nm">'+esc(i.name)+'<small>READY MIX CONCRETE &amp; CEMENT PRODUCTS</small></div>'+(i.addr||i.phone?'<div class="ad">'+esc(i.addr)+(i.addr&&i.phone?' · ':'')+(i.phone?'ت: '+esc(i.phone):'')+'</div>':'')+'</div></div>';
  h+='<div class="fp-code"><b>'+(o.code?'SMC-PR-08-F'+esc(o.code):esc(o.codeText||''))+'</b><small>'+esc(o.codeTitle||'')+'</small></div></div>';
  return h})}
-function sig(roles,cols){var h='<div class="fp-sig" style="grid-template-columns:repeat('+(cols||roles.length)+',1fr)">';roles.forEach(function(r){h+='<div><b>'+esc(r)+'</b><div>الاسم: </div><div class="ln" style="margin-top:12px">التوقيع والتاريخ</div></div>'});return h+'</div>'}
+/* التوقيعات الثابتة على كل نماذج المحطة: الفني (فني الموقع أو فني المعمل حسب الورقة)
+   + مدير المعمل + مدير الجودة. لا خانات إضافية ولا شاشة إعدادات. */
+function sigKey(slot){var em=(window.PQ&&PQ.email&&PQ.email())||'';return 'pq-fsig|'+em+'|'+slot}
+function sigCache(slot){try{return JSON.parse(localStorage.getItem(sigKey(slot))||'null')}catch(e){return null}}
+function sigAllowed(slot){
+ var role=(window.PQ&&PQ.role&&PQ.role())||'';
+ if(!role)return false;
+ if(slot==='tech')return role==='technician'||role==='quality'||role==='manager';
+ if(slot==='plant')return role==='manager';
+ if(slot==='quality')return role==='quality'||role==='manager';
+ return false;
+}
+function sigBoxHtml(slot,label){
+ var g=sigCache(slot)||{};
+ var btn=sigAllowed(slot)?'<button type="button" class="no-print" onclick="FPSign(this,\''+slot+'\')" style="margin-top:3px;font-size:9.5px;padding:2px 8px;border:1px solid #1e3a5f;background:#1e3a5f;color:#fff;border-radius:6px;cursor:pointer">وقّع</button>':'';
+ return '<div data-sg="'+slot+'"><b style="margin-bottom:2px">'+esc(label)+'</b>'
+  +'<div class="fps-im" style="height:34px;display:flex;align-items:flex-end;justify-content:center">'+(g.img?'<img src="'+g.img+'" alt="" style="width:80%;max-height:34px;object-fit:contain;object-position:bottom">':'')+'</div>'
+  +'<div class="ln" style="margin-top:2px">'+(g.byName?esc(g.byName)+(g.d?' · <span dir="ltr" style="unicode-bidi:isolate">'+esc(g.d)+'</span>':''):'الاسم: ........................')+'</div>'+btn+'</div>';
+}
+function sig(roles){
+ var tech=(roles&&roles[0])||'فني الموقع';
+ return '<div class="fp-sig" style="grid-template-columns:repeat(3,1fr)">'
+  +sigBoxHtml('tech',tech)+sigBoxHtml('plant','مدير المعمل')+sigBoxHtml('quality','مدير الجودة')+'</div>';
+}
+window.FPSign=function(btn,slot){
+ if(!window.PQSign||!PQSign.pad){alert('التوقيع الإلكتروني غير متاح في هذه الصفحة.');return}
+ PQSign.pad({label:'التوقيع'}).then(function(img){
+  if(!img)return;
+  var em=(window.PQ&&PQ.email&&PQ.email())||'',nm=(window.PQ&&PQ.me&&PQ.me()&&(PQ.me().name||''))||'';
+  var d=(function(){var x=new Date(),p2=function(n){return('0'+n).slice(-2)};var hh=x.getHours(),ap=hh>=12?'م':'ص',h12=hh%12||12;
+   return p2(x.getDate())+'/'+p2(x.getMonth()+1)+'/'+x.getFullYear()+' · '+p2(h12)+':'+p2(x.getMinutes())+' '+ap})();
+  var rec={img:img,byName:nm,by:d,at:Date.now()};
+  try{localStorage.setItem(sigKey(slot),JSON.stringify(rec))}catch(e){}
+  if(PQSign.saveMine)PQSign.saveMine(img,nm).catch(function(){});
+  var box=btn.parentNode;
+  var im=box.querySelector('.fps-im');if(im)im.innerHTML='<img src="'+img+'" alt="" style="width:80%;max-height:34px;object-fit:contain;object-position:bottom">';
+  var ln=box.querySelector('.ln');if(ln)ln.innerHTML=esc(nm)+' · <span dir="ltr" style="unicode-bidi:isolate">'+esc(d)+'</span>';
+  btn.style.display='none';
+ });
+};
 window.wsmPrint=function(){var p=window.__printParts;if(window.PQ&&PQ.printAs&&p&&p.length)PQ.printAs(p);else{var po=window.PQ&&PQ.printOnly;if(po)po(true);var dn=0;function bk(){if(dn)return;dn=1;if(po)po(false);window.removeEventListener('afterprint',bk)}window.addEventListener('afterprint',bk);window.print();setTimeout(bk,1500)}};
 function pbar(id){return '<div class="fp-tools no-print"><button class="p" onclick="wsmPrint()">طباعة / حفظ PDF</button><button onclick="document.getElementById(\''+id+'\').innerHTML=\'\'">إغلاق المعاينة</button></div>'}
 function tools(inner){return '<div class="fp-tools no-print"><button class="p" onclick="wsmPrint()">طباعة / حفظ PDF</button><button onclick="wsmBack()">رجوع</button>'+(inner||'')+'</div>'}

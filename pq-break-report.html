@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><script src="assets/live-mode.js?v=wsm71"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تقرير التكسير</title>
+<link rel="stylesheet" href="assets/pq.css?v=wsm71">
+<style>
+body{background:#e9edf3;margin:0;font-family:Cairo,Segoe UI,Arial,sans-serif}
+.sheet{width:277mm;max-width:277mm;margin:10px auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.14);padding:10mm;box-sizing:border-box;color:#000}
+.hd{display:flex;align-items:center;gap:12px;border-bottom:2px solid #1e3a8a;padding-bottom:6px}
+.hd img{height:46px;border-radius:4px}
+.hd .t{flex:1}
+.hd b{font-size:16px}
+.hd .sub{font-size:9.5px;color:#475569}
+.hd .code{text-align:left;font-size:11px;line-height:1.8;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+th,td{border:1px solid #444;padding:4px 6px;text-align:center}
+th{background:#eee}
+.fn{font-size:10.5px;margin-top:6px;color:#334155}
+.sig{display:flex;justify-content:space-between;gap:12px;margin-top:18px;font-size:12px}
+.sig .b{flex:1;border:1px solid #444;border-radius:5px;padding:4px 6px;min-height:54px}
+.sig .b .lb{font-size:11px;font-weight:700}
+.sig .b .im{height:34px;display:flex;align-items:flex-end;justify-content:center}
+.sig .b .im img{width:80%;max-height:34px;object-fit:contain;object-position:bottom}
+.sig .b .nm{border-top:1px solid #444;font-size:9.5px;line-height:1.5;padding-top:2px}
+.noprint{max-width:277mm;margin:10px auto;display:flex;gap:8px;padding:0 10px}
+.demo{max-width:277mm;margin:8px auto;background:#fff7e6;border:1px solid #f0c36d;color:#7c4a03;font-weight:700;font-size:12px;padding:6px 10px;border-radius:6px;text-align:center}
+@media screen and (max-width:760px){.sheet{width:100%;max-width:100%;padding:10px;zoom:1}.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}.tw table{min-width:720px}.hd{flex-wrap:wrap;gap:8px}.hd img{height:38px}.hd .t{flex:1 1 100%;text-align:center}.hd .code{text-align:right;width:100%;font-size:10.5px}.noprint{max-width:100%}.sig{flex-direction:column}.sig .b{min-height:50px}}
+@media print{@page{size:A4 landscape;margin:10mm}.noprint,.demo{display:none!important}body{background:#fff}.sheet{width:auto;max-width:none;box-shadow:none;margin:0;padding:0}}
+</style>
+</head><body>
+<script>window.PQ_NOBTN=1</script>
+<script src="assets/pq-i18n.js?v=wsm71"></script>
+<script src="assets/brand.js"></script><script src="assets/cckeys.js"></script>
+<script src="fbconfig.js"></script>
+<script src="assets/ccver.js"></script>
+<script src="assets/pq.js?v=wsm80"></script>
+<script src="assets/pq-sample.js?v=wsm81"></script>
+<div id="demo-bar"></div>
+<div class="noprint"><button class="pq-btn" id="pr">طباعة / حفظ PDF</button></div>
+<div class="sheet" id="sheet">جارٍ التحميل…</div>
+<script>
+(function(){
+var params=new URLSearchParams(location.search),token=params.get('s'),want=params.get('id')||params.get('p');
+var sheet=document.getElementById('sheet');
+function esc(s){return (window.PQ&&PQ.esc)?PQ.esc(s):String(s==null?'':s)}
+function pad2(n){return('0'+n).slice(-2)}
+function dtParts(at){var d=new Date(at);var hh=d.getHours(),ap=hh>=12?'م':'ص',h12=hh%12||12;
+ return pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+d.getFullYear()+' · '+pad2(h12)+':'+pad2(d.getMinutes())+' '+ap}
+function today(){var d=new Date();return pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+d.getFullYear()}
+function demo(){return !!(window.PQSample&&PQSample.isDemo(token))}
+if(!token){sheet.innerHTML='<div style="padding:20px;color:#b91c1c">رابط غير صالح.</div>';return}
+(document.getElementById('pr')||{}).onclick=function(){window.print()};
+
+function rowsFor(sets){
+ var out='';
+ sets.slice().sort(function(a,b){return((+a.age||0)-(+b.age||0))||(a.sampleCode||'').localeCompare(b.sampleCode||'')}).forEach(function(s){
+  var rs=(s.results||[]).slice();
+  if(!rs.length)rs=(s._cubes||[]).map(function(c){return {weight:c.weight,density:c.density,loadKn:c.loadKn,mpa:c.mpa,mpaDev:c.mpa}});
+  if(!rs.length)return;
+  rs.forEach(function(r,i){
+   out+='<tr><td>'+(i===0?esc(s.sampleCode||''):'')+'</td><td>'+(i===0?esc(s.age?s.age+' يوم':''):'')+'</td><td>'+(i+1)+'</td>'
+    +'<td>'+esc(r.weight!=null?r.weight:'')+'</td><td>'+esc(r.density!=null?r.density:'')+'</td><td>'+esc(r.loadKn!=null?r.loadKn:'')+'</td>'
+    +'<td>'+esc(r.loadKn?Math.round(r.loadKn*101.97):'')+'</td><td>'+esc(r.mpaDev!=null?r.mpaDev:'')+'</td>'
+    +'<td><b>'+esc(r.mpa!=null?r.mpa:'')+'</b>'+(r.mismatch?' *':'')+'</td><td>'+esc(r.mpa?Math.round(r.mpa*10.197):'')+'</td>'
+    +'<td>'+(i===0&&(s.avgMpa||s.sdMpa)?'<span dir="ltr" style="unicode-bidi:isolate">'+esc(s.avgMpa||'—')+(s.sdMpa?' · SD '+esc(s.sdMpa):'')+'</span>':'')+'</td></tr>';
+  });
+ });
+ return out;
+}
+function sigBox(sig,label){
+ var g=sig||{};
+ return '<div class="b"><div class="lb">'+esc(label)+'</div>'
+  +(g.img?'<div class="im"><img src="'+esc(g.img)+'" alt=""></div>':'<div class="im"></div>')
+  +'<div class="nm">'+((g.byName||g.by)?esc(g.byName||g.by):'الاسم: ........................')
+  +(g.at?' · <span dir="ltr" style="unicode-bidi:isolate">'+esc(dtParts(g.at))+'</span>':'')+'</div></div>';
+}
+function paint(p,sets){
+ var f=p.f||{};
+ var SG=p.sigs||{};
+ var lg=window.PQ_LOGO||'assets/logo.jpg';
+ var ad=window.PQ_ADDR||'',ph=window.PQ_PHONE||'';
+ var rows=rowsFor(sets);
+ if(!rows)rows='<tr><td colspan="11">لا نتائج كسر محفوظة على هذه الصبة بعد.</td></tr>';
+ sheet.innerHTML='<div class="hd">'
+  +'<img src="'+esc(lg)+'" alt="">'
+  +'<div class="t"><b>'+esc(window.PQ_BRAND||'White Sea Mix')+'</b>'
+   +'<div class="sub">'+esc(ad)+(ad&&ph?' · ':'')+(ph?'ت: '+esc(ph):'')+'</div>'
+   +'<div style="font-size:13px;font-weight:700;margin-top:2px">نتائج كسر المكعبات</div></div>'
+  +'<div class="code"><div><b>الكود:</b> '+esc(p.code||p.disp||'')+'</div><div><b>الصبة:</b> '+esc(p.disp||'')+'</div>'
+   +'<div><b>تاريخ الصب:</b> '+esc(p.date||'—')+'</div><div><b>تاريخ التقرير:</b> '+today()+'</div></div></div>'
+  +'<div style="font-size:11px;margin-top:6px;line-height:1.8">الموقع: '+esc(p.site||'—')+' · العميل / المشروع: '+esc([f.client,f.project||p.project].filter(Boolean).join(' — ')||'—')
+  +' · العنصر: '+esc(f.structure||p.element||'—')+' · نوع الخرسانة: '+esc(f.mix||p.grade||'—')+' · الجهد المطلوب: '+esc(f.spec28?f.spec28+' MPa':'—')+'</div>'
+  +'<div class="tw"><table><thead><tr><th>العينة</th><th>العمر (يوم)</th><th>المكعب</th><th>الوزن kg</th><th>الكثافة kg/m³</th><th>الحمل kN</th><th>kgf</th><th>قراءة الجهاز MPa</th><th>المقاومة MPa</th><th>kg/cm²</th><th>متوسط العينة</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+  +'<div class="fn">علامة * تعني أن قراءة الجهاز تختلف عن المحسوبة من الحمل والمساحة، والرقمان محفوظان دون تعديل. الخانات الفارغة تعني «لم تُسجل» وليست صفرا.</div>'
+  +'<div class="sig">'+sigBox(SG.labtech,'فني المعمل')+sigBox(SG.plant,'مدير المعمل')+sigBox(SG.quality,'مدير الجودة')+'</div>';
+ if(demo()){var b=document.getElementById('demo-bar');
+  b.innerHTML='<div class="demo">نسخة تجريبية: بيانات نموذج وهمية، لا تخص أي صبة حقيقية ولا تُحفظ.</div>'}
+ document.title=(p.code||p.disp||'')+' — نتائج كسر المكعبات';
+}
+
+function withCubes(sets,L){
+ return Promise.all(sets.map(function(s){return L(s._path+'/cubes',12).then(function(cs){s._cubes=cs;return s}).catch(function(){s._cubes=[];return s})}));
+}
+if(demo()){
+ var p=PQSample.pour(),sets=PQSample.sets();
+ paint(p,sets);
+}else{
+ PQ.getDocAnon('/pq_shares/'+token).then(function(sh){
+  if(!sh||sh.revoked||sh.active===false)throw new Error('الرابط منتهي أو متلغي.');
+  var lab=sh.lab,pid=(want&&((sh.pourIds||[]).indexOf(want)>=0||sh.pourId===want))?want:(sh.pourId||(sh.pourIds&&sh.pourIds[0]));
+  if(!pid)throw new Error('الرابط لا يشمل صبة محددة.');
+  var pp='/station_labs/'+encodeURIComponent(lab)+'/pq_pours/'+encodeURIComponent(pid);
+  return Promise.all([PQ.getDocAnon(pp),PQ.listCollAnon(pp+'/sets',50)]).then(function(r){
+   var p=r[0],sets=r[1];
+   if(!p)throw new Error('الصبة غير موجودة.');
+   return withCubes(sets,PQ.listCollAnon).then(function(ss){paint(p,ss)});
+  });
+ }).catch(function(e){sheet.innerHTML='<div style="padding:20px;color:#b91c1c">'+esc(e.message||'تعذر تحميل التقرير.')+'</div>'});
+}
+})();
+</script>
+</body></html>

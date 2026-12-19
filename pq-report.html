@@ -51,29 +51,34 @@ body{background:#e9edf3;margin:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
 .two .band{margin-top:0}
 /* signatures */
-.sig{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;border:1px solid #cbd5e1;border-top:0;padding:6px}
-.sig .b{border:1px solid #94a3b8;border-radius:5px;height:64px;padding:5px;font-size:9.5px;color:#64748b;position:relative}
+.sig{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border:1px solid #cbd5e1;border-top:0;padding:6px}
+.sig .b{border:1px solid #94a3b8;border-radius:5px;height:82px;padding:5px;font-size:9.5px;color:#64748b;position:relative}
 .sig .l{position:absolute;bottom:3px;left:5px;right:5px;border-top:1px solid #555;padding-top:1px;font-size:7.5px}
 .foot{display:flex;justify-content:space-between;font-size:9px;color:#555;border-top:1px solid #cbd5e1;padding-top:3px;margin-top:7px}
 @media screen and (max-width:640px){.rep{zoom:.46}}
-@media print{.no-print{display:none!important}body{background:#fff}.page{box-shadow:none;margin:0;page-break-after:always}.page:last-of-type{page-break-after:auto}}
+@media print{.no-print{display:none!important}body{background:#fff}.rep{zoom:.86}.page{box-shadow:none;margin:0;page-break-after:always}.page:last-of-type{page-break-after:auto}.page{break-inside:avoid}}
 </style>
 </head><body>
 <script>window.PQ_NOBTN=1</script><script src="assets/pq-i18n.js?v=wsm71"></script><script>document.documentElement.dir="ltr";document.documentElement.lang="en"</script>
 <div class="no-print" style="max-width:194mm;margin:10px auto;display:flex;gap:8px;padding:0 12px"><button class="pq-btn" onclick="(window.__repParts&&PQ.printAs)?PQ.printAs(window.__repParts):window.print()">طباعة / حفظ PDF</button><button class="pq-btn ghost" id="bk" onclick="wsmBack('pq-home.html')">رجوع</button></div>
 <div id="rep" class="rep">Loading…</div>
 <div id="measure" style="position:absolute;left:-99999px;top:0;width:194mm;zoom:1"></div>
-<script src="assets/brand.js"></script><script src="assets/cckeys.js"></script>
+<script src="assets/brand.js"></script><script src="assets/cckeys.js"></script><script src="assets/pq-sample.js?v=wsm81"></script>
 <script src="fbconfig.js"></script>
 <script src="assets/qrcode.js"></script>
 <script src="assets/ccver.js"></script>
 <script src="assets/pq.js?v=wsm80"></script>
+<script src="assets/pq-sign.js?v=wsm81"></script>
 <script>
 (function(){
 window.wsmBack=function(f){var r=document.referrer;if(history.length>1&&r&&r.indexOf(location.origin)===0)history.back();else location.href=f||'pq-home.html'};
 var params=new URLSearchParams(location.search),pid=params.get('p')||params.get('id'),share=params.get('s'),QLAB=params.get('l'),ANON=false;
 var SH=null;/* the share doc, when this is a read-only link */
 var rep=document.getElementById('rep'),meas=document.getElementById('measure');
+if(window.PQSample&&PQSample.isDemo(share)){var _dn=document.createElement('div');_dn.className='no-print';
+ _dn.setAttribute('style','background:#fff7e6;border:1px solid #f0c36d;color:#7c4a03;font:600 12px/1.6 Cairo,Arial,sans-serif;padding:6px 10px;max-width:194mm;margin:8px auto;border-radius:6px;direction:rtl;text-align:center');
+ _dn.textContent='نسخة تجريبية: بيانات نموذج وهمية، لا تخص أي صبة حقيقية ولا تُحفظ.';
+ document.addEventListener('DOMContentLoaded',function(){document.body.insertBefore(_dn,document.body.firstChild)});setTimeout(function(){try{document.body.insertBefore(_dn,document.body.firstChild)}catch(e){}},0)}
 function esc(s){return PQ.esc(s)}
 function num(x){return x==null?'':x}
 function fmtT(v){if(!v)return '';if(typeof v==='string'&&/^\d{1,2}:\d{2}/.test(v))return v;return PQ.fmtTime(v)}
@@ -86,6 +91,7 @@ function r1(v){return Math.round(v*10)/10}
 function mmPx(mm){var d=document.createElement('div');d.style.cssText='position:absolute;visibility:hidden;height:'+mm+'mm;width:1px';document.body.appendChild(d);var h=d.getBoundingClientRect().height;document.body.removeChild(d);return h}
 function signed(){if(!CCVer.signedIn||!CCVer.signedIn())return Promise.reject(new Error('سجّل دخولك أولا من المنصة ثم افتح التقرير.'));return CCVer.getToken().then(function(){return PQ.whoAmI()}).then(function(){return ''})}
 function getPour(){
+ if(window.PQSample&&PQSample.isDemo(share)){ANON=true;return Promise.resolve(PQSample.pour())}
  if(share){return PQ.getDocAnon('/pq_shares/'+share).then(function(sh){if(!sh||sh.revoked||sh.active===false)throw new Error('Link expired or revoked.');SH=sh;var want=params.get('id')||params.get('p');pid=(want&&((sh.pourIds||[]).indexOf(want)>=0||sh.pourId===want))?want:(sh.pourId||(sh.pourIds&&sh.pourIds[0]));return PQ.getDocAnon('/station_labs/'+encodeURIComponent(sh.lab)+'/pq_pours/'+pid)}).then(function(p){ANON=true;return p})}
  if(QLAB&&params.get('v')&&pid){return PQ.getDocAnon('/station_labs/'+encodeURIComponent(QLAB)+'/pq_pours/'+encodeURIComponent(pid)).then(function(p){ANON=true;return p})}
  return signed().then(function(){return PQ.getDoc(PQ.labPath()+'/pq_pours/'+pid)}).then(function(p){
@@ -96,7 +102,8 @@ function getPour(){
 getPour().then(function(p){
  if(!p)throw new Error('Pour not found.');if(ANON){var b=document.getElementById('bk');if(b)b.style.display='none'}
  var pp=p._path;var lp=pp.slice(0,pp.indexOf('/pq_pours'));
- var L=ANON?PQ.listCollAnon:PQ.listColl,G=ANON?PQ.getDocAnon:PQ.getDoc;
+ var DEMO=!!(window.PQSample&&PQSample.isDemo(share));
+ var L=DEMO?function(path){return Promise.resolve(PQSample.coll(path))}:(ANON?PQ.listCollAnon:PQ.listColl),G=ANON?PQ.getDocAnon:PQ.getDoc;
  /* only the pour and (for a share link) its snapshot: nothing the public link cannot read */
  return Promise.all([L(pp+'/trucks',1000),L(pp+'/sets',50),L(pp+'/photos',20)]).then(function(r){
   var trucks=r[0].sort(function(a,b){return(+a.no)-(+b.no)}),sets=r[1],photos=r[2],st={minStrength:(SH&&SH.snap&&SH.snap.minStrength)||''},site=null;
@@ -138,7 +145,7 @@ getPour().then(function(p){
       rows.push(['ADMIXTURE (APPROVED / USED)',(lock?esc(lock):'<span style="color:#b45309">no approved product</span>')+' / '+(used.length?esc(used.join('، ')):'<span style="color:#b45309">not recorded</span>')+(okk?'':' <b style="color:#b91c1c">· mismatch</b>')]);
      }
     }catch(e){}
-    var xl=[['PROJECT',f.project],['CONSULTANT',f.consultant],['REFERENCE',f.ref],['PERMIT NO.',f.permit],['SAMPLING METHOD',f.method],
+    var xl=[['PROJECT',f.project],['REFERENCE',f.ref],['PERMIT NO.',f.permit],['SAMPLING METHOD',f.method],
      ['MATERIAL',(p.notice&&p.notice.material)||'خرسانة جاهزة'],['CEMENT',(f.cement||'')+(f.cementContent?' '+f.cementContent+' kg/m³':'')],['SAMPLE RECEIPT',f.receipt]
     ].filter(function(x){return x[1]!==undefined&&x[1]!==null&&String(x[1]).trim()!==''}).map(function(x){return '<b>'+x[0]+':</b> '+esc(String(x[1]))}).join(' &nbsp;·&nbsp; ');
     return '<div class="kv">'+rows.map(function(x){return '<div><div class="l">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>'}).join('')+'</div>'+(xl?'<div class="xl">'+xl+'</div>':'');
@@ -166,15 +173,14 @@ getPour().then(function(p){
    function cubes(){
     var ssets=sets.slice().sort(function(a,b){return(a.seq||0)-(b.seq||0)});
     var map={};ssets.forEach(function(s){(map[s.sampleCode||'']=(map[s.sampleCode||'']||[])).push(s)});
-    var h='<table class="rtable"><thead><tr><th>Set</th><th>Sampled from truck</th><th>Loaded</th><th>Cubes</th><th>Age 1</th><th>Result (MPa)</th><th>Age 2</th><th>Result (MPa)</th></tr></thead><tbody>';
+    var h='<table class="rtable"><thead><tr><th>Set</th><th>Sampled from truck</th><th>Loaded</th><th>Cubes</th><th>Age</th><th>Result (MPa)</th></tr></thead><tbody>';
     if(ssets.length){var codes=Object.keys(map);
      h+=codes.map(function(code){var grp=map[code].sort(function(a,b){return(+a.age)-(+b.age)});var g0=grp[0];
       var cells=grp.map(function(g){var ms=g._cubes.filter(function(c){return has(c.mpa)}).map(function(c){return+c.mpa});var av=avg(ms);
        var sd='—';if(ms.length>1){var m=ms.reduce(function(a,x){return a+x},0)/ms.length;sd=Math.round(Math.sqrt(ms.reduce(function(a,x){return a+(x-m)*(x-m)},0)/(ms.length-1))*10)/10}
        return '<td>'+num(g.age)+' d</td><td>'+(av==='—'?'Pending':('<b>'+av+'</b>'+(sd!=='—'?'<div class="sm">SD '+sd+'</div>':'')+'<div class="sm">'+Math.round(av*10.197)+' kg/cm²</div>'+((g.results||[]).some(function(r){return r.mpaDev})?'<div class="sm">Machine: '+(g.results||[]).map(function(r){return r.mpaDev?r.mpaDev+(r.mismatch?' *':''):'-'}).join(' / ')+'</div>':'')))+'</td>'}).join('');
-      if(grp.length===1)cells+='<td></td><td></td>';
       return '<tr><td>'+esc(code)+'</td><td>'+esc(g0.truckPlate||g0.truckNo||'-')+(g0.truckNo?' (#'+g0.truckNo+')':'')+'</td><td>'+fmtT(g0.loadAt)+'</td><td>'+g0._cubes.length+'</td>'+cells+'</tr>'}).join('')}
-    else h+='<tr><td colspan="8">No cube sets</td></tr>';
+    else h+='<tr><td colspan="6">No cube sets</td></tr>';
     return h+'</tbody></table><div class="fn">Acceptance of cube results is evaluated per the code selected for the project. No limit is applied here without a selected code. Machine = reading entered from the breaking machine screen; * = differs from the value calculated from load and area (both are kept unchanged).</div>';
    }
    /* hourly + remarks */
@@ -215,7 +221,7 @@ getPour().then(function(p){
      h+='<div class="band">CUBE SAMPLES (linked to the truck sampled)</div>'+cubes();
      h+='<div class="two"><div><div class="band">HOURLY SUMMARY</div>'+hourly()+'</div><div><div class="band">REMARKS</div>'+remarks()+'</div></div>';
      h+=photos_();
-     h+='<div class="band">SIGNATURES</div><div class="sig">'+['Site Technician','Quality Manager','Plant Manager','Consultant'].map(function(x){return '<div class="b">'+x+'<div class="l">Name / Date</div></div>'}).join('')+'</div>';
+     h+='<div class="band">SIGNATURES</div><div class="sig" id="sigband"></div>';
      h+='<div class="fn" style="margin-top:5px">Scan the QR on page 1 to open the original report read-only and confirm it has not been altered.'+(share?' · shared read-only view':'')+' · Generated by '+esc(window.PQ_BRAND_EN||'')+'</div>';
     }
     return h+foot(opt.pageNo,opt.total)+'</div>';
@@ -235,6 +241,7 @@ getPour().then(function(p){
     carry+=sub;idx+=n;
    });
    rep.innerHTML=html;
+   try{if(window.PQSign&&PQSign.paint)PQSign.paint(rep,p)}catch(e){}
    var labId=decodeURIComponent((lp.split('/')[2]||''));var url=location.origin+location.pathname+'?p='+encodeURIComponent(p._id||pid)+'&l='+encodeURIComponent(labId)+'&v=1';
    (function(){function drawQr(w){try{var boxes=rep.querySelectorAll('.rep-qr');if(boxes.length&&window.qrcode){var q=qrcode(0,'M');q.addData(w);q.make();var img=q.createImgTag(4,8);[].forEach.call(boxes,function(box){box.innerHTML=img;box.title='Scan to verify'})}}catch(e){}}var r=null;try{r=window.CCVer&&CCVer.wrap?CCVer.wrap(url):null}catch(e){}if(r&&typeof r.then==='function')r.then(drawQr).catch(function(){});else drawQr(url)})();
    }

@@ -87,6 +87,14 @@ service cloud.firestore {
     // Doc ids are random auto-ids. Share links let a consultant READ one pour + its
     // subcollections without sign-in: the random ids are the access secret.
 
+    // التوقيع الإلكتروني: كل مستخدم يقرأ ويكتب توقيعه المحفوظ فقط (لا أحد يرى توقيع غيره أو يعدله)
+    match /pq_sigs/{email} {
+      allow get: if stSigned() && stEmail() == email;
+      allow list: if false;
+      allow create, update: if stSigned() && stEmail() == email && request.resource.data.by == email;
+      allow delete: if stSigned() && stEmail() == email;
+    }
+
     match /pq_shares/{token} {
       allow get: if true;
       allow list: if stSigned() && exists(stUser()) && hasAnyR(['manager', 'quality']);
