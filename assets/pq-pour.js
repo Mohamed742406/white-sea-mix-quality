@@ -328,7 +328,28 @@ function showError(e){
   +'<div class="pq-mut" style="font-size:11.5px;margin-top:8px">لو تكرر: اخرج وادخل تاني، ولو لسه، ابعت الصورة دي للمهندس المسؤول عن المنصة.</div></div>';
  var b=document.getElementById('pq-retry');if(b)b.onclick=function(){location.reload()};
  try{console.error('pq-pour:',e)}catch(x){}}
-function draw(){var old=[].map.call(root.querySelectorAll('details.pq-sec'),function(d){return d.open});var h=hBar()+hWay();
+/* فني الموقع: شاشة عربية واحدة في المرة — كارت كامل لكل عربية، وأول ما تخلص الصفحة تفتح للعربية اللي بعدها.
+   الطلب: مهندس المحطة 20 ديسمبر. باقي الأدوار بتشوف الصفحة كاملة زي ما هي. */
+/* الفني يشوف شاشة الخلاطة الواحدة. أي دور إشرافي فوقه (مدير/جودة/توزيع/محطة) بيشوف الصفحة الكاملة زي الأول. */
+function techMode(){return !!(me&&me.role==='technician'&&!PQ.hasAny(['manager','quality','dispatcher','operator'])&&pour&&window.PQSITE)}
+function techDraw(){
+ /* كارت الخلاطة هو شاشة الإدخال الوحيدة للفني. الباقي (بيانات الصبة والعينات والسجل والصور) أقسام مقفولة تحت، للعرض لو احتاجها. */
+ var tail='<details class="pq-sec">'+secBar('بيانات الصبة والعينة',esc(pour.date||''))+hHead()+'<div id="pq-mats"></div></details>';
+ tail+='<details class="pq-sec">'+secBar('العينات',sets.length+' عينة')+'<div class="pq-card">'+(window.PQW?PQW.samples(pour,sets):'<span class="pq-mut">—</span>')+'</div></details>';
+ tail+='<details class="pq-sec">'+secBar('سجل الصبة','')+'<div class="pq-card">'+(window.PQW?PQW.log(pour):'<span class="pq-mut">—</span>')+'</div></details>';
+ tail+='<details class="pq-sec">'+secBar('صور وملاحظات وجو الصب','')+hPhotos()+envCard()+remarksCard()+'</details>';
+ root.innerHTML=hBar()+PQSITE.view(pour,trucks,me,{sets:sets,readonly:!editable()})+tail;
+ PQSITE.wire(root,pour,trucks,me,{reload:reload,addTruck:addTruck,makeSets:makeSets});
+ var sq=document.getElementById('pq-sendq');if(sq)sq.onclick=techDone;
+ wire();
+}
+function techDone(){if(!confirm('إغلاق الصبة؟ مش هتقدر تضيف خلاطات بعد كده، وتتحول لمدير الجودة ومدير المعمل للمراجعة (تقدروا تعيدوا فتحها لو محتاجين).'))return;
+ var dn=(pour.doneTechs||[]).concat([me.email]);
+ var np={doneTechs:dn,status:'closed',closedAt:Date.now(),closedBy:me.email,closedByName:(me.name||me.email),closedByTech:true};
+ PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,np).then(function(){return PQ.audit('tech-done',pour.disp,'إغلاق الصبة '+pour.disp+' بواسطة '+(me.name||me.email))}).then(function(){var tx='الصبة '+pour.disp+' ('+pour.site+') أُغلقت وجاهزة للمراجعة';return PQ.notifyRole('quality','pour-review',tx,{ref:PID}).then(function(){return PQ.notifyRole('manager','pour-review',tx,{ref:PID})})}).then(reload)}
+function draw(){
+ if(techMode()){try{techDraw()}catch(e){showError(e)}return}
+ var old=[].map.call(root.querySelectorAll('details.pq-sec'),function(d){return d.open});var h=hBar()+hWay();
  h+='<details class="pq-sec"'+(pour?'':' open')+'>'+secBar('بيانات الصبة والعينة',pour?esc(pour.date||''):'')+hHead()+'<div id="pq-mats"></div></details>';
  h+='<details class="pq-sec" open>'+secBar('خطوات الصب',pour?(pour.status==='open'?'مفتوحة — تُسجَّل بالاسم والوقت':'مقفولة'):'')+pqsCard()+'</details>';
  h+='<details class="pq-sec" open>'+secBar('خلاطات الصبة',pour?(trucks.length+' خلاطة · '+pourVol().toFixed(1)+' م³ · '+sets.length+' عينة'):'')+hTrucks()+'</details>';
@@ -340,7 +361,13 @@ function draw(){var old=[].map.call(root.querySelectorAll('details.pq-sec'),func
  [].forEach.call(root.querySelectorAll('details.pq-sec'),function(d,i){if(i<old.length)d.open=old[i]});
  wire();
  if(pour&&window.PQW)PQW.wire(root,pour,trucks,me,reload)}
-function refreshTrucks(){return PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000).then(function(ts){
+function refreshTrucks(){
+ if(techMode()){if(PQSITE.isDirty())return Promise.resolve(0);
+  return PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000).then(function(ts){
+   var sig=function(a){return (a||[]).map(function(t){return [t.no,t.fin?1:0,t.arr||'',t.doneAt?1:0].join(':')}).sort().join('|')};
+   if(sig(ts)===sig(trucks)){trucks=ts;mergePend();return 0}
+   trucks=ts;mergePend();draw();return 1},function(){return 0})}
+ return PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000).then(function(ts){
  if(PQ.busy())return;
  ts.sort(function(a,b){return(b.no||0)-(a.no||0)});
  if(JSON.stringify(ts)===JSON.stringify(trucks.filter(function(t){return !t.offline})))return;
@@ -368,10 +395,7 @@ function wire(){drawAges();
  var cl=document.getElementById('pq-close');if(cl)cl.onclick=function(){if(!confirm('إغلاق الصبة؟ لن يتمكن الفنيون من إضافة خلاطات بعدها (يمكنك أن تعيد فتحها).'))return;PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,{status:'closed',closedAt:Date.now(),closedBy:me.email}).then(function(){return PQ.audit('close-pour',pour.disp,'إنهاء الصبة '+pour.disp)}).then(reload)};
  var ap=document.getElementById('pq-approve');if(ap)ap.onclick=function(){PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,{status:'approved',approvedAt:Date.now(),approvedBy:me.email}).then(function(){return PQ.audit('approve-pour',pour.disp,'اعتماد الصبة '+pour.disp)}).then(reload)};
  /* أول فني يدوس «أنهيت عملي» الصبة تتقفل على طول (تعليمات محمد)، مش بنستنى باقي الفنيين */
- var sq=document.getElementById('pq-sendq');if(sq)sq.onclick=function(){if(!confirm('إغلاق الصبة؟ مش هتقدر تضيف خلاطات بعد كده، وتتحول لمدير الجودة ومدير المعمل للمراجعة (تقدروا تعيدوا فتحها لو محتاجين).'))return;
-  var dn=(pour.doneTechs||[]).concat([me.email]);
-  var np={doneTechs:dn,status:'closed',closedAt:Date.now(),closedBy:me.email,closedByName:(me.name||me.email),closedByTech:true};
-  PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,np).then(function(){return PQ.audit('tech-done',pour.disp,'إغلاق الصبة '+pour.disp+' بواسطة '+(me.name||me.email))}).then(function(){var tx='الصبة '+pour.disp+' ('+pour.site+') أُغلقت وجاهزة للمراجعة';return PQ.notifyRole('quality','pour-review',tx,{ref:PID}).then(function(){return PQ.notifyRole('manager','pour-review',tx,{ref:PID})})}).then(reload)};
+ var sq=document.getElementById('pq-sendq');if(sq)sq.onclick=techDone;
  var ro=document.getElementById('pq-reopen');if(ro)ro.onclick=function(){if(!confirm('إعادة فتح الصبة؟ سيتمكن الفنيون من الإضافة والتعديل مرة أخرى.'))return;PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,{status:'open',doneTechs:[],reopenedAt:Date.now(),reopenedBy:me.email}).then(function(){return PQ.audit('reopen-pour',pour.disp,'إعادة فتح الصبة '+pour.disp)}).then(reload)};
  var es=document.getElementById('pq-envsv');
  if(es)es.onclick=function(){
@@ -454,6 +478,7 @@ function scanTruck(){var no=new URLSearchParams(location.search).get('truck');if
    return PQ.patchDoc(path,rec).then(function(){return PQ.audit(arrivedNow?'truck-arrived':'truck-scan',PID+'/'+t.no,(arrivedNow?'تأكيد وصول بمسح QR':'مسح QR')+' - خلاطة '+(t.plate||t.no))}).then(function(){Object.assign(t,rec);return{t:t,at:arrivedNow?at:null}})})})
  .then(function(r){var t=r.t,at=r.at;
   if(!t.load){var l=(t.stateLog||[]).filter(function(x){return x.s==='loaded'})[0];if(l)t.load=l.at}
+  if(techMode()){PQSITE.open(t.no);PQSITE.say(at?('سُجّل وصولك بمسح رمز الـ QR الساعة '+at+'.'):'تم مسح رمز الـ QR — الوصول مسجل بالفعل.');draw();return}
   draw();scanCard(t,at);truckForm(t)})}
 function scanCard(t,at){var old=document.getElementById('pq-scan');if(old)old.remove();
  var scans=t.scans||[],rd=t.readings||[];var first=(t.stateLog||[]).filter(function(x){return x.s==='arrived'})[0];
