@@ -25,17 +25,17 @@ function loadPours(){if(!window.CCSync||!CCSync.api||!CCSync.whoAmI)return Promi
    var list=(r.j.documents||[]).map(function(doc){var o=decMap(doc.fields||{});o._id=(doc.name||'').split('/').pop();return o});
    POURS=list;PSRC='pours';return true})}).catch(function(){return false})}
 function pourCon(inRange,end,from7){var byMat={},byMat7={},byDay={},gradedQ=0,ungradedQ=0,n=0;
- (POURS||[]).forEach(function(p){if(!p||p.status==='canceled')return;var d=p.date||'';if(!inRange(d))return;var q=num(p.totalQty);if(!q)return;
+ (POURS||[]).forEach(function(p){if(!p||p.status==='canceled'||p.status==='planned')return;var d=p.date||'';if(!inRange(d))return;var q=num(p.totalQty);if(!q)return;
   var g=gradeOfPour(p);var hasRates=!!(g&&Object.keys(g.rates||{}).length);
   if(!hasRates){ungradedQ+=q;return}
-  n++;gradedQ+=q;byDay[d]=(byDay[d]||0)+q;
+  n++;gradedQ+=q;byDay[d+'|'+g.id]=(byDay[d+'|'+g.id]||0)+q;
   D.materials.forEach(function(m){var rt=rateOf({key:d+'|'+g.id,grade:g.id},m.id);if(isNaN(rt))return;var c=rt*q;
    byMat[m.id]=(byMat[m.id]||0)+c;if(d>=from7&&d<=end)byMat7[m.id]=(byMat7[m.id]||0)+c})});
  return {byMat:byMat,byMat7:byMat7,byDay:byDay,gradedQ:gradedQ,ungradedQ:ungradedQ,n:n}}
 /* التسليمات/الإنتاج القديم: بنشيل منه كمية الصبات اللي ليها درجة في نفس اليوم عشان ميتحسبش مرتين */
-function legacySummary(S,byDay){var pool={};Object.keys(byDay||{}).forEach(function(d){pool[d]=byDay[d]});
+function legacySummary(S,byDay){var pool={};Object.keys(byDay||{}).forEach(function(k){pool[k]=byDay[k]});
  var out=[];S.slice().sort(function(x,y){return String(x.date).localeCompare(String(y.date))}).forEach(function(s){
-  var q=s.q||0;var take=Math.min(q,pool[s.date]||0);if(take>0)pool[s.date]=(pool[s.date]||0)-take;
+  var q=s.q||0,k=(s.date||'')+'|'+(s.grade||'');var take=Math.min(q,pool[k]||0);if(take>0)pool[k]=(pool[k]||0)-take;
   var eff=q-take;if(eff>0.000001)out.push({date:s.date,grade:s.grade,key:s.key,q:eff})});
  return out}
 function summary(){var by={};
@@ -48,7 +48,7 @@ function asof(){return $('f-a').value||''}
 function calc(){var a=asof(),S=summary(),end=a||today(),from7=addDays(end,-6);
  var inRange=function(d){return !a||(d&&d<=a)};
  var PC=pourCon(inRange,end,from7);var S2=legacySummary(S,PC.byDay);
- var missing=0;S2.forEach(function(s){if(s.q&&!(gOf(s.grade)))missing+=s.q});
+ var missing=0,noRates=0;S2.forEach(function(s){if(!s.q)return;var g=gOf(s.grade);if(!g)missing+=s.q;else if(!Object.keys(g.rates||{}).length)noRates+=s.q});
  var rows=D.materials.map(function(m){var open=n0(m.open),inw=0,adj=0,con=0,c7=0;
   D.inward.forEach(function(r){if(r.mat===m.id&&inRange(r.date))inw+=n0(r.qty)});
   D.adj.forEach(function(r){if(r.mat===m.id&&inRange(r.date))adj+=n0(r.qty)});
@@ -57,7 +57,7 @@ function calc(){var a=asof(),S=summary(),end=a||today(),from7=addDays(end,-6);
   var bal=open+inw+adj-con,lim=num(m.alert),avg=c7/7,st='ok';
   if(bal<0)st='neg';else if(!isNaN(lim)&&bal<=lim)st='low';
   return {m:m,open:open,inw:inw,adj:adj,con:con,bal:bal,lim:lim,days:avg>0?bal/avg:null,st:st}});
- return {rows:rows,missing:missing,pours:PC,src:PSRC}}
+ return {rows:rows,missing:missing,noRates:noRates,pours:PC,src:PSRC}}
 function balNote(C){var tb=$('bt');if(!tb)return;var host=tb.closest('table');if(!host)return;
  var n=document.getElementById('bal-note');
  if(!n){n=document.createElement('div');n.id='bal-note';n.className='sm';n.style.marginTop='6px';host.parentNode.insertBefore(n,host.nextSibling)}
@@ -82,6 +82,7 @@ function drawBal(){var C=calc(),R=C.rows;
  else if(!al.length)h+='<div style="color:#86efac">كل الخامات فوق حد التنبيه.'+(R.some(function(r){return isNaN(r.lim)})?' <span class="sm">(توجد خامات بلا حد تنبيه، ولن يصدر لها تنبيه.)</span>':'')+'</div>';
  else h+=al.map(function(r){return '<div style="padding:6px 0;border-bottom:1px solid var(--st-line);color:'+STC[r.st]+'">'+(r.st==='neg'?'⛔ ':'⚠ ')+E(mname(r.m))+': '+STL[r.st]+'، الرصيد '+rnd(r.bal)+' '+E(r.m.unit||'')+(isNaN(r.lim)?'':' (الحد '+rnd(r.lim)+')')+'</div>'}).join('');
  if(C.missing>0)h+='<div class="sm" style="margin-top:8px;color:#fcd34d">تنبيه: '+rnd(C.missing)+' م٣ إنتاج بلا درجة محددة، غير داخلة في الاستهلاك.</div>';
+ if(C.noRates>0)h+='<div class="sm" style="margin-top:8px;color:#fcd34d">تنبيه: '+rnd(C.noRates)+' م٣ على درجة مسجلة بلا معدلات خامات، غير داخلة في الاستهلاك. اكتب معدلاتها في «الخلطات والمعدلات».</div>';
  $('alerts').innerHTML=h}
 function drawAdj(){var rows=D.adj.slice().sort(function(x,y){return (y.date||'').localeCompare(x.date||'')});
  $('at').innerHTML=rows.length?rows.map(function(r){return '<tr data-id="'+r.id+'"><td><input type="date" data-f="date" value="'+E(r.date)+'" style="min-width:130px"></td><td><select data-f="mat" style="'+SEL+'">'+mopts(r.mat)+'</select></td><td><input data-f="qty" value="'+E(r.qty)+'" inputmode="decimal" placeholder="مثال: -5"></td><td><input data-f="note" value="'+E(r.note)+'" style="min-width:200px"></td><td><button class="del" data-del="'+r.id+'">حذف</button></td></tr>'}).join(''):'<tr><td colspan="5" class="empty">لا توجد تسويات. التسوية تصحح الرصيد بعد جرد فعلي (سالب = نقص).</td></tr>'}
