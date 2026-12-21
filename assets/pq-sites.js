@@ -19,9 +19,69 @@ function rowsHTML(){var mgr=PQ.can('manageSites')===1,list=sites.filter(match);
   +'<td data-h="عنوان المشروع">'+esc(s.address||'—')+'</td>'
   +'<td data-h="بادئة الترقيم">'+esc(s.prefix||'P')+'</td>'
   +'<td data-h="الحالة">'+(s.active===false?'<span class="pq-chip r">موقوف</span>':'<span class="pq-chip g">نشط</span>')+'</td>'
-  +'<td data-h="">'+(mgr?'<button class="pq-btn ghost sm" data-e="'+s._id+'">تعديل</button>':'')+'</td></tr>'}).join('')}
-function bindRows(){if(me.role!=='manager')return;
- [].forEach.call(root.querySelectorAll('[data-e]'),function(b){b.onclick=function(){form(sites.filter(function(s){return s._id===b.dataset.e})[0])}})}
+  +'<td data-h="" style="white-space:nowrap">'+acts(s)+'</td></tr>'}).join('')}
+function acts(s){var isMgr=me&&me.role==='manager',isQ=me&&(me.role==='quality'||(me.xroles||[]).indexOf('quality')>=0),b='';
+ if(isMgr)b+='<button class="pq-btn ghost sm" data-e="'+s._id+'">تعديل</button> <button class="pq-btn ghost sm" data-del="'+s._id+'" style="border-color:#ef4444;color:#b91c1c">حذف</button>';
+ if(isQ&&!isMgr)b+=(s.active===false?'<button class="pq-btn ghost sm" data-on="'+s._id+'">إعادة تفعيل</button>':'<button class="pq-btn ghost sm" data-off="'+s._id+'">إيقاف</button>');
+ return b}
+function bindRows(){
+ [].forEach.call(root.querySelectorAll('[data-e]'),function(b){b.onclick=function(){form(sites.filter(function(s){return s._id===b.dataset.e})[0])}});
+ [].forEach.call(root.querySelectorAll('[data-del]'),function(b){b.onclick=function(){delSite(sites.filter(function(s){return s._id===b.dataset.del})[0],b)}});
+ [].forEach.call(root.querySelectorAll('[data-off]'),function(b){b.onclick=function(){setActive(sites.filter(function(s){return s._id===b.dataset.off})[0],false,b)}});
+ [].forEach.call(root.querySelectorAll('[data-on]'),function(b){b.onclick=function(){setActive(sites.filter(function(s){return s._id===b.dataset.on})[0],true,b)}})}
+function siteLabel(s){return (s.client||s.name||'')+(s.project?' — '+s.project:'')}
+/* linked pours/reports/samples: a client with history is never erased, only switched off */
+function linkedPours(s){return PQ.listColl(PQ.labPath()+'/pq_pours',1000).then(function(ps){
+ return ps.filter(function(p){var f=p.f||{};return (p.site&&p.site===s.name)||(f.client&&f.client===(s.client||s.name))||(p.siteId&&p.siteId===s._id)})})}
+function modal(html,onClose){var w=document.createElement('div');w.id='pq-modal';
+ w.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:2147483000;padding:14px;direction:rtl';
+ w.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;color:#111;border-radius:14px;max-width:460px;width:100%;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.3);font:15px/1.7 Cairo,system-ui;text-align:right">'+html+'</div>';
+ document.body.appendChild(w);
+ var close=function(){w.remove();document.removeEventListener('keydown',key);if(onClose)onClose()};
+ var key=function(e){if(e.key==='Escape')close()};
+ document.addEventListener('keydown',key);
+ w.addEventListener('mousedown',function(e){if(e.target===w)close()});
+ return {box:w,close:close}}
+function delSite(s,btn){if(!s||!me||me.role!=='manager')return;var nm=siteLabel(s);
+ var m=modal('<div style="font-size:17px;font-weight:800;color:#b91c1c;margin-bottom:6px">حذف العميل</div>'
+  +'<div style="margin-bottom:6px">هتحذف <b>«'+esc(nm)+'»</b> من سجل العملاء والمواقع.</div>'
+  +'<div class="pq-mut" style="font-size:13px;margin-bottom:14px">لو عليه صبات أو تقارير مسجلة مش هيتمسح: هيتحول لـ«موقوف» ويختفي من قوائم الصبات الجديدة، وتقاريره القديمة تفضل زي ما هي.</div>'
+  +'<div style="display:flex;gap:8px;justify-content:flex-start"><button class="pq-btn ghost sm" id="md-no">إلغاء</button><button class="pq-btn sm" id="md-yes" style="background:#b91c1c;border-color:#b91c1c;color:#fff">تأكيد الحذف</button></div>');
+ var no=m.box.querySelector('#md-no'),yes=m.box.querySelector('#md-yes');
+ setTimeout(function(){try{no.focus()}catch(e){}},30);
+ no.onclick=m.close;
+ yes.onclick=function(){yes.disabled=true;yes.textContent='جارٍ الفحص…';
+  linkedPours(s).then(function(ps){
+   if(ps.length){
+    return PQ.patchDoc(s._path,{active:false}).then(function(){return PQ.audit('site-off',nm,'إيقاف موقع '+nm+' لوجود '+ps.length+' صبة مسجلة')}).then(function(){
+     m.close();alert('العميل «'+nm+'» عليه '+ps.length+' صبة مسجلة، فمااتمسحش. اتحول لـ«موقوف» ومش هيظهر في قوائم الصبات الجديدة، وتقاريره القديمة زي ما هي.');load().then(draw)})
+   }
+   /* nothing linked: a second deliberate step before erasing */
+   m.close();
+   var m2=modal('<div style="font-size:17px;font-weight:800;color:#b91c1c;margin-bottom:6px">تأكيد نهائي</div>'
+    +'<div style="margin-bottom:8px">مفيش صبات ولا تقارير على «'+esc(nm)+'»، والحذف النهائي مافيش رجوع فيه.</div>'
+    +'<div class="pq-mut" style="font-size:13px;margin-bottom:6px">اكتب كلمة <b>حذف</b> في الخانة عشان يتفعّل الزر.</div>'
+    +'<input id="md-word" placeholder="حذف" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:12px">'
+    +'<div style="display:flex;gap:8px;justify-content:flex-start"><button class="pq-btn ghost sm" id="md-no2">إلغاء</button><button class="pq-btn sm" id="md-del2" disabled style="background:#b91c1c;border-color:#b91c1c;color:#fff;opacity:.5">حذف نهائي</button></div>');
+   var inp=m2.box.querySelector('#md-word'),no2=m2.box.querySelector('#md-no2'),del2=m2.box.querySelector('#md-del2');
+   setTimeout(function(){try{inp.focus()}catch(e){}},30);
+   no2.onclick=m2.close;
+   inp.oninput=function(){var ok=inp.value.trim()==='حذف';del2.disabled=!ok;del2.style.opacity=ok?'1':'.5'};
+   del2.onclick=function(){if(del2.disabled)return;del2.disabled=true;del2.textContent='جارٍ الحذف…';
+    PQ.delDoc(s._path).then(function(){return PQ.audit('site-del',nm,'حذف موقع '+nm+' (مفيش بيانات مرتبطة)')}).then(function(){
+     m.close();m2.close();alert('اتمسح العميل «'+nm+'».');load().then(draw)})};
+  },function(e){m.close();alert('تعذر فحص الصبات: '+((e&&e.message)||e)+'. مااتعملش أي حذف.')})};
+}
+function setActive(s,on,btn){if(!s)return;var nm=siteLabel(s);
+ var m=modal('<div style="font-size:17px;font-weight:800;margin-bottom:6px">'+(on?'إعادة تفعيل':'إيقاف')+' العميل</div>'
+  +'<div style="margin-bottom:6px">العميل <b>«'+esc(nm)+'»</b>'+(on?' هيرجع يظهر في قوائم الصبات الجديدة.':' هيتحول لـ«موقوف» ومش هيظهر في قوائم الصبات الجديدة، وتقاريره القديمة تفضل زي ما هي.')+'</div>'
+  +'<div style="display:flex;gap:8px;justify-content:flex-start;margin-top:12px"><button class="pq-btn ghost sm" id="sa-no">إلغاء</button><button class="pq-btn sm" id="sa-yes">'+(on?'إعادة تفعيل':'إيقاف')+'</button></div>');
+ var no=m.box.querySelector('#sa-no'),yes=m.box.querySelector('#sa-yes');
+ setTimeout(function(){try{no.focus()}catch(e){}},30);
+ no.onclick=m.close;
+ yes.onclick=function(){yes.disabled=true;
+  PQ.patchDoc(s._path,{active:!!on}).then(function(){return PQ.audit(on?'site-on':'site-off',nm,(on?'إعادة تفعيل':'إيقاف')+' موقع '+nm)}).then(function(){m.close();load().then(draw)})};
+}
 function drawRows(){var tb=root.querySelector('#pq-rows');if(!tb)return;tb.innerHTML=rowsHTML();bindRows();
  var c=root.querySelector('#pq-cnt');if(c)c.textContent=sites.filter(match).length+' من '+sites.length+' عميل'}
 function draw(){var mgr=PQ.can('manageSites')===1;
