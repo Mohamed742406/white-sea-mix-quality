@@ -18,13 +18,13 @@ function draw(){if(cur)return drawDetail();
  var noCure=sets.filter(function(s){return s.stage==='received'});
  var soon=sets.filter(function(s){return s.stage!=='broken'&&s.due===PQ.addDays(todayStr(),1)});
  var h='<div class="pq-grid c3" style="grid-template-columns:repeat(3,1fr)">'+STAGES.map(function(st,i){return '<div class="pq-stat" style="border-top:4px solid '+['#64748b','#d97706','#2563eb','#16a34a','#dc2626','#334155'][i]+'"><div class="t">'+(i+1)+' '+st[1]+'</div><div class="n">'+(byStage[st[0]]||0)+'</div></div>'}).join('')+'</div>';
- if(PQ.can('registerSets'))h+='<div class="pq-card" id="pq-reg"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>تسجيل مكعبات جديدة على صبة</b><button class="pq-btn sm" id="pq-regb" type="button">+ تسجيل مجموعة مكعبات</button></div><div id="pq-regf"></div></div>';
- h+='<div class="pq-grid rsp r21" style="align-items:start;margin-top:4px"><div class="pq-card"><h2>العينات</h2><div class="pq-tw"><table class="pq-tbl resp"><thead><tr><th>كود العينة</th><th>الصبة / الموقع</th><th>الخلاطة</th><th>العمر</th><th>الحالة</th><th>الخطوة القادمة</th></tr></thead><tbody>';
+ if(PQ.can('registerSets'))h+='<div class="pq-card" id="pq-reg"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>تسجيل مكعبات جديدة على صبة</b><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pq-btn ghost sm" id="pq-lbltoday" type="button">لابل عينات اليوم</button><button class="pq-btn sm" id="pq-regb" type="button">+ تسجيل مجموعة مكعبات</button></div></div><div id="pq-regf"></div></div>';
+ h+='<div class="pq-grid rsp r21" style="align-items:start;margin-top:4px"><div class="pq-card"><h2>العينات</h2><div class="pq-tw"><table class="pq-tbl resp"><thead><tr><th>كود العينة</th><th>الصبة / الموقع</th><th>الخلاطة</th><th>العمر</th><th>الحالة</th><th>الخطوة القادمة</th><th>اللابل</th></tr></thead><tbody>';
  h+=sets.slice().sort(function(a,b){return(b.at||0)-(a.at||0)}).map(function(s){var p=pours[s._pid]||{};
   var next={cast:'شحن للمعمل',shipped:'استلام بالمعمل',received:'بدء المعالجة',curing:'كسر حسب العمر',ready:'كسر الآن',broken:'مكتمل'}[s.stage]||'';
   var chip={cast:'n',shipped:'o',received:'b',curing:'g',ready:'y',broken:'n'}[s.stage]||'n';
   var overdue=s.stage!=='broken'&&s.due&&s.due<todayStr();
-  return '<tr data-sid="'+esc(s._path)+'" style="cursor:pointer"><td data-h="كود العينة"><b>'+esc(s.sampleCode||s._id)+'</b></td><td data-h="الصبة / الموقع">صبة '+esc(p.disp||'—')+' · '+esc(p.site||'')+'</td><td data-h="الخلاطة">'+esc(s.plate||s.truckNo||'')+'</td><td data-h="العمر">'+(s.age||'')+' يوم</td><td data-h="الحالة"><span class="pq-chip '+(overdue?'r':chip)+'">'+(overdue?'كسر متأخر':stageName(s.stage))+'</span></td><td data-h="الخطوة القادمة" class="pq-mut">'+next+'</td></tr>'}).join('');
+  return '<tr data-sid="'+esc(s._path)+'" style="cursor:pointer"><td data-h="كود العينة"><b>'+esc(s.sampleCode||s._id)+'</b></td><td data-h="الصبة / الموقع">صبة '+esc(p.disp||'—')+' · '+esc(p.site||'')+'</td><td data-h="الخلاطة">'+esc(s.plate||s.truckNo||'')+'</td><td data-h="العمر">'+(s.age||'')+' يوم</td><td data-h="الحالة"><span class="pq-chip '+(overdue?'r':chip)+'">'+(overdue?'كسر متأخر':stageName(s.stage))+'</span></td><td data-h="الخطوة القادمة" class="pq-mut">'+next+'</td><td data-h="اللابل"><button class="pq-btn ghost sm" data-lbl="'+esc(s._path)+'" type="button" style="white-space:nowrap">طباعة اللابل</button></td></tr>'}).join('');
  h+='</tbody></table></div></div>';
  h+='<div><div class="pq-card"><h3>تنبهات</h3>';
  if(late.length)h+='<div class="pq-note red" style="margin-bottom:6px">كسر متأخر: '+late.length+' عينة</div>';
@@ -35,10 +35,14 @@ function draw(){if(cur)return drawDetail();
  h+='<div class="pq-card"><h3>التنبيهات تصل للموبايل</h3><p class="pq-mut">موعد الكسر · تأخر الاستلام · تأخر بدء المعالجة</p></div></div></div>';
  root.innerHTML=h;
  var rb=document.getElementById('pq-regb');if(rb)rb.onclick=regForm;
+ var lt=document.getElementById('pq-lbltoday');if(lt)lt.onclick=function(){PQLabel.printToday(sets,pours)};
+ [].forEach.call(root.querySelectorAll('[data-lbl]'),function(b){b.onclick=function(ev){ev.stopPropagation();
+  var s=sets.filter(function(x){return x._path===b.getAttribute('data-lbl')})[0];
+  if(s)PQLabel.printOne(s,pours[s._pid])}});
  [].forEach.call(root.querySelectorAll('[data-sid]'),function(r){r.onclick=function(){cur=r.dataset.sid;drawDetail()}})}
 function drawDetail(){var s=sets.filter(function(x){return x._path===cur})[0];if(!s){cur=null;return draw()}
  var p=pours[s._pid]||{};var hist=s.history||[];
- var h='<div class="pq-card" style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">العينة: '+esc(s.sampleCode||s._id)+' · الاستلام وبدء المعالجة</h2><button class="pq-btn ghost sm" id="pq-back">رجوع</button></div>';
+ var h='<div class="pq-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">العينة: '+esc(s.sampleCode||s._id)+' · الاستلام وبدء المعالجة</h2><div style="display:flex;gap:6px"><button class="pq-btn ghost sm" id="pq-lbl" type="button">طباعة اللابل</button><button class="pq-btn ghost sm" id="pq-back">رجوع</button></div></div>';
  h+='<div class="pq-grid rsp r11" style="align-items:start">';
  h+='<div><div class="pq-card"><h3>سجل العينة</h3>'+hist.map(function(x,i){return '<div class="pq-stage '+(i===hist.length-1?'cur':'done')+'"><div><b>'+esc(stageName(x.stage)||x.stage)+'</b><div class="dt">'+esc(x.byName||x.by||'')+' · '+PQ.fmtDate(x.at)+' '+PQ.fmtTime(x.at)+(x.note?' · '+esc(x.note):'')+'</div></div></div>'}).join('')+'</div>';
  if(s.stage==='curing'||s.stage==='ready')h+='<div class="pq-card"><h3>متابعة المعالجة</h3><div id="pq-curelog"></div><div style="display:flex;gap:6px;margin-top:6px"><input id="pq-cnote" placeholder="قراءة / ملاحظة (من الإعدادات: '+esc((window.__st||{}).curing||'ظروف المعالجة')+')" class="pq-inp-sm"><button class="pq-btn sm" id="pq-cadd">تسجيل</button></div></div>';
@@ -58,10 +62,16 @@ function regForm(){var box=document.getElementById('pq-regf');if(!box)return;if(
   document.getElementById('rg-save').onclick=function(){var pid=document.getElementById('rg-p').value,age=+document.getElementById('rg-a').value,n=+document.getElementById('rg-n').value,tn=document.getElementById('rg-t').value.trim();
    var pour=ps.filter(function(p){return p._id===pid})[0];if(!pour||!(n>0)||!(age>0))return alert('اختر الصبة والعمر وعدد المكعبات.');
    var base=PQ.labPath()+'/pq_pours/'+pid;this.disabled=true;
+   var newCode='';
    PQ.incr(base+'/m/meta','setSeq',1).then(function(sn){var letter=String.fromCharCode(64+sn);var grp=pour.code||'';var baseC=grp||pour.disp;var codes=[];for(var i=0;i<n;i++)codes.push(baseC+' · '+age+'d-'+letter+(i+1));var sid='S'+('0000'+sn).slice(-4);
-    return PQ.createDoc(base+'/sets',sid,{sampleCode:(grp||('S-'+String(pour.disp||'').replace(/^[^-]+-/,'')))+' · '+age+'d-'+letter,group:grp,setNo:'C-'+('00'+sn).slice(-2),truckNo:tn?+tn:'',plate:'',age:age,count:n,cubeCodes:codes,due:PQ.addDays(pour.date||PQ.today(),age),stage:'cast',history:[{stage:'cast',at:Date.now(),by:me.email,byName:me.name||me.email}],by:me.email,at:Date.now()}).then(function(){var ch=Promise.resolve();codes.forEach(function(cd,ci){ch=ch.then(function(){return PQ.createDoc(base+'/sets/'+sid+'/cubes',String(ci+1),{code:cd,age:age,due:PQ.addDays(pour.date||PQ.today(),age),weight:'',a:'',b:'',h:'',loadKn:'',mpa:''})})});return ch}).then(function(){return PQ.audit('set-new',codes[0],'تسجيل مجموعة مكعبات '+codes[0]+' ('+n+')')})}).then(function(){alert('حُفظت المجموعة.');return load()}).then(draw).catch(function(e){alert('تعذر الحفظ: '+e.message)})}}).catch(function(e){alert('تعذر تحميل الصبات.')})}
+    newCode=(grp||('S-'+String(pour.disp||'').replace(/^[^-]+-/,'')))+' · '+age+'d-'+letter;
+    return PQ.createDoc(base+'/sets',sid,{sampleCode:(grp||('S-'+String(pour.disp||'').replace(/^[^-]+-/,'')))+' · '+age+'d-'+letter,group:grp,setNo:'C-'+('00'+sn).slice(-2),truckNo:tn?+tn:'',plate:'',age:age,count:n,cubeCodes:codes,due:PQ.addDays(pour.date||PQ.today(),age),stage:'cast',history:[{stage:'cast',at:Date.now(),by:me.email,byName:me.name||me.email}],by:me.email,at:Date.now()}).then(function(){var ch=Promise.resolve();codes.forEach(function(cd,ci){ch=ch.then(function(){return PQ.createDoc(base+'/sets/'+sid+'/cubes',String(ci+1),{code:cd,age:age,due:PQ.addDays(pour.date||PQ.today(),age),weight:'',a:'',b:'',h:'',loadKn:'',mpa:''})})});return ch}).then(function(){return PQ.audit('set-new',codes[0],'تسجيل مجموعة مكعبات '+codes[0]+' ('+n+')')})}).then(function(){return load()}).then(function(){draw();
+    var nw=sets.filter(function(x){return x.sampleCode===newCode})[0];
+    if(nw&&confirm('حُفظت المجموعة. تطبع لابل العينة دلوقتي؟'))PQLabel.printOne(nw,pours[nw._pid]||pour);
+   }).catch(function(e){alert('تعذر الحفظ: '+e.message)})}}).catch(function(e){alert('تعذر تحميل الصبات.')})}
 function wireDetail(s,p){var q=function(x){return root.querySelector(x)};
  q('#pq-back').onclick=function(){cur=null;draw()};
+ var lb=q('#pq-lbl');if(lb)lb.onclick=function(){PQLabel.printOne(s,p)};
  var cond='سليمة';[].forEach.call(root.querySelectorAll('#pq-cond [data-c]'),function(c){c.onclick=function(){cond=c.dataset.c;[].forEach.call(root.querySelectorAll('#pq-cond [data-c]'),function(x){x.className='pq-chip n'});c.className='pq-chip '+(cond==='سليمة'?'g':cond==='مرفوضة'?'r':'y')}});
  var place='حوض 1';[].forEach.call(root.querySelectorAll('#pq-place [data-p]'),function(c){c.onclick=function(){place=c.dataset.p;[].forEach.call(root.querySelectorAll('#pq-place [data-p]'),function(x){x.className='pq-chip n'});c.className='pq-chip g'}});
  function setStage(btn,st,note){if(btn.disabled)return;btn.disabled=true;
