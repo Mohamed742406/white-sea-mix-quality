@@ -88,12 +88,16 @@ function can(p){var best=0;roles().forEach(function(r){var v=PERM[p]&&PERM[p][r]
 function inSites(site){var m=ME&&ME.me;if(!m)return false;if(hasAny(['manager','quality']))return true;var s=m.sites||[];return s.indexOf(site)>=0}
 /* May this user see and work on this pour? Site members + every technician assigned to the pour (pour.techs, set from the daily schedule) count the same. */
 function onPour(p){if(!p)return false;if(hasAny(['manager','quality']))return true;if(inSites(p.site))return true;return(p.techs||[]).indexOf(email())>=0}
+/* وضع الاطلاع فقط (مدير الجودة على الإنتاج والمخزن): الكتابة مرفوضة من الكود نفسه، مش إخفاء زرار وبس. */
+function roOn(){try{return !!(window.PQRO&&window.PQRO.on&&window.PQRO.on())}catch(e){return false}}
+function roErr(){try{if(window.PQRO&&window.PQRO.deny)window.PQRO.deny()}catch(e){}var er=new Error((window.PQRO&&window.PQRO.msg)||'وضع الاطلاع فقط — التعديل مش مسموح.');er.ro=true;return er}
+function roBlock(){return roOn()}
 /* ---- doc helpers ---- */
 function getDoc(path){return api('GET',path).then(function(r){if(r.status===404)return null;if(r.status!==200)throw new Error('get '+r.status);var d=decDoc(r.j);cacheSet(path,d);return d},function(e){var c=cacheGet(path);if(c&&netErr(e))return c;throw e})}
-function createDoc(coll,id,fields){var q=id?'?documentId='+encodeURIComponent(id):'';return enqueueOrApi('POST',coll+q,null,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:coll+'/'+(id||('tmp_'+Date.now())),_id:id||('tmp_'+Date.now())};if(r.status!==200)throw new Error('create '+r.status+': '+JSON.stringify(r.j).slice(0,200));return decDoc(r.j)})}
-function patchDoc(path,fields){var keys=Object.keys(fields);var q=keys.map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
+function createDoc(coll,id,fields){if(roBlock())return Promise.reject(roErr());var q=id?'?documentId='+encodeURIComponent(id):'';return enqueueOrApi('POST',coll+q,null,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:coll+'/'+(id||('tmp_'+Date.now())),_id:id||('tmp_'+Date.now())};if(r.status!==200)throw new Error('create '+r.status+': '+JSON.stringify(r.j).slice(0,200));return decDoc(r.j)})}
+function patchDoc(path,fields){if(roBlock())return Promise.reject(roErr());var keys=Object.keys(fields);var q=keys.map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
  return enqueueOrApi('PATCH',path,q,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:path};if(r.status!==200)throw new Error('patch '+r.status+': '+JSON.stringify(r.j).slice(0,200));return decDoc(r.j)})}
-function delDoc(path){return enqueueOrApi('DELETE',path).then(function(r){if(r.offline)return true;if(r.status!==200&&r.status!==404)throw new Error('del '+r.status);return true})}
+function delDoc(path){if(roBlock())return Promise.reject(roErr());return enqueueOrApi('DELETE',path).then(function(r){if(r.offline)return true;if(r.status!==200&&r.status!==404)throw new Error('del '+r.status);return true})}
 function listColl(path,pageSize){var key=path+(pageSize?'?'+pageSize:'');
  return api('GET',path+(pageSize?'?pageSize='+pageSize:'')).then(function(r){if(r.status===404)return[];if(r.status!==200)throw new Error('list '+r.status);var d=((r.j&&r.j.documents)||[]).map(decDoc);cacheSet(key,d);return d},function(e){var c=cacheGet(key);if(c&&netErr(e))return c;throw e})}
 function listCollAnon(path,pageSize){return apiAnon(path+(pageSize?'?pageSize='+pageSize:'')).then(function(r){if(r.status!==200)return[];return((r.j&&r.j.documents)||[]).map(decDoc)})}
@@ -111,9 +115,9 @@ function query(collId,filters,orderBy,limit,parent){var q={structuredQuery:{from
  return api('POST',':runQuery',null,q).then(function(r){if(r.status!==200)throw new Error('query '+r.status+': '+JSON.stringify(r.j).slice(0,300));
   return((r.j)||[]).filter(function(x){return x.document}).map(function(x){return decDoc(x.document)})})}
 /* commit with writes (for atomic transforms) */
-function commit(writes){return api('POST',':commit',null,{writes:writes}).then(function(r){if(r.status!==200)throw new Error('commit '+r.status+': '+JSON.stringify(r.j).slice(0,200));return r.j})}
+function commit(writes){if(roBlock())return Promise.reject(roErr());return api('POST',':commit',null,{writes:writes}).then(function(r){if(r.status!==200)throw new Error('commit '+r.status+': '+JSON.stringify(r.j).slice(0,200));return r.j})}
 /* atomic increment, returns new value */
-function incr(docPath,field,by){var C=CCVer.cfg();var full='projects/'+C.projectId+'/databases/(default)/documents'+docPath;
+function incr(docPath,field,by){if(roBlock())return Promise.reject(roErr());var C=CCVer.cfg();var full='projects/'+C.projectId+'/databases/(default)/documents'+docPath;
  return commit([{transform:{document:full,fieldTransforms:[{fieldPath:field,increment:{integerValue:String(by||1)}}]}}]).then(function(r){
   var w=(r.writeResults||[])[0]||{};var tr=(w.transformResults||[])[0]||{};return Number(tr.integerValue||1)})}
 /* ---- offline outbox: every write queues when the connection drops and replays in order ---- */

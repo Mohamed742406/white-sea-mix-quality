@@ -2,7 +2,9 @@
 (function(){
 var KEY='cc-station',TAG='[مثال] ';
 function load(){var d;try{d=JSON.parse(CCk.g(KEY)||'')}catch(e){}d=d&&typeof d==='object'?d:{};d.materials=d.materials||[];d.grades=d.grades||[];d.settings=d.settings||{};d.inward=d.inward||[];d.inFields=d.inFields||[];d.deliveries=d.deliveries||[];d.production=d.production||[];d.over=d.over||{};d.dlFields=d.dlFields||[];d.adj=d.adj||[];d.waste=d.waste||[];d.cost=d.cost||{};d.cost.prices=d.cost.prices||{};d.cost.sell=d.cost.sell||{};return d}
-function save(D){D.at=Date.now();CCk.s(KEY,JSON.stringify(D))}
+/* وضع الاطلاع فقط: مدير الجودة على الإنتاج والمخزن مايقدرش يحفظ أي تعديل — الحفظ نفسه بيترفض. */
+function roOn(){try{return !!(window.PQRO&&window.PQRO.on&&window.PQRO.on())}catch(e){return false}}
+function save(D){if(roOn()){try{window.PQRO.deny()}catch(e){}return}D.at=Date.now();CCk.s(KEY,JSON.stringify(D))}
 function uid(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function allRecs(D){return D.materials.concat(D.grades,D.inward,D.deliveries,D.production,D.adj,D.waste)}

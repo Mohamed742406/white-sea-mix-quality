@@ -57,7 +57,7 @@ function setS(o){for(var k in o)ST_[k]=o[k];emit();paintBadge()}
 /* مين يقدر يكتب إيه في بيانات المحطة المشتركة. القراءة مسموحة للكل بعد تسجيل الدخول. */
 function canWrite(role,b){
  if(role==='manager')return true;
- if(role==='quality')return /^(grades|materials|over|inFields|dlFields|clientsraw)$/.test(b)||/^cube/.test(b)||/^(production|deliveries)_/.test(b);
+ if(role==='quality')return /^(grades|materials|over|inFields|dlFields|clientsraw)$/.test(b)||/^cube/.test(b); /* الإنتاج والتسليمات اطلاع فقط لمدير الجودة */
  if(role==='dispatcher')return b==='clientsraw'||b==='dlFields'||b==='over'||/^(deliveries|production)_/.test(b);
  if(role==='operator')return /^(inward|deliveries|production|waste|adj)_/.test(b)||b==='over'||b==='inFields'||b==='dlFields'||b==='clientsraw';
  if(role==='technician')return b==='cube'||b==='cubesraw'||/^deliveries_/.test(b);
