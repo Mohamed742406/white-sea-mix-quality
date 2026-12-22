@@ -52,12 +52,17 @@
     return rs;
   }
 
-  /* اطلاع فقط: مدير الجودة، ولو معاه دور مدير محطة كمان بياخد صلاحية المدير */
+  /* هل الدور عنده مفتاح «تعديل الإنتاج والمخزن»؟ (بيتظبط من شاشة الصلاحيات) */
+  function canEdit() {
+    var rs = roleList();
+    if (!rs.length) return true;
+    try { if (window.RP && RP.edit) return !!RP.edit({ role: rs[0], xroles: rs.slice(1) }) } catch (e) { }
+    return rs.indexOf('quality') < 0;
+  }
+  /* اطلاع فقط = صفحة من الخمسة + مفيش مفتاح تعديل */
   function on() {
     if (!PAGES[page()]) return false;
-    var rs = roleList();
-    if (!rs.length) return false;
-    return rs.indexOf('quality') >= 0 && rs.indexOf('manager') < 0;
+    return !canEdit();
   }
 
   var MSG = 'وضع الاطلاع فقط — مدير الجودة يشوف الإنتاج والمخزن من غير تعديل أي بيانات.';
@@ -152,8 +157,27 @@
   var t = null;
   function soon() { clearTimeout(t); t = setTimeout(sweep, 60); }
 
+  /* رجوع الوضع العادي: لو الصلاحية اتفكت (أو اتفتحت من شاشة الصلاحيات) نرجّع كل حاجة زي ما كانت */
+  function unHide() {
+    try {
+      [].forEach.call(document.querySelectorAll('[data-pqro-hidden]'), function (el) {
+        el.removeAttribute('data-pqro-hidden'); el.style.display = '';
+        try { el.disabled = false } catch (e) { }
+        el.removeAttribute('aria-hidden');
+      });
+      [].forEach.call(document.querySelectorAll('[data-pqro-lock]'), function (el) {
+        el.removeAttribute('data-pqro-lock');
+        try { el.readOnly = false } catch (e) { }
+        if (el.tagName === 'SELECT') { try { el.disabled = false } catch (e) { } }
+        el.removeAttribute('aria-readonly');
+      });
+      var b = document.querySelector('.pq-ro-bar'); if (b && b.parentNode) b.parentNode.removeChild(b);
+      document.documentElement.classList.remove('pq-ro');
+    } catch (e) { }
+  }
+
   function start() {
-    if (!on()) return;
+    if (!on()) { unHide(); return }
     document.documentElement.classList.add('pq-ro');
     css();
     sweep();
@@ -162,16 +186,25 @@
     } catch (e) { }
     /* الصفحات بتعيد الرسم بعد تحميل البيانات */
     setTimeout(sweep, 600); setTimeout(sweep, 1600); setTimeout(sweep, 3000);
+
     /* الصفحات اللي بتعيد الرسم لوحدها (poll) — إعادة الفحص على فاصل قصير */
     setInterval(sweep, 900);
     window.addEventListener('hashchange', soon);
   }
 
-  window.PQRO = { on: on, deny: deny, sweep: sweep, msg: MSG, pages: PAGES };
+  window.PQRO = { on: on, deny: deny, sweep: sweep, msg: MSG, pages: PAGES, canEdit: canEdit };
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-  else start();
+  /* نقرا الصلاحيات المحفوظة مرة واحدة الأول (ممكن تكون اتغيرت من جهاز تاني)، وبعدها نبدأ */
+  function boot(force) {
+    try {
+      if (window.RP && RP.load) { RP.load(!!force).then(start, start); return }
+    } catch (e) { }
+    start();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
   /* الدور بيوصل بعد نداء station_users — نعيد الحساب لما PQ يخلص تحميل المستخدم */
-  setTimeout(start, 1200);
-  setTimeout(start, 2600);
+  /* الدور والصلاحيات بيوصلوا بعد نداء station_users — نعيد القراءة بعد شوية */
+  setTimeout(function () { boot(true) }, 1200);
+  setTimeout(function () { boot(true) }, 2600);
 })();

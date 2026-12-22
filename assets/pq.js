@@ -92,9 +92,12 @@ function onPour(p){if(!p)return false;if(hasAny(['manager','quality']))return tr
 function roOn(){try{return !!(window.PQRO&&window.PQRO.on&&window.PQRO.on())}catch(e){return false}}
 function roErr(){try{if(window.PQRO&&window.PQRO.deny)window.PQRO.deny()}catch(e){}var er=new Error((window.PQRO&&window.PQRO.msg)||'وضع الاطلاع فقط — التعديل مش مسموح.');er.ro=true;return er}
 function roBlock(){return roOn()}
+/* إضافة صبة مسموحة بس لو مفتاح «تعديل الإنتاج والمخزن» مفتوح للدور (الافتراضي: مدير المحطة والمشغل والفني ومشرف التوزيع) */
+function canCreatePour(){try{if(window.RP&&RP.edit)return !!RP.edit(ME&&ME.me)}catch(e){}return !roOn()}
 /* ---- doc helpers ---- */
 function getDoc(path){return api('GET',path).then(function(r){if(r.status===404)return null;if(r.status!==200)throw new Error('get '+r.status);var d=decDoc(r.j);cacheSet(path,d);return d},function(e){var c=cacheGet(path);if(c&&netErr(e))return c;throw e})}
-function createDoc(coll,id,fields){if(roBlock())return Promise.reject(roErr());var q=id?'?documentId='+encodeURIComponent(id):'';return enqueueOrApi('POST',coll+q,null,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:coll+'/'+(id||('tmp_'+Date.now())),_id:id||('tmp_'+Date.now())};if(r.status!==200)throw new Error('create '+r.status+': '+JSON.stringify(r.j).slice(0,200));return decDoc(r.j)})}
+function createDoc(coll,id,fields){if(roBlock())return Promise.reject(roErr());
+ if(/\/pq_pours$/.test(String(coll||''))&&!canCreatePour())return Promise.reject(roErr());var q=id?'?documentId='+encodeURIComponent(id):'';return enqueueOrApi('POST',coll+q,null,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:coll+'/'+(id||('tmp_'+Date.now())),_id:id||('tmp_'+Date.now())};if(r.status!==200)throw new Error('create '+r.status+': '+JSON.stringify(r.j).slice(0,200));return decDoc(r.j)})}
 function patchDoc(path,fields){if(roBlock())return Promise.reject(roErr());var keys=Object.keys(fields);var q=keys.map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
  return enqueueOrApi('PATCH',path,q,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:path};if(r.status!==200)throw new Error('patch '+r.status+': '+JSON.stringify(r.j).slice(0,200));return decDoc(r.j)})}
 function delDoc(path){if(roBlock())return Promise.reject(roErr());return enqueueOrApi('DELETE',path).then(function(r){if(r.offline)return true;if(r.status!==200&&r.status!==404)throw new Error('del '+r.status);return true})}
@@ -258,5 +261,5 @@ window.PQ={fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmt
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,
  notify:notify,notifyRole:notifyRole,myInbox:myInbox,mailNotify:mailNotify,breakReminders:breakReminders,audit:audit,createShare:createShare,withSpec:withSpec,
- settings:settings,saveSettings:saveSettings,poll:poll,busy:busy,today:today,fmtTime:fmtTime,fmtDate:fmtDate,addDays:addDays,esc:esc,jget:jget,jset:jset};
+ settings:settings,saveSettings:saveSettings,poll:poll,busy:busy,today:today,fmtTime:fmtTime,fmtDate:fmtDate,addDays:addDays,esc:esc,jget:jget,jset:jset,canCreatePour:canCreatePour};
 })();

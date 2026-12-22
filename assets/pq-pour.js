@@ -347,8 +347,23 @@ function techDone(){if(!confirm('إغلاق الصبة؟ مش هتقدر تضي�
  var dn=(pour.doneTechs||[]).concat([me.email]);
  var np={doneTechs:dn,status:'closed',closedAt:Date.now(),closedBy:me.email,closedByName:(me.name||me.email),closedByTech:true};
  PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,np).then(function(){return PQ.audit('tech-done',pour.disp,'إغلاق الصبة '+pour.disp+' بواسطة '+(me.name||me.email))}).then(function(){var tx='الصبة '+pour.disp+' ('+pour.site+') أُغلقت وجاهزة للمراجعة';return PQ.notifyRole('quality','pour-review',tx,{ref:PID}).then(function(){return PQ.notifyRole('manager','pour-review',tx,{ref:PID})})}).then(reload)}
+/* وضع الاطلاع (الدور مالوش مفتاح تعديل الإنتاج والمخزن): بدل شيت صبة جديد فاضي،
+   نعرض قايمة الصبات — يفتح الصبة ويشوفها ويعتمدها من غير ما يضيف. */
+function roList(){
+ try{document.title='الصبات — عرض واعتماد - White Sea Mix'}catch(e){}
+ var ST={planned:'مخططة',open:'مفتوحة',approved:'معتمدة',closed:'مغلقة',cancelled:'ملغية'};
+ var rows=(pours||[]).slice().sort(function(a,b){var x=String(b.date||''),y=String(a.date||'');return x===y?((b.createdAt||0)-(a.createdAt||0)):(x>y?1:-1)}).slice(0,60);
+ var h='<div class="pq-card"><h2 style="margin:0 0 6px">الصبات — عرض واعتماد</h2><div class="pq-mut" style="font-size:12.5px">الإضافة والتعديل لمدير المحطة والمشغل. انت تفتح الصبة وتشوف خطواتها ومكعباتها وتوافق عليها.</div></div>';
+ if(!rows.length){h+='<div class="pq-card"><p class="pq-mut">مفيش صبات مسجلة لسه.</p></div>'}
+ else{h+='<div class="pq-card"><div class="pq-tw"><table class="pq-tbl resp"><thead><tr><th>الصبة</th><th>التاريخ</th><th>الموقع</th><th>العميل</th><th>الحالة</th><th></th></tr></thead><tbody>'
+  +rows.map(function(p){return '<tr><td data-h="الصبة"><b>'+esc(p.disp||p.code||p._id)+'</b></td><td data-h="التاريخ">'+esc(p.date||'')+'</td><td data-h="الموقع">'+esc(p.site||'')+'</td><td data-h="العميل">'+esc(p.client||'')+'</td>'
+   +'<td data-h="الحالة"><span class="pq-chip '+(p.status==='approved'?'g':p.status==='open'?'y':'n')+'">'+esc(ST[p.status]||p.status||'')+'</span></td>'
+   +'<td><a class="pq-btn ghost sm" href="pq-pour.html?id='+encodeURIComponent(p._id)+'">فتح الصبة</a></td></tr>'}).join('')
+  +'</tbody></table></div></div>'}
+ root.innerHTML=h}
 function draw(){
  if(techMode()){try{techDraw()}catch(e){showError(e)}return}
+ if(!PID&&window.PQ&&PQ.canCreatePour&&!PQ.canCreatePour()){try{roList()}catch(e){showError(e)}return}
  var old=[].map.call(root.querySelectorAll('details.pq-sec'),function(d){return d.open});var h=hBar()+hWay();
  h+='<details class="pq-sec"'+(pour?'':' open')+'>'+secBar('بيانات الصبة والعينة',pour?esc(pour.date||''):'')+hHead()+'<div id="pq-mats"></div></details>';
  h+='<details class="pq-sec" open>'+secBar('خطوات الصب',pour?(pour.status==='open'?'مفتوحة — تُسجَّل بالاسم والوقت':'مقفولة'):'')+pqsCard()+'</details>';
@@ -506,7 +521,7 @@ function hydrateMixDesign(){try{
 PQui.boot(PID?'تسجيل الصبة — ورقة الفني':'تسجيل صبة جديدة',function(m){me=m;hydrateMixDesign();try{
  Promise.resolve().then(function(){return loadStationFallback()}).catch(function(){return null}).then(function(){return PQ.seedSources()}).catch(function(){return[]}).then(function(ss){sources=ss;return PQ.listColl(PQ.labPath()+'/pq_sites',100)}).then(function(ss){sites=ss;return PQ.listColl(PQ.labPath()+'/pq_pours',200).catch(function(){return[]})}).then(function(ps){pours=ps;sites=sites.filter(function(s){return s.active!==false});
   if(me.role==='technician')sites=sites.filter(function(s){return PQ.inSites(s.name)});
-  if(!sites.length&&!PID){root.innerHTML='<div class="pq-card"><p>لا توجد مواقع متسجلة. '+(PQ.hasRole('manager')?'<a href="pq-sites.html">أضف موقعا من هنا</a> أولا.':'يضيف مدير المحطة المواقع أولا.')+'</p></div>';return}
+  if(!sites.length&&!PID&&!(window.PQ&&PQ.canCreatePour&&!PQ.canCreatePour())){root.innerHTML='<div class="pq-card"><p>لا توجد مواقع متسجلة. '+(PQ.hasRole('manager')?'<a href="pq-sites.html">أضف موقعا من هنا</a> أولا.':'يضيف مدير المحطة المواقع أولا.')+'</p></div>';return}
   PQ.flush().then(processPendSets).then(loadAll).then(function(){if(PID&&!pour){root.innerHTML='<div class="pq-card"><p>الصبة غير موجودة.</p></div>';return}
    var pend=PID?(PQ.jget('cc-pq-pendtrucks',{})[PID]||[]):[];if(pend.length){pend.forEach(function(t){trucks.unshift(t)})}
    var go=function(){try{draw()}catch(e){showError(e)}scanTruck()};

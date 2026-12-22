@@ -25,6 +25,11 @@ var K={'mix.html':'dash','bs.html':'dash','stats.html':'dash','quality.html':'da
  'pq-load.html':'load','pq-trucks.html':'trucks','pq-report.html':'mgr','pq-codes.html':'codes'};
 var ROLES=['manager','quality','dispatcher','technician','operator','sampler'];
 var RN={manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مشرف التوزيع',technician:'فني موقع',operator:'مشغل المحطة',sampler:'فني عينات'};
+/* مفتاح «تعديل الإنتاج والمخزن»: بيغطي 5 صفحات (جدول التوزيع، التسليمات والإنتاج، الرصيد والتنبيهات،
+   الوارد، الهالك والتكلفة) + إضافة صبة. بيتخزن مع نفس صلاحيات الأدوار في pq_meta/perms،
+   فمدير المحطة يقدر يفتحه أو يقفله لأي دور من شاشة الصلاحيات من غير كود. */
+var EDITKEY='#edit-prod-stock';
+var EDITD={manager:1,operator:1,technician:1,dispatcher:1,quality:0,sampler:0};
 function clean(h){return String(h||'').split('#')[0].split('?')[0]}
 function keyOf(href){href=clean(href);var k=null;
  try{(window.WSM_NAV||[]).forEach(function(g){g.i.forEach(function(x){if(!k&&clean(x[1])===href)k=x[2]})})}catch(e){}
@@ -32,11 +37,15 @@ function keyOf(href){href=clean(href);var k=null;
  if(!k&&/^[cd]\d+\.html$/.test(href))k='dash';
  return k}
 function rs(me){return [me&&me.role].concat((me&&Array.isArray(me.xroles))?me.xroles:[]).filter(Boolean)}
-function builtin(me,href){var k=keyOf(href);if(!k||k==='all')return true;var t=P[k];if(!t)return true;
+function builtin(me,href){if(String(href)===EDITKEY)return editOn(me);var k=keyOf(href);if(!k||k==='all')return true;var t=P[k];if(!t)return true;
  return rs(me).some(function(r){return !!t[r]})}
 function map(){try{var c=JSON.parse(CCk.g(KEY)||'null');return (c&&c.v&&typeof c.v==='object')?c.v:{}}catch(e){return{}}}
+/* هل الدور يقدر يعدّل الإنتاج والمخزن (والصفحات الخمسة + إضافة صبة)؟ التخصيص بيكسب، وإلا الافتراضي */
+function editOn(me){var m=map(),r=rs(me);
+ for(var i=0;i<r.length;i++){var row=m[r[i]];if(row&&Object.prototype.hasOwnProperty.call(row,EDITKEY))return !!row[EDITKEY]}
+ return r.some(function(x){return !!EDITD[x]})}
 /* the override wins when the manager set this page for one of the user's roles */
-function allowed(me,href,key){if(!me)return false;href=clean(href)||String(key||'');var m=map(),r=rs(me);
+function allowed(me,href,key){if(!me)return false;if(String(href)===EDITKEY)return editOn(me);href=clean(href)||String(key||'');var m=map(),r=rs(me);
  for(var i=0;i<r.length;i++){var row=m[r[i]];if(row&&Object.prototype.hasOwnProperty.call(row,href))return !!row[href]}
  var k=key||keyOf(href);if(!k||k==='all')return true;var t=P[k];if(!t)return true;
  return r.some(function(x){return !!t[x]})}
@@ -55,7 +64,9 @@ function pages(){
  function add(label,href){href=clean(href);if(!href||href==='#'||seen[href])return;seen[href]=1;out.push({label:label,href:href})}
  try{(window.WSM_NAV||[]).forEach(function(g){g.i.forEach(function(x){add(x[0],x[1])})})}catch(e){}
  [['ورقة متابعة الفني','tech.html'],['مكعبات المحطة والتسليمات','stcubes.html'],['تقرير الصبة','pq-report.html'],
-  ['مكعبات المحطة (cubes)','cubes.html'],['تقرير الكسر','pq-break.html'],['صلاحيات الأدوار','pq-perms.html']].forEach(function(x){add(x[0],x[1])});
+  ['مكعبات المحطة (cubes)','cubes.html'],['تقرير الكسر','pq-break.html']].forEach(function(x){add(x[0],x[1])});
+ /* مفتاح واحد بدل ما نكرر خمس صفحات + إضافة صبة */
+ out.push({label:'تعديل الإنتاج والمخزن (٥ صفحات + إضافة صبة)',href:EDITKEY,edit:1});
  return out}
-window.RP={ROLES:ROLES,RN:RN,P:P,K:K,keyOf:keyOf,builtin:builtin,allowed:allowed,map:map,load:load,save:save,pages:pages,roles:rs};
+window.RP={ROLES:ROLES,RN:RN,P:P,K:K,keyOf:keyOf,builtin:builtin,allowed:allowed,map:map,load:load,save:save,pages:pages,roles:rs,EDITKEY:EDITKEY,EDITD:EDITD,edit:editOn};
 })();

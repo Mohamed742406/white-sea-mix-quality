@@ -19,11 +19,13 @@ function hasT(u){return u.role==='technician'||(u.xroles||[]).indexOf('technicia
 function digits(v){return String(v||'').replace(/[^0-9]/g,'').replace(/^0+/,'')}
 /* ---- page permissions: which page each role sees (pq_meta/perms, read by every gate) ---- */
 function pmCur(href,role){var r=pmap[role];if(r&&Object.prototype.hasOwnProperty.call(r,href))return !!r[href];return RP.builtin({role:role},href)}
-function pmGroups(){var out=[],seen={};(window.WSM_NAV||[]).forEach(function(g){
+function pmGroups(){var out=[],seen={};var EK=(window.RP&&RP.EDITKEY)||'#edit-prod-stock';
+ out.push({t:'تعديل الإنتاج والمخزن',i:[{label:'تعديل الإنتاج والمخزن (٥ صفحات + إضافة صبة)',href:EK,note:'مفتاح واحد: جدول التوزيع · التسليمات والإنتاج · الرصيد والتنبيهات · الوارد · الهالك والتكلفة + إضافة صبة'}]});
+ (window.WSM_NAV||[]).forEach(function(g){
  var items=g.i.filter(function(x){var h=String(x[1]).split('#')[0];return h&&h!=='#'&&h.indexOf('.html')>0});
  if(items.length)out.push({t:g.t,i:items.map(function(x){return{label:x[0],href:String(x[1]).split('#')[0]}})});
  items.forEach(function(x){seen[String(x[1]).split('#')[0]]=1})});
- var extra=RP.pages().filter(function(p){return !seen[p.href]});
+ var extra=RP.pages().filter(function(p){return !seen[p.href]&&p.href!==EK});
  if(extra.length)out.push({t:'صفحات بدون بند في القائمة',i:extra});
  return out}
 function pmBaseCur(href,role){var r=pbase[role];if(r&&Object.prototype.hasOwnProperty.call(r,href))return !!r[href];return RP.builtin({role:role},href)}
@@ -39,7 +41,7 @@ function pagesTab(){
    :'عرض فقط: التعديل متاح لمدير المحطة أو مدير الجودة.')+'</div></div>';
  pmGroups().forEach(function(g){
   h+='<div class="pq-card"><h3 style="margin:0 0 6px">'+esc(g.t)+'</h3>'
-   +g.i.map(function(it){return '<div class="pp-row"><div class="pp-name"><b>'+esc(it.label)+'</b><span class="pp-href" dir="ltr">'+esc(it.href)+'</span></div><div class="pp-roles">'
+   +g.i.map(function(it){return '<div class="pp-row"><div class="pp-name"><b>'+esc(it.label)+'</b>'+(it.note?'<span class="pq-mut" style="font-size:11.5px">'+esc(it.note)+'</span>':'<span class="pp-href" dir="ltr">'+esc(it.href)+'</span>')+'</div><div class="pp-roles">'
     +RP.ROLES.map(function(r){return '<button type="button" class="pp-chip'+(pmCur(it.href,r)?' on':'')+'" data-href="'+esc(it.href)+'" data-role="'+r+'"'+(pcan?'':' disabled')+'>'+esc(RP.RN[r])+'</button>'}).join('')
     +'</div></div>'}).join('')+'</div>'});
  return h}
