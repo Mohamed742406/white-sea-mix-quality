@@ -8,9 +8,9 @@
 if(window.RC)return;
 var KEY='cc-pq-cache:me:',MAXAGE=10*60*1000;
 /* same keys and same matrix as the side menu (pq-ui.js allow / nav.js allow / role-gate.js) */
-var P={reg:{manager:1,quality:1,technician:1,dispatcher:1,operator:1},sched:{manager:1,quality:1,technician:1},trucks:{manager:1,quality:1,dispatcher:1,technician:1},dash:{manager:1,quality:1},mgr:{manager:1,quality:1},brk:{manager:1,quality:1,sampler:1},nsm:{manager:1,quality:1,technician:1,dispatcher:1,operator:1},smp:{manager:1,quality:1,sampler:1},load:{manager:1,quality:1,dispatcher:1,operator:1},techp:{manager:1,quality:1,technician:1}};
-var K={'mix.html':'dash','bs.html':'dash','stats.html':'dash','quality.html':'dash','cubes.html':'dash','clients.html':'mgr','sync.html':'mgr','tech.html':'techp','stcubes.html':'smp','pq-samples.html':'smp','pq-load.html':'load','pq-trucks.html':'trucks'};
-var RN={manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مشرف التوزيع',technician:'فني موقع',operator:'مشغل المحطة',sampler:'فني العينات'};
+var P={reg:{manager:1,quality:1,technician:1,dispatcher:1,operator:1},sched:{manager:1,quality:1,technician:1},trucks:{manager:1,quality:1,dispatcher:1,technician:1},dash:{manager:1,quality:1},mgr:{manager:1,quality:1},brk:{manager:1,quality:1,sampler:1},nsm:{manager:1,quality:1,technician:1,dispatcher:1,operator:1},smp:{manager:1,quality:1,sampler:1},load:{manager:1,quality:1,dispatcher:1,operator:1},techp:{manager:1,quality:1,technician:1},store:{manager:1,quality:1,storekeeper:1}};
+var K={'mix.html':'dash','bs.html':'dash','stats.html':'dash','quality.html':'dash','cubes.html':'dash','clients.html':'mgr','sync.html':'mgr','tech.html':'techp','stcubes.html':'smp','pq-samples.html':'smp','pq-load.html':'load','pq-trucks.html':'trucks','pq-sources.html':'store'};
+var RN={manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مشرف التوزيع',technician:'فني موقع',operator:'مشغل المحطة',sampler:'فني العينات',storekeeper:'أمين المخزن'};
 var PAGE=(location.pathname.split('/').pop()||'');
 function email(){try{return((JSON.parse(CCk.g('cc_fb_auth')||'{}')||{}).e||'').toLowerCase()}catch(e){return''}}
 function cached(em){try{var c=JSON.parse(CCk.g(KEY+em)||'null');return c&&c.v?c:null}catch(e){return null}}

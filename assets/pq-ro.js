@@ -59,13 +59,31 @@
     try { if (window.RP && RP.edit) return !!RP.edit({ role: rs[0], xroles: rs.slice(1) }) } catch (e) { }
     return rs.indexOf('quality') < 0;
   }
-  /* اطلاع فقط = صفحة من الخمسة + مفيش مفتاح تعديل */
+  /* صفحات تبقى عرض فقط لدور معيّن حتى لو مفتاح «تعديل الإنتاج والمخزن» مفتوح له.
+     أمين المخزن: الرصيد والتنبيهات عرض فقط — بيضيف ويعدل الوارد بس. */
+  var FORCE_RO = { 'balance.html': ['storekeeper'] };
+  function forceRO() {
+    var rs = roleList(); if (!rs.length) return false;
+    if (rs.indexOf('manager') >= 0 || rs.indexOf('quality') >= 0) return false;
+    var f = FORCE_RO[page()]; if (!f) return false;
+    return rs.some(function (r) { return f.indexOf(r) >= 0 });
+  }
+  /* أمين المخزن: يضيف ويعدل الوارد، والحذف ممنوع (زراير الحذف تختفي والكود يرفض) */
+  var NO_DEL = { 'inward.html': ['storekeeper'] };
+  function noDel() {
+    var rs = roleList(); if (!rs.length) return false;
+    if (rs.indexOf('manager') >= 0 || rs.indexOf('quality') >= 0) return false;
+    var f = NO_DEL[page()]; if (!f) return false;
+    return rs.some(function (r) { return f.indexOf(r) >= 0 });
+  }
+  /* اطلاع فقط = صفحة من الخمسة + مفيش مفتاح تعديل (أو دور مقفول على الصفحة دي) */
   function on() {
     if (!PAGES[page()]) return false;
-    return !canEdit();
+    return forceRO() || !canEdit();
   }
 
   var MSG = 'وضع الاطلاع فقط — مدير الجودة يشوف الإنتاج والمخزن من غير تعديل أي بيانات.';
+  var MSG_NODEL = 'الدور ده مايسمحش بالحذف — تقدر تضيف وتعدل سجلات الوارد، والحذف لمدير المحطة أو مدير الجودة.';
 
   function deny() {
     try {
@@ -73,7 +91,7 @@
       if (!b) {
         b = document.createElement('div');
         b.id = 'pq-ro-toast';
-        b.textContent = MSG;
+        b.textContent = noDel() ? MSG_NODEL : MSG;
         b.setAttribute('style', 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#7a2e28;color:#fff;' +
           'padding:10px 16px;border-radius:10px;font:700 13px Cairo,Tahoma,sans-serif;z-index:99999;box-shadow:0 8px 24px rgba(0,0,0,.25)');
         document.body.appendChild(b);
@@ -176,8 +194,43 @@
     } catch (e) { }
   }
 
+  /* منع الحذف بس: زراير الحذف والتصفير والاستيراد تختفي، والإضافة والتعديل شغالين */
+  var ND_HIDE = { 'inward.html': ['[data-del]', '[data-delf]', '#add-f', '#tb-reset', '#tb-imp', '#tb-file'] };
+  function sweepNoDel() {
+    if (!noDel()) return;
+    try { [].forEach.call(document.querySelectorAll((ND_HIDE[page()] || []).join(',')), hide) } catch (e) { }
+    try {
+      [].forEach.call(document.querySelectorAll('button, a.btn'), function (b) {
+        var t = (b.textContent || '').trim(); if (!t) return;
+        if (/حذف|تصفير|استيراد/.test(t)) hide(b);
+      });
+    } catch (e) { }
+  }
+  var ndT = null;
+  function startNoDel() {
+    sweepNoDel();
+    try { new MutationObserver(function () { clearTimeout(ndT); ndT = setTimeout(sweepNoDel, 80) }).observe(document.body, { childList: true, subtree: true }) } catch (e) { }
+    setTimeout(sweepNoDel, 300); setTimeout(sweepNoDel, 900); setTimeout(sweepNoDel, 1800); setTimeout(sweepNoDel, 3000);
+    setInterval(sweepNoDel, 800);
+    /* أي إضافة أو تعديل بيعيد رسم الجدول: نمسح الزراير الجديدة فورًا */
+    document.addEventListener('click', function () { setTimeout(sweepNoDel, 0); setTimeout(sweepNoDel, 120); }, true);
+  }
+  /* تبويبات الصفحة (الوارد/الرصيد/الهالك/التقارير): تختفي تبويبات الصفحات اللي مش مسموحة للدور */
+  function pruneTabs() {
+    var rs = roleList(); if (!rs.length) return;
+    var me = { role: rs[0], xroles: rs.slice(1) };
+    try {
+      [].forEach.call(document.querySelectorAll('.tabs a[href]'), function (a) {
+        var h = (a.getAttribute('href') || '').split('#')[0];
+        if (!h || h === page()) return;
+        try { if (window.RP && RP.allowed(me, h) === false) a.style.display = 'none' } catch (e) { }
+      });
+    } catch (e) { }
+  }
+
   function start() {
-    if (!on()) { unHide(); return }
+    pruneTabs();
+    if (!on()) { unHide(); if (noDel()) startNoDel(); return }
     document.documentElement.classList.add('pq-ro');
     css();
     sweep();
@@ -192,7 +245,7 @@
     window.addEventListener('hashchange', soon);
   }
 
-  window.PQRO = { on: on, deny: deny, sweep: sweep, msg: MSG, pages: PAGES, canEdit: canEdit };
+  window.PQRO = { on: on, deny: deny, sweep: sweep, msg: MSG, msgNoDel: MSG_NODEL, pages: PAGES, canEdit: canEdit, noDel: noDel, forceRO: forceRO };
 
   /* نقرا الصلاحيات المحفوظة مرة واحدة الأول (ممكن تكون اتغيرت من جهاز تاني)، وبعدها نبدأ */
   function boot(force) {

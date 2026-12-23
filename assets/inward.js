@@ -34,8 +34,8 @@ document.addEventListener('click',function(e){var t=e.target;
  if(t.id==='add-r'){if(!D.materials.length){$('nomat').style.display='block';return}var today=new Date();var d=today.getFullYear()+'-'+('0'+(today.getMonth()+1)).slice(-2)+'-'+('0'+today.getDate()).slice(-2);D.inward.push({id:uid(),date:d,mat:'',qty:'',veh:'',sup:'',bill:'',note:'',x:{}});save();$('f-m').value='';$('f-a').value='';$('f-b').value='';render();var s=$('rt').querySelector('[data-id="'+D.inward[D.inward.length-1].id+'"] select');if(s)s.focus()}
  else if(t.id==='add-f'){D.inFields.push({id:uid(),name:''});save();render();var i=$('rh').querySelector('input[data-fn]:last-of-type');var all=$('rh').querySelectorAll('input[data-fn]');if(all.length)all[all.length-1].focus()}
  else if(t.id==='f-x'){$('f-m').value='';$('f-a').value='';$('f-b').value='';render()}
- else if(t.dataset&&t.dataset.del){if(!confirm('حذف الشحنة؟'))return;D.inward=D.inward.filter(function(r){return r.id!==t.dataset.del});save();render()}
- else if(t.dataset&&t.dataset.delf){if(!confirm('حذف الحقل وقيمه من كل الشحنات؟'))return;D.inFields=D.inFields.filter(function(f){return f.id!==t.dataset.delf});D.inward.forEach(function(r){if(r.x)delete r.x[t.dataset.delf]});save();render()}});
+ else if(t.dataset&&t.dataset.del){if(window.PQRO&&PQRO.noDel&&PQRO.noDel()){PQRO.deny();return}if(!confirm('حذف الشحنة؟'))return;D.inward=D.inward.filter(function(r){return r.id!==t.dataset.del});save();render()}
+ else if(t.dataset&&t.dataset.delf){if(window.PQRO&&PQRO.noDel&&PQRO.noDel()){PQRO.deny();return}if(!confirm('حذف الحقل وقيمه من كل الشحنات؟'))return;D.inFields=D.inFields.filter(function(f){return f.id!==t.dataset.delf});D.inward.forEach(function(r){if(r.x)delete r.x[t.dataset.delf]});save();render()}});
 
 $('print').onclick=function(){var E=CCSt.esc,rows=filtered().slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'')}),hasDemo=rows.some(function(r){return r.demo});
  var fm=$('f-m').value,fa=$('f-a').value,fb=$('f-b').value;
@@ -49,5 +49,14 @@ $('print').onclick=function(){var E=CCSt.esc,rows=filtered().slice().sort(functi
   var per=22,chunks=[];for(var i=0;i<rows.length;i+=per)chunks.push(rows.slice(i,i+per));if(!chunks.length)chunks.push([]);
   var out=[];chunks.forEach(function(ch,i){var tb=R.table(head,ch.length?ch.map(line):[['-']]);out.push((i===0?first:'')+R.sec(i===0?3:1,i===0?'Incoming shipments':'Incoming shipments (continued)')+tb)});
   return out}})};
-CCSt.bar(D,'inward',render);
+/* سطر التوضيح تحت الجدول: بيتغيّر حسب الدور — أمين المخزن مالوش دعوة بصفحة الخلطات ولا الحقول الإضافية ولا الحذف */
+function myRole(){try{var em=(JSON.parse(CCk.g('cc_fb_auth')||'{}').e||'').toLowerCase();
+ var c=JSON.parse(CCk.g('cc-pq-cache:me:'+em)||'null');return (c&&c.v&&c.v.role)||''}catch(e){return''}}
+function note(){var el=document.getElementById('in-note');if(!el)return;
+ var r=myRole(),store=false;
+ try{store=!!(window.RP&&RP.storeOnly&&RP.storeOnly({role:r,xroles:[]}))}catch(e){store=(r==='storekeeper')}
+ if(store)el.textContent='كل شحنة داخلة تتسجل هنا: الخامة والكمية ورقم السيارة والمورد. الحفظ بيتم أول ما تكتب وبيتزامن مع باقي الأجهزة. تقدر تعدّل أي سجل، والحذف مش متاح لدورك — لو سجل اتكتب غلط عدّله، ولو لازم يتشال كلّم مدير المحطة.';
+ else el.textContent='الخامات من قائمة المحطة في صفحة «الخلطات والمعدلات». الحقول الإضافية تضيفها أنت وتظهر كأعمدة. الحفظ بيتم أول ما تكتب وبيتزامن مع باقي الأجهزة.'}
+CCSt.bar(D,'inward',render);note();
+setTimeout(note,1500);setTimeout(note,3500);
 render()})();

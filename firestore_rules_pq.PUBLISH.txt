@@ -40,6 +40,7 @@ service cloud.firestore {
     function stCanWrite(bucket) {
       return hasR('manager')
         || (hasR('operator') && (bucket.matches('(inward|deliveries|production|waste|adj)_.*') || bucket in ['over', 'inFields', 'dlFields', 'clientsraw']))
+        || (hasR('storekeeper') && bucket.matches('inward_.*'))
         || (hasR('technician') && bucket in ['cube', 'cubesraw']);
     }
     // plant quality helpers (call only after stMember(lab))
@@ -57,13 +58,13 @@ service cloud.firestore {
       allow list: if stSigned() && exists(stUser()) && resource.data.lab == get(stUser()).data.lab;
       allow create: if stSigned() && exists(stUser()) && isMQ()
         && request.resource.data.lab == get(stUser()).data.lab
-        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']
-        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']);
+        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler', 'storekeeper']
+        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler', 'storekeeper']);
       allow update: if stSigned() && exists(stUser()) && isMQ()
         && resource.data.lab == get(stUser()).data.lab
         && request.resource.data.lab == get(stUser()).data.lab
-        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']
-        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler']);
+        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler', 'storekeeper']
+        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler', 'storekeeper']);
       allow delete: if stSigned() && exists(stUser()) && hasR('manager') && resource.data.lab == get(stUser()).data.lab && email != stEmail();
     }
 
