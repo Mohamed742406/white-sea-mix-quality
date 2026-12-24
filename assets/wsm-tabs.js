@@ -5,7 +5,7 @@ var CFG={
  'pq-sites.html':[['سجل العملاء والمواقع'],['سجل العملاء ومتابعة الاختبارات','clients.html']],
  'pq-users.html':[['المستخدمون والصلاحيات'],['المزامنة والأدوار','sync.html']],
  'pq-samples.html':[['دورة العينات'],['مكعبات المحطة والتسليمات','stcubes.html']],
- 'pq-pour.html':[['تسجيل الصبة'],['ورقة متابعة الفني (اسطوانات)','tech.html']]};
+ 'pq-pour.html':[['تسجيل الصبة'],['ورقة متابعة الفني','tech.html']]};
 var PAGE=(location.pathname.split('/').pop()||'');
 if(/[?&]embed=1/.test(location.search)){
  var st=document.createElement('style');st.textContent='.tabs,#sd,.side,.mbar,.cc-navov,#ccLangBtn,#pq-lang{display:none!important}.wrap{display:block!important}body{margin:0}';
