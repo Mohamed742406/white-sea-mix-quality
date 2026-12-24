@@ -8,7 +8,7 @@ var q='';
 function hay(s){return [s.name,s.client,s.project,s.consultant,s.manager,s.phone,s.address].join(' ').toLowerCase()}
 function match(s){return !q||hay(s).indexOf(q)>=0}
 function rowsHTML(){var mgr=PQ.can('manageSites')===1,list=sites.filter(match);
- if(!list.length)return '<tr><td colspan="9" class="pq-mut">'+(sites.length?'لا نتائج للبحث.':'لا عملاء بعد. اضغط «+ إضافة عميل / موقع».')+'</td></tr>';
+ if(!list.length)return '<tr><td colspan="10" class="pq-mut">'+(sites.length?'لا نتائج للبحث.':'لا عملاء بعد. اضغط «+ إضافة عميل / موقع».')+'</td></tr>';
  return list.map(function(s){
   var tel=s.phone?('<a href="tel:'+esc(String(s.phone).replace(/[^0-9+]/g,''))+'" dir="ltr" style="color:inherit">'+esc(s.phone)+'</a>'):'—';
   return '<tr><td data-h="العميل"><b>'+esc(s.client||s.name)+'</b>'+(s.client&&s.name!==s.client?'<div class="pq-mut" style="font-size:11px">الموقع: '+esc(s.name)+'</div>':'')+'</td>'
@@ -18,6 +18,7 @@ function rowsHTML(){var mgr=PQ.can('manageSites')===1,list=sites.filter(match);
   +'<td data-h="رقم التليفون">'+tel+'</td>'
   +'<td data-h="عنوان المشروع">'+esc(s.address||'—')+'</td>'
   +'<td data-h="بادئة الترقيم">'+esc(s.prefix||'P')+'</td>'
+  +'<td data-h="الرحلة / الصب (د)">'+((+s.travelMin>0)?+s.travelMin:25)+' / '+((+s.pourMin>0)?+s.pourMin:30)+'</td>'
   +'<td data-h="الحالة">'+(s.active===false?'<span class="pq-chip r">موقوف</span>':'<span class="pq-chip g">نشط</span>')+'</td>'
   +'<td data-h="" style="white-space:nowrap">'+acts(s)+'</td></tr>'}).join('')}
 function acts(s){var isMgr=me&&me.role==='manager',isQ=me&&(me.role==='quality'||(me.xroles||[]).indexOf('quality')>=0),b='';
@@ -88,7 +89,7 @@ function draw(){var mgr=PQ.can('manageSites')===1;
  var h='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">سجل العملاء والمواقع</h2>'+(mgr?'<button class="pq-btn or" id="pq-add">+ إضافة عميل / موقع</button>':'<span class="pq-chip n">اطلاع</span>')+'</div>';
  h+='<div class="pq-f" style="margin-top:10px"><input id="pq-q" placeholder="بحث بالعميل أو المشروع أو الاستشاري أو المسؤول أو التليفون أو العنوان" value="'+esc(q)+'"></div>';
  h+='<div class="pq-mut" style="margin:8px 0"><span id="pq-cnt"></span> · السجل متزامن مع باقي النظام، واختيار العميل في الصبة المخططة يملّي المشروع والاستشاري والتليفون تلقائيا.</div>';
- h+='<div class="pq-tw"><table class="pq-tbl resp"><thead><tr><th>العميل</th><th>المشروع</th><th>الاستشاري</th><th>مدير المشروع / المسؤول</th><th>رقم التليفون</th><th>عنوان المشروع</th><th>بادئة الترقيم</th><th>الحالة</th><th></th></tr></thead><tbody id="pq-rows"></tbody></table></div>';
+ h+='<div class="pq-tw"><table class="pq-tbl resp"><thead><tr><th>العميل</th><th>المشروع</th><th>الاستشاري</th><th>مدير المشروع / المسؤول</th><th>رقم التليفون</th><th>عنوان المشروع</th><th>بادئة الترقيم</th><th>الرحلة / الصب (د)</th><th>الحالة</th><th></th></tr></thead><tbody id="pq-rows"></tbody></table></div>';
  h+='<div class="pq-note" style="margin-top:8px">بادئة الترقيم تُحدَّد لكل موقع (مثلا PL لبرج اللوتس) وتظهر في أرقام الصبات وأكواد المكعبات تلقائيا.</div></div>';
  h+='<div class="pq-card"><h2>إعدادات القبول والمعالجة</h2><div id="pq-set"></div></div>';
  root.innerHTML=h;
@@ -107,13 +108,16 @@ function form(s){var isNew=!s;s=s||{};var mgr=PQ.can('manageSites')===1;if(!mgr)
  +'<div class="pq-f"><label>عنوان المشروع</label><input id="sf-ad" value="'+esc(s.address||'')+'"></div>'
  +'<div class="pq-f"><label>اسم الموقع (في جدول التوزيع)</label><input id="sf-nm" value="'+esc(s.name||'')+'" placeholder="افتراضي: اسم العميل"></div>'
  +'<div class="pq-f"><label>بادئة ترقيم الصبات</label><input id="sf-px" value="'+esc(s.prefix||'P')+'" style="width:80px"></div>'
+ +'<div class="pq-f"><label>زمن الرحلة المتوقع (دقيقة)</label><input id="sf-tr" type="number" min="1" value="'+esc((+s.travelMin>0)?s.travelMin:25)+'"></div>'
+ +'<div class="pq-f"><label>زمن الصب المتوقع (دقيقة)</label><input id="sf-pm" type="number" min="1" value="'+esc((+s.pourMin>0)?s.pourMin:30)+'"></div>'
  +'<div class="pq-f"><label>الحالة</label><select id="sf-ac"><option value="1"'+(s.active!==false?' selected':'')+'>نشط</option><option value="0"'+(s.active===false?' selected':'')+'>موقوف</option></select></div></div>'
+ +'<div class="pq-mut" style="margin-top:8px;font-size:12px">زمن الرحلة وزمن الصب بيتحسب منهم «متأخرة» و«راجعة» على لوحة متابعة الخلاطات (الافتراضي ٢٥ و٣٠ دقيقة).</div>'
  +'<div style="display:flex;gap:8px;margin-top:10px"><button class="pq-btn gr sm" id="sf-ok">حفظ</button><button class="pq-btn ghost sm" id="sf-no">إلغاء</button></div>';
  root.insertBefore(w,root.firstChild);w.querySelector('#sf-no').onclick=function(){w.remove()};
  w.querySelector('#sf-ok').onclick=function(){var cl=w.querySelector('#sf-cl').value.trim(),nm=w.querySelector('#sf-nm').value.trim();
   if(!cl&&!nm)return alert('اسم العميل مطلوب.');
   if(!nm)nm=cl;
-  var rec={name:nm,client:cl||nm,project:w.querySelector('#sf-pr').value.trim(),consultant:w.querySelector('#sf-co').value.trim(),manager:w.querySelector('#sf-mg').value.trim(),phone:w.querySelector('#sf-ph').value.trim(),address:w.querySelector('#sf-ad').value.trim(),prefix:w.querySelector('#sf-px').value.trim()||'P',active:w.querySelector('#sf-ac').value==='1'};
+  var rec={name:nm,client:cl||nm,project:w.querySelector('#sf-pr').value.trim(),consultant:w.querySelector('#sf-co').value.trim(),manager:w.querySelector('#sf-mg').value.trim(),phone:w.querySelector('#sf-ph').value.trim(),address:w.querySelector('#sf-ad').value.trim(),prefix:w.querySelector('#sf-px').value.trim()||'P',travelMin:+w.querySelector('#sf-tr').value||25,pourMin:+w.querySelector('#sf-pm').value||30,active:w.querySelector('#sf-ac').value==='1'};
   (isNew?PQ.createDoc(PQ.labPath()+'/pq_sites',null,rec):PQ.patchDoc(s._path,rec)).then(function(){return PQ.audit(isNew?'site-add':'site-edit',nm,(isNew?'إضافة موقع ':'تعديل موقع ')+nm)}).then(function(){w.remove();load().then(draw)})}}
 function drawSettings(){PQ.settings().then(function(st){var box=document.getElementById('pq-set');if(!box)return;var canE=PQ.can('acceptLimits')===1;
  box.innerHTML='<div class="pq-grid c3"><div class="pq-f"><label>أعمار الكسر (يوم، مفصولة بفواصل)</label><input id="st-ages" value="'+esc((st.ages||[3,7,28]).join(', '))+'" '+(canE?'':'disabled')+'></div>'
