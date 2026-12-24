@@ -9,11 +9,16 @@ function jget(k,d){try{var v=JSON.parse(ls(k)||'null');return v==null?d:v}catch(
 function jset(k,v){CCk.s(k,JSON.stringify(v))}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function email(){return ((jget('cc_fb_auth',{})||{}).e||'').toLowerCase()}
+/* كل نداء بيتوقف لو النت علّق: من غير المهلة دي الصفحة كانت تفضل فاضية (القايمة الجانبية بترسم قبل رد الخادم) */
+var NET_MS=20000;
+function timedFetch(u,opt,ms){opt=opt||{};var ctl=(typeof AbortController!=='undefined')?new AbortController():null,to=null;
+ if(ctl){opt.signal=ctl.signal;to=setTimeout(function(){try{ctl.abort()}catch(e){}},ms||NET_MS)}
+ return fetch(u,opt).then(function(r){if(to)clearTimeout(to);return r},function(e){if(to)clearTimeout(to);throw (e&&e.name==='AbortError')?new Error('network timeout'):e})}
 function api(method,path,query,body){var C=CCVer.cfg();return CCVer.getToken().then(function(t){var u=C.fs+'/v1/projects/'+C.projectId+'/databases/(default)/documents'+path+(query?'?'+query:'');
- return fetch(u,{method:method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})})})}
+ return timedFetch(u,{method:method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})})})}
 /* anonymous GET for consultant links (no auth header) */
 function apiAnon(path,query){var C=CCVer.cfg();var u=C.fs+'/v1/projects/'+C.projectId+'/databases/(default)/documents'+path+(query?'?'+query:'');
- return fetch(u).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})})}
+ return timedFetch(u,{}).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})})}
 /* ---- Firestore value encode/decode ---- */
 function enc(v){if(v===null||v===undefined)return{nullValue:null};
  if(typeof v==='boolean')return{booleanValue:v};
