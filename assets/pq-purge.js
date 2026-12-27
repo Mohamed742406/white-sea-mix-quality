@@ -87,6 +87,16 @@ var BUCKET_DEL=[
 ];
 function bucketKind(name){for(var i=0;i<BUCKET_DEL.length;i++)if(BUCKET_DEL[i].re.test(name))return BUCKET_DEL[i].why;return ''}
 function countBucketItems(items){var live=0,dead=0;Object.keys(items||{}).forEach(function(k){if(items[k]&&items[k].d)dead++;else live++});return{live:live,dead:dead}}
+/* ---------- notifications (in-app inboxes) ---------- */
+function notifyUsers(){
+ return PQ.query('station_users',[{f:'lab',v:PQ.lab()}],null,200).catch(function(){return[]}).then(function(us){
+  var out=(us||[]).map(function(u){return u._id}).filter(Boolean);
+  if(PQ.email()&&out.indexOf(PQ.email())<0)out.push(PQ.email());
+  return out})}
+function notifyItems(em){return listAll(LP()+'/pq_notify/'+encodeURIComponent(em)+'/items').catch(function(){return[]})}
+async function notifyAll(){var out=[],ems=await notifyUsers();
+ for(var i=0;i<ems.length;i++){var items=await notifyItems(ems[i]);if(items.length)out.push({email:ems[i],items:items.map(function(x){return{id:x._id,data:strip(x)}})})}
+ return out}
 /* ---------- counts ---------- */
 async function counts(onStep){
  var out={pours:0,trucks:0,sets:0,cubes:0,photos:0,sites:0,sched:0,sources:0,mtests:0,complaints:0,f18:0,recipients:0,shares:0,users:0,buckets:{}};
@@ -98,6 +108,7 @@ async function counts(onStep){
  out.shares=(shares||[]).filter(function(s){return s.lab===PQ.lab()&&s.active!==false}).length;
  var us=await PQ.query('station_users',[{f:'lab',v:PQ.lab()}],null,200).catch(function(){return[]});
  out.users=(us||[]).length;
+ var nf=await notifyAll();out.notify=nf.reduce(function(n,x){return n+x.items.length},0);out.notifyInboxes=nf.length;
  var bl=bucketList(await meta());
  step('المخازن');
  var bi=await Promise.all(bl.map(function(b){return bucketItems(b.name).then(function(it){return{name:b.name,rev:b.rev,items:it}},function(){return{name:b.name,rev:b.rev,items:{}}})}));
@@ -160,6 +171,8 @@ async function backupAll(onStep){
  obj.cols.pq_shares=(ss||[]).filter(function(s){return s.lab===PQ.lab()}).map(function(s){return{id:s._id,data:strip(s)}});
  var us=await PQ.query('station_users',[{f:'lab',v:PQ.lab()}],null,200).catch(function(){return[]});
  obj.users=(us||[]).map(function(u){return{id:u._id,data:strip(u)}});
+ obj.notify=await notifyAll();
+ step('الإشعارات');
  var pours=await listAll(LP()+'/pq_pours');
  obj.cols.pq_pours=[];
  for(var k=0;k<pours.length;k++){var bn=await pourBundle(pours[k]._id);
@@ -176,7 +189,7 @@ async function backupAll(onStep){
   photos:obj.cols.pq_pours.reduce(function(n,p){return n+p.photos.length},0),
   sites:(obj.cols.pq_sites||[]).length,sched:(obj.cols.pq_sched||[]).length,sources:(obj.cols.pq_sources||[]).length,
   mtests:(obj.cols.pq_mtests||[]).length,complaints:(obj.cols.pq_complaints||[]).length,f18:(obj.cols.pq_f18||[]).length,
-  users:obj.users.length,buckets:Object.keys(obj.buckets).length,
+  users:obj.users.length,notify:(obj.notify||[]).reduce(function(n,x){return n+x.items.length},0),buckets:Object.keys(obj.buckets).length,
   bucketLive:Object.keys(obj.buckets).reduce(function(n,k){return n+countBucketItems(obj.buckets[k].items).live},0)};
  obj.fingerprint=await fingerprint();
  return obj}
@@ -275,6 +288,16 @@ async function wipe(scope,onStep){
  mt.forEach(function(d){flat.push(LP()+'/pq_mtests/'+d._id)});
  res.cols={sched:sched.length,complaints:compl.length,f18:f18.length,mtests:mt.length};
  await delPaths(flat);
+ /* 2b) الإشعارات المسجلة في صناديق المستخدمين (تحتاج قاعدة الحذف الجديدة لمدير المحطة) */
+ step('حذف الإشعارات');
+ res.notify=0;res.notifyBlocked=false;
+ var ems=await notifyUsers();
+ for(var ni=0;ni<ems.length;ni++){var em=ems[ni],its=await notifyItems(em);
+  if(!its.length)continue;
+  /* document names in :commit are resource names, not URLs — the email must stay unencoded there */
+  var npaths=its.map(function(x){return LP()+'/pq_notify/'+em+'/items/'+x._id});
+  try{await delPaths(npaths);res.notify+=its.length}
+  catch(e){res.notifyBlocked=true;break}}
  /* 3) buckets → tombstones + a new rev (the rules forbid deleting bucket documents) */
  var kill=bl.filter(function(b){return bucketKind(b.name)});
  if(scope.mixes)kill=kill.concat(bl.filter(function(b){return b.name==='grades'||b.name==='admLock'}));
@@ -308,7 +331,7 @@ async function wipe(scope,onStep){
  /* 7) the log entry: who, when, how many */
  step('تسجيل العملية في سجل التعديلات');
  var lbl='مسح بيانات التشغيل: '+res.pours+' صبة · '+res.trucks+' عربية · '+res.sets+' عينة · '+res.cubes+' مكعب · '
-  +(res.cols.complaints||0)+' بلاغ · '+(res.cols.mtests||0)+' اختبار مواد · '+(res.cols.f18||0)+' خلطة تجريبية'
+  +(res.cols.complaints||0)+' بلاغ · '+(res.cols.mtests||0)+' اختبار مواد · '+(res.cols.f18||0)+' خلطة تجريبية'+(res.notify?' · '+res.notify+' إشعار':'')
   +(scope.mixes?' · الخلطات ('+res.mixes+')':'')+(scope.clients?' · العملاء والمواقع ('+res.clients+')':'')
   +(scope.counters===false?'':' · تصفير الترقيم');
  if(scope.backupName){lbl+=' · النسخة الاحتياطية: '+scope.backupName;res.backup=scope.backupName}
@@ -383,13 +406,20 @@ async function restore(obj,opts,onStep){
   await putDoc('/pq_shares/'+ss[s].id,{active:true,lab:ss[s].data.lab,at:ss[s].data.at,by:ss[s].data.by,
    items:ss[s].data.items||['pours','results'],site:ss[s].data.site,pourId:ss[s].data.pourId,
    pourIds:ss[s].data.pourIds,snap:ss[s].data.snap})}
+ step('إعادة الإشعارات');
+ var nf=obj.notify||[];
+ for(var q=0;q<nf.length;q++){var em=nf[q].email,its2=nf[q].items||[];
+  for(var z=0;z<its2.length;z++){var d0=its2[z].data||{};
+   try{await putDoc(LP()+'/pq_notify/'+encodeURIComponent(em)+'/items/'+its2[z].id,
+     {at:d0.at,kind:d0.kind,text:d0.text,read:d0.read===true,by:PQ.email(),origBy:d0.by||'',data:d0.data});
+    res.notify=(res.notify||0)+1}catch(e){res.notifySkipped=(res.notifySkipped||0)+1}}}
  if(opts.users&&(obj.users||[]).length){
   step('إضافة المستخدمين الناقصين');
   for(var u=0;u<obj.users.length;u++){var uu=obj.users[u];
    var d=await getDoc('/station_users/'+uu.id).catch(function(){return null});
    if(!d){res.users++;await putDoc('/station_users/'+uu.id,uu.data)}}}
  step('تسجيل الاسترجاع');
- var lbl='استرجاع نسخة احتياطية ('+((obj.at&&new Date(obj.at).toLocaleString('en-GB'))||'')+'): '+res.pours+' صبة · '+res.trucks+' عربية · '+res.sets+' عينة · '+res.cubes+' مكعب';
+ var lbl='استرجاع نسخة احتياطية ('+((obj.at&&new Date(obj.at).toLocaleString('en-GB'))||'')+'): '+res.pours+' صبة · '+res.trucks+' عربية · '+res.sets+' عينة · '+res.cubes+' مكعب'+((res.notify)?' · '+res.notify+' إشعار':'');
  await audit('restore','restore',lbl,res);
  return res}
 /* ---------- local device cleanup ---------- */

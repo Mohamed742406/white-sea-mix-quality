@@ -204,7 +204,10 @@ service cloud.firestore {
       allow update: if stSigned() && ((stEmail() == email
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']))
         || (stMember(lab) && resource.data.by == stEmail() && request.resource.data.by == stEmail()));
-      allow delete: if false;
+      // مدير المحطة يقدر يمسح إشعارات أي مستخدم داخل محطته (لازم لمسح بيانات التشغيل من صفحة «مسح البيانات»)
+      allow delete: if stMember(lab) && hasR('manager')
+        && exists(/databases/$(database)/documents/station_users/$(email))
+        && get(/databases/$(database)/documents/station_users/$(email)).data.lab == lab;
     }
 
     match /station_labs/{lab}/pq_audit/{id} {

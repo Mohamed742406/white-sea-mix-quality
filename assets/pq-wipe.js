@@ -28,7 +28,7 @@ function countsHtml(c){
  var rows=[['الصبات',c.pours,'pours'],['العربيات (الخلاطات)',c.trucks,'trucks'],['مجموعات العينات',c.sets,'sets'],
   ['المكعبات ونتائجها',c.cubes,'cubes'],['صور الصب',c.photos,'photos'],['بلاغات المواقع',c.complaints,'complaints'],
   ['اختبارات المواد',c.mtests,'mtests'],['خلطات تجريبية (F18)',c.f18,'f18'],['أيام جدول التوزيع',c.sched,'sched'],
-  ['حركات المخزون والإنتاج والهالك',ob.op,'stock']];
+  ['حركات المخزون والإنتاج والهالك',ob.op,'stock'],['الإشعارات المسجلة',c.notify||0,'notify']];
  var keepRows=[['المستخدمون والأدوار',c.users],['العملاء والمواقع',c.sites],['مصادر الخامات',c.sources],
   ['الخلطات المسجلة والخامات وأسعارها',ob.keep],['إعدادات المحطة والصلاحيات',1],['سجل التعديلات',1]];
  return '<div class="pq-grid c2" style="gap:10px"><div><div class="pq-mut" style="font-weight:800;margin-bottom:4px">بيانات التشغيل الموجودة الآن</div>'
@@ -147,9 +147,10 @@ function drawResult(){
   +'<div class="pq-grid c4" style="margin-top:6px">'+[['صبات',r.pours],['عربيات',r.trucks],['عينات',r.sets],['مكعبات',r.cubes]].map(function(x){
    return '<div class="pq-card" style="padding:10px"><div class="pq-mut" style="font-size:12px">'+x[0]+'</div><div style="font-size:22px;font-weight:800">'+n0(x[1])+'</div></div>'}).join('')+'</div>'
   +'<div style="margin-top:8px;font-size:13px">'+chip(n0(r.cols.complaints||0)+' بلاغ','n')+' '+chip(n0(r.cols.mtests||0)+' اختبار مواد','n')+' '+chip(n0(r.cols.sched||0)+' يوم جدول','n')+' '
-  +(r.shares?chip(n0(r.shares)+' رابط استشاري ملغي','y'):'')+(r.mixes?chip(n0(r.mixes)+' خلطة','y'):'')+(r.clients?chip(n0(r.clients)+' عميل/موقع','y'):'')+'</div>'
+  +(r.notify?chip(n0(r.notify)+' إشعار','n'):'')+(r.shares?chip(n0(r.shares)+' رابط استشاري ملغي','y'):'')+(r.mixes?chip(n0(r.mixes)+' خلطة','y'):'')+(r.clients?chip(n0(r.clients)+' عميل/موقع','y'):'')+'</div>'
+  +(r.notifyBlocked?'<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b;font-size:12.5px;margin-top:8px">الإشعارات المسجلة مااتمسحتش: قواعد فايربيز لسه مااتنشرتش بالقاعدة الجديدة اللي بتسمح لمدير المحطة بمسح الإشعارات. البيانات التانية كلها اتمسحت عادي. راجع القاعدة، وبعد نشرها امسح الإشعارات من نفس الصفحة.</div>':'')
   +'<div class="pq-mut" style="font-size:12.5px;margin-top:8px">اللي فضل: المستخدمين والأدوار، العملاء والمواقع'+(r.clients?' (اتمسحوا باختيارك)':'')+'، الخلطات'+(r.mixes?' (اتمسحت باختيارك)':'')+'، إعدادات المحطة واللوجو، وسجل التعديلات. '
-  +'الإشعارات القديمة بتفضل في الصناديق (قواعد قاعدة البيانات مش بتسمح بمسحها) وروابط الاستشاري اتلغت.</div>'
+  +'الإشعارات المسجلة اتمسحت كمان، وروابط الاستشاري اتلغت.</div>'
   +'<div style="margin-top:10px"><button class="pq-btn gr" id="wp-reload">تحديث الصفحة لبدء العمل</button></div></div>';
  var b=el('wp-reload');if(b)b.onclick=function(){location.reload()}}
 
@@ -169,7 +170,7 @@ async function doRestore(obj){
   S.restoreRes=res;
   if(box)box.innerHTML='<div class="pq-card" style="border:2px solid #16a34a;background:#f0fdf4"><b style="color:#166534">تم الاسترجاع وسُجّل في سجل التعديلات</b>'
    +'<div style="margin-top:6px;font-size:13px">'+n0(res.pours)+' صبة · '+n0(res.trucks)+' عربية · '+n0(res.sets)+' عينة · '+n0(res.cubes)+' مكعب · '+n0(res.buckets)+' سجل مخزن'
-   +(res.users?' · '+n0(res.users)+' مستخدم':'')+'</div>'
+   +(res.users?' · '+n0(res.users)+' مستخدم':'')+((res.notify)?' · '+n0(res.notify)+' إشعار':'')+'</div>'
    +(res.skipped.length?'<div class="pq-mut" style="font-size:12px;margin-top:6px">اتخطى: '+res.skipped.map(function(s){return s==='pq_audit'?'سجل التعديلات (قواعد قاعدة البيانات بتمنع كتابة سجل باسم حد تاني)':'طلبات الانضمام'}).join('، ')+'</div>':'')
    +'<div style="margin-top:10px"><button class="pq-btn gr" id="wp-rreload">تحديث الصفحة</button></div></div>';
   var b=el('wp-rreload');if(b)b.onclick=function(){location.reload()};
@@ -189,7 +190,7 @@ function drawLog(){
 function draw(){
  root.innerHTML=
   '<div class="pq-card" style="border:2px solid var(--pq-navy)"><h2 style="margin:0">مسح البيانات والبدء من جديد</h2>'
-  +'<div class="pq-mut" style="margin-top:6px">الصفحة دي بتخلي المحطة تبدأ تشغيل فعلي نضيف: كل بيانات التشغيل التجريبية تتحذف مرة واحدة، واللي بيفضل هو اللي محتاجه الشغل اليومي (المستخدمين والأدوار، العملاء والمواقع، الخلطات، إعدادات المحطة واللوجو).</div>'
+  +'<div class="pq-mut" style="margin-top:6px">الصفحة دي بتخلي المحطة تبدأ تشغيل فعلي نضيف: كل بيانات التشغيل التجريبية تتحذف مرة واحدة، واللي بيفضل هو اللي محتاجه الشغل اليومي (المستخدمين والأدوار، العملاء والمواقع، الخلطات، إعدادات المحطة واللوجو، وسجل التعديلات).</div>'
   +'<div class="pq-note" style="background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:12.5px;margin-top:10px">الترتيب إجباري: <b>نسخة احتياطية كاملة</b> تتحفظ على جهازك الأول، وبعدها تحقق إنها مطابقة، وبعدها تأكيد بالكتابة. مفيش حذف على السيرفر قبل كده.</div></div>'
   +'<div class="pq-card"><h3 style="margin:0 0 8px">الوضع الحالي</h3><div id="wp-counts"></div><div id="wp-cstep" class="pq-mut" style="font-size:12px"></div></div>'
   +'<div class="pq-card"><h3 style="margin:0 0 4px">١) النسخة الاحتياطية (إجبارية)</h3><div class="pq-mut" style="font-size:12.5px;margin-bottom:8px">ملف JSON واحد فيه كل حاجة على السيرفر + نسخة من بيانات هذا الجهاز. الملف بيتحفظ على جهازك، ونسخة منه بتتحفظ جوه المتصفح كضمان إضافي.</div><div id="wp-step1"></div></div>'
