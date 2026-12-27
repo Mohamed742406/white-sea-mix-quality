@@ -318,7 +318,7 @@ function style(){
 PQui.boot('لوحة متابعة خلاطات الخرسانة',function(m){
  me=m;style();
  function ready(){load().then(function(){draw();PQ.poll(function(){return load().then(draw)},15000,false)},function(e){
-  root.innerHTML='<div class="pq-card"><h2>تعذّر تحميل لوحة الخلاطات</h2><p>'+esc(e&&e.message||e)+'</p><button class="pq-btn" type="button" id="tk-retry">إعادة المحاولة</button></div>';
+  root.innerHTML='<div class="pq-card"><h2>تعذّر تحميل لوحة الخلاطات</h2><p>'+esc(PQ.friendly(e))+'</p><button class="pq-btn" type="button" id="tk-retry">إعادة المحاولة</button></div>';
   var b=root.querySelector('#tk-retry');if(b)b.onclick=function(){location.reload()}})}
  PQ.settings().then(function(s){
   if(s){

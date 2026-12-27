@@ -22,6 +22,6 @@ PQui.boot('التنبيهات',function(me){
   return href?'<a href="'+href+'" style="display:block;text-decoration:none;color:inherit;'+box+'">'+body+'<span class="pq-chip b" style="margin-top:5px">افتح الصبة ←</span></a>':'<div style="'+box+'">'+body+'</div>'}).join('')||'<p class="pq-mut">لا إشعارات.</p>')+'</div>';
   root.innerHTML=h;
   items.filter(function(x){return!x.read}).slice(0,30).forEach(function(x){PQ.patchDoc(x._path,{read:true}).catch(function(){})});
- }).catch(function(e){root.innerHTML='<div class="pq-note red">'+esc(e.message||e)+'</div>'});
+ }).catch(function(e){root.innerHTML='<div class="pq-note red">'+esc(PQ.friendly(e))+'</div>'});
 });
 })();

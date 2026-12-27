@@ -42,7 +42,7 @@ function wire(){var q=function(s){return root.querySelector(s)};
   if(!ps.length){sel.innerHTML='<option value="">مفيش صبات مسجلة باسمك</option>';return}
   sel.innerHTML=ps.slice(0,60).map(function(p){return '<option value="'+esc(p._id)+'">'+esc(p.disp||'')+' — '+esc(p.site||'')+' — '+esc(p.date||'')+(p.code?' · '+esc(p.code):'')+' · '+(p.truckCount||0)+' خلاطة</option>'}).join('');
   sel.onchange();
- })}).catch(function(e){if(sel)sel.innerHTML='<option value="">تعذر تحميل الصبات: '+esc(e&&e.message||e)+'</option>'})}
+ })}).catch(function(e){if(sel)sel.innerHTML='<option value="">تعذر تحميل الصبات: '+esc(PQ.friendly(e))+'</option>'})}
 draw();
 draw();
 /* ---- report (Arabic, shared template, 4 styles) ---- */

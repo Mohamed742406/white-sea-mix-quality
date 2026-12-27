@@ -54,6 +54,6 @@ PQui.boot('لوحة مدير الجودة - كل المواقع',function(me){
   h+='</tbody></table></div></div>';
   h+='<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="pq-btn" href="pq-samples.html">دورة العينات</a><a class="pq-btn" href="pq-break.html">نتائج الكسر</a><a class="pq-btn" href="pq-sched.html">الجدولة اليومية</a><a class="pq-btn" href="pq-live.html">مواقع الصب المتاحة</a></div>';
   root.innerHTML=h;
- }).catch(function(e){root.innerHTML='<div class="pq-note red">'+esc(e.message||e)+'</div>'});
+ }).catch(function(e){root.innerHTML='<div class="pq-note red">'+esc(PQ.friendly(e))+'</div>'});
 });
 })();

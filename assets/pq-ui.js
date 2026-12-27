@@ -150,6 +150,6 @@ function boot(title,fn){document.title=title+' - '+(window.PQ_BRAND||'');if(wind
   else if(e&&e.unverified)gate('البريد الإلكتروني <b>'+PQ.esc(PQ.email())+'</b> لم يتأكد بعد. افتح رسالة التأكيد التي وصلتك واضغط على الرابط، وبعدها سجل خروج وادخل مرة أخرى.<br><br><button class="pq-btn" onclick="CCVer.sendVerify().then(function(){alert(\'أُرسلت رسالة تأكيد جديدة\')},function(x){alert(x.message)})">أعد إرسال رسالة التأكيد</button> <button class="pq-btn" onclick="location.reload()">تحققت من البريد — تحديث</button> <button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');
   else if(e&&/not signed in|session expired/.test(String(e.message||e))&&!sessionStorage.getItem('pq-relog')){sessionStorage.setItem('pq-relog','1');try{CCVer.signOut()}catch(x){}location.reload()}
   else if(isQuota(e))gate(quotaText()+'<br><br><button class="pq-btn" onclick="location.reload()">إعادة المحاولة</button>')
-  else gate('مشكلة في الاتصال: '+PQ.esc(e&&e.message||e)+'<br><br><button class="pq-btn" onclick="location.reload()">إعادة المحاولة</button>')})}
+  else gate('مشكلة في الاتصال: '+PQ.esc(PQ.friendly(e))+'<br><br><button class="pq-btn" onclick="location.reload()">إعادة المحاولة</button>')})}
 window.PQui={boot:boot,head:head,esc:PQ.esc,notifHref:notifHref,notifRow:notifRow};
 })();

@@ -22,6 +22,19 @@ function api(method,path,query,body){var C=CCVer.cfg();return CCVer.getToken().t
 /* anonymous GET for consultant links (no auth header) */
 function apiAnon(path,query){var C=CCVer.cfg();var u=C.fs+'/v1/projects/'+C.projectId+'/databases/(default)/documents'+path+(query?'?'+query:'');
  return timedFetch(u,{}).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})})}
+/* ---- رسائل الأخطاء ----
+   أي قراءة أو كتابة بترجع 429 معناها حصة فايربيز المجانية خلصت، مش إن النت ضعيف ومش خطأ في التطبيق.
+   بدل ما الكارت يعرض كود خام زي «list 429»، بنطلع نص واحد مفهوم في كل الشاشات. */
+var QUOTA_TEXT='السيرفر مشغول — حصة فايربيز المجانية لليوم خلصت. البيانات زي ما هي، والخدمة بترجع لوحدها بعد تجديد الحصة (حوالي ١١ الصبح بتوقيت السعودية). مش محتاج تعمل أي حاجة.';
+function quotaTxt(){return QUOTA_TEXT}
+function isQuotaStatus(st){return st===429}
+function errTxt(what,status,j){if(isQuotaStatus(status))return QUOTA_TEXT;
+ return what+' '+status+(j?': '+JSON.stringify(j).slice(0,200):'')}
+/* أي نص خطأ قديم (list 429 / http 429 / RESOURCE_EXHAUSTED) بيتحول لنص مفهوم قبل ما يظهر */
+function friendly(e){
+ var m=String((e&&e.message)||e||'');
+ if(/\b429\b|RESOURCE_EXHAUSTED|quota exceeded/i.test(m))return QUOTA_TEXT;
+ return m}
 /* ---- Firestore value encode/decode ---- */
 function enc(v){if(v===null||v===undefined)return{nullValue:null};
  if(typeof v==='boolean')return{booleanValue:v};
@@ -55,7 +68,7 @@ function whoAmI(force){var e=email();if(!e)return Promise.reject(new Error('not-
  return api('GET','/station_users/'+encodeURIComponent(e)).then(function(r){
   if(r.status===404){var err=new Error('no-role');err.noRole=true;throw err}
   if(r.status===403){var er2=new Error('email-not-verified');er2.unverified=true;throw er2}
-  if(r.status!==200)throw new Error('http '+r.status);
+  if(r.status!==200)throw new Error(errTxt('http',r.status));
   var m=decDoc(r.j);m.email=e;ME={me:m,t:Date.now(),e:e};cacheSet('me:'+e,m);return m},function(err){
    var c=cacheGet('me:'+e);if(c&&netErr(err)){ME={me:c,t:Date.now(),e:e};return c}throw err})}
 function setEarly(){var e=email();if(!e||ME)return false;var c=cacheGet('me:'+e);if(!c)return false;c.email=e;ME={me:c,t:0,e:e};return true}
@@ -103,30 +116,30 @@ function roBlock(){return roOn()}
 /* إضافة صبة مسموحة بس لو مفتاح «تعديل الإنتاج والمخزن» مفتوح للدور (الافتراضي: مدير المحطة والمشغل والفني ومشرف التوزيع) */
 function canCreatePour(){try{if(window.RP&&RP.edit)return !!RP.edit(ME&&ME.me)}catch(e){}return !roOn()}
 /* ---- doc helpers ---- */
-function getDoc(path){return api('GET',path).then(function(r){if(r.status===404)return null;if(r.status!==200)throw new Error('get '+r.status);var d=decDoc(r.j);cacheSet(path,d);return d},function(e){var c=cacheGet(path);if(c&&netErr(e))return c;throw e})}
+function getDoc(path){return api('GET',path).then(function(r){if(r.status===404)return null;if(r.status!==200)throw new Error(errTxt('get',r.status));var d=decDoc(r.j);cacheSet(path,d);return d},function(e){var c=cacheGet(path);if(c&&netErr(e))return c;throw e})}
 function createDoc(coll,id,fields){if(roBlock())return Promise.reject(roErr());
- if(/\/pq_pours$/.test(String(coll||''))&&!canCreatePour())return Promise.reject(roErr());var q=id?'?documentId='+encodeURIComponent(id):'';return enqueueOrApi('POST',coll+q,null,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:coll+'/'+(id||('tmp_'+Date.now())),_id:id||('tmp_'+Date.now())};if(r.status!==200)throw new Error('create '+r.status+': '+JSON.stringify(r.j).slice(0,200));return decDoc(r.j)})}
+ if(/\/pq_pours$/.test(String(coll||''))&&!canCreatePour())return Promise.reject(roErr());var q=id?'?documentId='+encodeURIComponent(id):'';return enqueueOrApi('POST',coll+q,null,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:coll+'/'+(id||('tmp_'+Date.now())),_id:id||('tmp_'+Date.now())};if(r.status!==200)throw new Error(errTxt('create',r.status,r.j));return decDoc(r.j)})}
 function patchDoc(path,fields){if(roBlock())return Promise.reject(roErr());var keys=Object.keys(fields);var q=keys.map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
- return enqueueOrApi('PATCH',path,q,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:path};if(r.status!==200)throw new Error('patch '+r.status+': '+JSON.stringify(r.j).slice(0,200));return decDoc(r.j)})}
-function delDoc(path){if(roBlock())return Promise.reject(roErr());return enqueueOrApi('DELETE',path).then(function(r){if(r.offline)return true;if(r.status!==200&&r.status!==404)throw new Error('del '+r.status);return true})}
+ return enqueueOrApi('PATCH',path,q,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:path};if(r.status!==200)throw new Error(errTxt('patch',r.status,r.j));return decDoc(r.j)})}
+function delDoc(path){if(roBlock())return Promise.reject(roErr());return enqueueOrApi('DELETE',path).then(function(r){if(r.offline)return true;if(r.status!==200&&r.status!==404)throw new Error(errTxt('del',r.status));return true})}
 function listColl(path,pageSize){var key=path+(pageSize?'?'+pageSize:'');
- return api('GET',path+(pageSize?'?pageSize='+pageSize:'')).then(function(r){if(r.status===404)return[];if(r.status!==200)throw new Error('list '+r.status);var d=((r.j&&r.j.documents)||[]).map(decDoc);cacheSet(key,d);return d},function(e){var c=cacheGet(key);if(c&&netErr(e))return c;throw e})}
+ return api('GET',path+(pageSize?'?pageSize='+pageSize:'')).then(function(r){if(r.status===404)return[];if(r.status!==200)throw new Error(errTxt('list',r.status));var d=((r.j&&r.j.documents)||[]).map(decDoc);cacheSet(key,d);return d},function(e){var c=cacheGet(key);if(c&&netErr(e))return c;throw e})}
 function listCollAnon(path,pageSize){return apiAnon(path+(pageSize?'?pageSize='+pageSize:'')).then(function(r){if(r.status!==200)return[];return((r.j&&r.j.documents)||[]).map(decDoc)})}
 /* collection group query (across all pours) */
 function queryGroup(collId,filters,limit){var q={structuredQuery:{from:[{collectionId:collId,allDescendants:true}],limit:limit||500}};
  if(filters&&filters.length)q.structuredQuery.where={compositeFilter:{op:'AND',filters:filters.map(function(x){return{fieldFilter:{field:{fieldPath:x.f},op:x.op||'EQUAL',value:enc(x.v)}}})}};
  var key='qg:'+collId+':'+JSON.stringify(filters||[])+':'+(limit||500);
- return api('POST',':runQuery',null,q).then(function(r){if(r.status!==200)throw new Error('query '+r.status+': '+JSON.stringify(r.j).slice(0,300));
+ return api('POST',':runQuery',null,q).then(function(r){if(r.status!==200)throw new Error(errTxt('query',r.status,r.j));
   var d=((r.j)||[]).filter(function(x){return x.document}).map(function(x){return decDoc(x.document)});cacheSet(key,d);return d},function(e){var c=cacheGet(key);if(c&&netErr(e))return c;throw e})}
 /* structured query: filters=[{f,op,v}] op: EQUAL, GREATER_THAN_OR_EQUAL... */
 function query(collId,filters,orderBy,limit,parent){var q={structuredQuery:{from:[{collectionId:collId}],limit:limit||200}};
  if(parent)q.parent='projects/'+CCVer.cfg().projectId+'/databases/(default)/documents'+parent;
  if(filters&&filters.length)q.structuredQuery.where={compositeFilter:{op:'AND',filters:filters.map(function(x){return{fieldFilter:{field:{fieldPath:x.f},op:x.op||'EQUAL',value:enc(x.v)}}})}};
  if(orderBy)q.structuredQuery.orderBy=orderBy.map(function(o){return{field:{fieldPath:o.f},direction:o.desc?'DESCENDING':'ASCENDING'}});
- return api('POST',':runQuery',null,q).then(function(r){if(r.status!==200)throw new Error('query '+r.status+': '+JSON.stringify(r.j).slice(0,300));
+ return api('POST',':runQuery',null,q).then(function(r){if(r.status!==200)throw new Error(errTxt('query',r.status,r.j));
   return((r.j)||[]).filter(function(x){return x.document}).map(function(x){return decDoc(x.document)})})}
 /* commit with writes (for atomic transforms) */
-function commit(writes){if(roBlock())return Promise.reject(roErr());return api('POST',':commit',null,{writes:writes}).then(function(r){if(r.status!==200)throw new Error('commit '+r.status+': '+JSON.stringify(r.j).slice(0,200));return r.j})}
+function commit(writes){if(roBlock())return Promise.reject(roErr());return api('POST',':commit',null,{writes:writes}).then(function(r){if(r.status!==200)throw new Error(errTxt('commit',r.status,r.j));return r.j})}
 /* atomic increment, returns new value */
 function incr(docPath,field,by){if(roBlock())return Promise.reject(roErr());var C=CCVer.cfg();var full='projects/'+C.projectId+'/databases/(default)/documents'+docPath;
  return commit([{transform:{document:full,fieldTransforms:[{fieldPath:field,increment:{integerValue:String(by||1)}}]}}]).then(function(r){
@@ -138,7 +151,7 @@ function obPush(item){var q=outbox();item.at=Date.now();q.push(item);jset(OB,q);
 function flush(){var q=outbox();if(!q.length||!navigator.onLine)return Promise.resolve(0);
  var rest=[],done=0,chain=Promise.resolve();
  q.forEach(function(item){chain=chain.then(function(){
-  var p=item.writes?commit(item.writes):api(item.method,item.path,item.query,item.body).then(function(r){if(r.status>=400)throw new Error('http '+r.status)});
+  var p=item.writes?commit(item.writes):api(item.method,item.path,item.query,item.body).then(function(r){if(r.status>=400)throw new Error(errTxt('http',r.status))});
   return p.then(function(){done++},function(e){if(netErr(e))rest.push(item);else rest.push(item)})})});
  return chain.then(function(){jset(OB,rest);return done})}
 function enqueueOrCommit(writes){if(!navigator.onLine)return Promise.resolve(obPush({writes:writes}));
@@ -265,7 +278,7 @@ function stationCloud(){if(!lab())return Promise.resolve(null);
   if(!gs.length&&!ms.length)return null;
   return {materials:ms,grades:gs,admLock:(al.productId?al:{})}}).catch(function(){return null})}
 window.PQ={fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,onPour:onPour,PERM:PERM,stationCloud:stationCloud,
- getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
+ quotaText:quotaTxt,friendly:friendly,errText:errTxt,getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,
  notify:notify,notifyRole:notifyRole,myInbox:myInbox,mailNotify:mailNotify,breakReminders:breakReminders,audit:audit,createShare:createShare,withSpec:withSpec,

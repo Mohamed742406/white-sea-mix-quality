@@ -272,7 +272,7 @@ function assign(p,me,after){
    }).then(function(){
     var ch=Promise.resolve();added.forEach(function(t){ch=ch.then(function(){return PQ.notify(t,'assign','تم تكليفك: صبة '+((p.code||p.disp)||'')+' — '+((p.site||''))+(p.time?' ('+p.time+')':''),{ref:p._id})})});return ch
    }).then(function(){box.remove();if(after)after()},function(e){box.querySelector('#pqs-asok').textContent='حفظ وإشعار الفنيين';alert('فشل الحفظ: '+(e&&e.message||e))})};
- },function(e){box.querySelector('#pqs-asl').innerHTML='<span style="color:#b91c1c">تعذر تحميل الفنيين: '+esc(e&&e.message||e)+'</span>'});
+ },function(e){box.querySelector('#pqs-asl').innerHTML='<span style="color:#b91c1c">تعذر تحميل الفنيين: '+esc(PQ.friendly(e))+'</span>'});
 }
 window.PQS={STEPS:STEPS,label:label,list:list,lastOf:lastOf,tempVerdict:tempVerdict,rows:rowsHtml,card:card,strip:strip,wire:wire,add:add,assign:assign,isOpen:isOpen,mine:mine,openMine:openMine,techNames:techNames,autoClose:autoClose,sweep:sweep,pourStart:startAt,closeReasonText:closeReasonText,syncStages:syncStages,AUTO_MS:AUTO_MS};
 })();

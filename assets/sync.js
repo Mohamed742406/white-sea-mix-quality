@@ -123,7 +123,7 @@ function label(rec){return rec.no||rec.name||rec.code||rec.qty||rec.id||''}
 function doBucket(lab,me,b,L,state,remRev,blocked,conflicts,applyQ,audit){
  var bs=state.base[b]||{rev:null,items:{}},bi=bs.items;
  var needRemote=remRev[b]!==undefined;
- var get=needRemote?api('GET',bPath(lab,b)).then(function(r){cnt('r',1);if(r.status===404)return{items:{},ut:null};if(r.status!==200)throw new Error('bucket '+r.status);return{items:parseItems(r.j),ut:r.j.updateTime}}):Promise.resolve({items:{},ut:null});
+ var get=needRemote?api('GET',bPath(lab,b)).then(function(r){cnt('r',1);if(r.status===404)return{items:{},ut:null};if(r.status!==200)throw new Error(PQ.friendly('bucket '+r.status));return{items:parseItems(r.j),ut:r.j.updateTime}}):Promise.resolve({items:{},ut:null});
  return get.then(function(R){PULLED[b]=1;var out={},push=false,newBase={},ids={};
   Object.keys(L).forEach(function(k){if(L[k].b===b)ids[L[k].id]=1});Object.keys(R.items).forEach(function(i){ids[i]=1});Object.keys(bi).forEach(function(i){ids[i]=1});
   var allowed=[me.role].concat(me.xroles||[]).some(function(r){return canWrite(r,b)}),merged=Object.assign({},R.items);
@@ -148,7 +148,7 @@ function doBucket(lab,me,b,L,state,remRev,blocked,conflicts,applyQ,audit){
    state.base[b]=nb2;return 0}
   var fields=encItems(merged),q='updateMask.fieldPaths=items'+(R.ut?'&currentDocument.updateTime='+encodeURIComponent(R.ut):'&currentDocument.exists=false');
   return api('PATCH',bPath(lab,b),q,{fields:fields}).then(function(w){cnt('w',1);if(w.status===409||w.status===412||w.status===400&&/precondition|exist/i.test(JSON.stringify(w.j||{}))){/* someone else wrote: leave base as is, retry next cycle */throw new Error('busy')}
-   if(w.status===403)throw new Error('denied');if(w.status!==200)throw new Error('write '+w.status);
+   if(w.status===403)throw new Error(PQ.friendly('denied'));if(w.status!==200)throw new Error('write '+w.status);
    var rev=String(Date.now())+Math.random().toString(36).slice(2,6);var mf={};mf[fname(b)]={stringValue:b+'|'+rev};
    return api('PATCH',metaPath(lab),'updateMask.fieldPaths='+fname(b),{fields:mf}).then(function(m){cnt('w',1);if(m.status!==200)throw new Error('meta write '+m.status);
     var pend2=applyQ.some(function(q){return q.it.b===b});var nb={rev:pend2?bs.rev:rev,items:{}};Object.keys(newBase).forEach(function(i){nb.items[i]=newBase[i]});

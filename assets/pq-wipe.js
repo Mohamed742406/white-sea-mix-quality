@@ -53,7 +53,7 @@ function refreshCounts(){
   if(box)box.innerHTML=isNet(e)?netCard(q
     ?'حصة فايربيز المجانية لليوم خلصت (429). البيانات زي ما هي، ومفيش أي حذف حصل. مش محتاج تعمل حاجة — الخدمة بترجع بعد تجديد الحصة (حوالي ١١ الصبح).'
     :'مقدرتش أقرا البيانات من السيرفر. البيانات زي ما هي، ومفيش أي حذف حصل.')
-   :'<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b">تعذر قراءة البيانات: '+esc(e&&e.message||e)+'</div>';
+   :'<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b">تعذر قراءة البيانات: '+esc(PQ.friendly(e))+'</div>';
   var b=el('wp-netretry');if(b)b.onclick=function(){refreshCounts().catch(function(){})};
   throw e})}
 window.addEventListener('online',function(){
@@ -265,7 +265,7 @@ function draw(){
    if(msg)msg.innerHTML='<div class="pq-card" style="border:1.5px solid #0f766e;background:#f0fdfa"><b>'+restoreSummary(obj)+'</b>'
     +'<div class="pq-mut" style="font-size:12.5px;margin-top:6px">الاسترجاع بيضيف السجلات الناقصة ويرجّع الموجود. مش بيمسح أي حاجة موجودة.</div>'
     +'<div style="margin-top:8px"><button class="pq-btn gr" id="wp-rgo">استرجع النسخة دي</button></div></div>';
-   var g=el('wp-rgo');if(g)g.onclick=function(){g.disabled=true;doRestore(obj)}},function(e){var msg=el('wp-rmsg');if(msg)msg.innerHTML='<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b">'+esc(e.message)+'</div>'})};
+   var g=el('wp-rgo');if(g)g.onclick=function(){g.disabled=true;doRestore(obj)}},function(e){var msg=el('wp-rmsg');if(msg)msg.innerHTML='<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b">'+esc(PQ.friendly(e))+'</div>'})};
  var ib=el('wp-idb');if(ib)ib.onclick=function(){
   PQPurge.idbGet('last').then(function(v){if(!v||!v.json){alert('مفيش نسخة محفوظة على الجهاز.');return}
    var obj=JSON.parse(v.json);var msg=el('wp-rmsg');
