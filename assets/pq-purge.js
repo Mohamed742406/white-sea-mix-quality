@@ -40,7 +40,11 @@ function sleep(ms){return new Promise(function(ok){setTimeout(ok,ms)})}
 function netErr(e){return !navigator.onLine||/fetch|network|NetworkError|load failed|timeout|Failed/i.test(String((e&&e.message)||e))}
 function netFail(){var e=new Error('الإنترنت ضعيف أو مقطوع — مقدرتش أوصل للسيرفر بعد 3 محاولات. اتأكد من الشبكة واضغط «حاول تاني».');e.net=true;return e}
 var BUSY=false;
-function busyFail(){BUSY=true;var e=new Error('السيرفر مشغول (429) ورفض يستقبل الطلبات. المسح وقف مؤقتاً، واللي اتحذف خلاص محفوظ. استنى دقيقة واضغط «حاول تاني» — هيكمّل من اللي فضل مش من الأول.');e.net=true;e.busy=true;return e}
+function busyFail(quota){BUSY=true;
+ var msg=quota
+  ?'حصة فايربيز المجانية لليوم خلصت (429 — RESOURCE_EXHAUSTED). المسح وقف، واللي اتحذف خلاص محفوظ مكانه. مش محتاج تعمل حاجة غير إنك تستنى تجديد الحصة (حوالي ١١ الصبح بتوقيت السعودية) وبعدها «حاول تاني» هيكمّل من اللي فضل — مش من الأول.'
+  :'السيرفر مشغول (429) ورفض يستقبل الطلبات. المسح وقف مؤقتاً، واللي اتحذف خلاص محفوظ. استنى دقيقة واضغط «حاول تاني» — هيكمّل من اللي فضل مش من الأول.';
+ var e=new Error(msg);e.net=true;e.busy=true;e.quota=!!quota;return e}
 async function apiR(method,path,query,body){
  /* 429 = السيرفر رفض الطلبات لضغط: بنستنى أطول كل مرة (0.5s → 1.5s → 3.5s → 7s → 9s) قبل ما نستسلم */
  if(BUSY)throw busyFail();   /* بعد ما السيرفر يقول 429 خلاص: منكملش نحاول كل مستند لوحده */
@@ -49,10 +53,13 @@ async function apiR(method,path,query,body){
   if(wait[i])await sleep(wait[i]);
   try{var r=await PQ.api(method,path,query,body);
    if(r&&(r.status===429||r.status===500||r.status===502||r.status===503||r.status===504)){
-    last=new Error('http '+r.status);last.status=r.status;continue}
+    last=new Error('http '+r.status);last.status=r.status;
+    last.quota=(r.status===429)&&/RESOURCE_EXHAUSTED|quota/i.test(JSON.stringify(r.j||{}));
+    if(last.quota)break;   /* حصة خلصت: مفيش فايدة من المحاولات — وقف على طول */
+    continue}
    return r}
   catch(e){last=e;if(!netErr(e))throw e}}
- if(last&&last.status===429)throw busyFail();
+ if(last&&last.status===429)throw busyFail(last.quota);
  throw netFail()}
 /* ---------- reads ---------- */
 /* مجموعة مش موجودة (404) أو قواعد فايربيز مش سامحة بقراءتها (403): بنتعامل معاها كأنها فاضية

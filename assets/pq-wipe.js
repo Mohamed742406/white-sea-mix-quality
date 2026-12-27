@@ -49,7 +49,10 @@ function refreshCounts(){
  return PQPurge.counts(function(t){var st=el('wp-cstep');if(st)st.textContent=t}).then(function(c){
   S.counts=c;S.countsAt=Date.now();if(box)box.innerHTML=countsHtml(c);
   bindRefresh();updateScopeCounts();return c},function(e){
-  if(box)box.innerHTML=isNet(e)?netCard('مقدرتش أقرا البيانات من السيرفر. البيانات زي ما هي، ومفيش أي حذف حصل.')
+  var q=(e&&e.quota)||/RESOURCE_EXHAUSTED|quota|\b429\b/i.test(String((e&&e.message)||e));
+  if(box)box.innerHTML=isNet(e)?netCard(q
+    ?'حصة فايربيز المجانية لليوم خلصت (429). البيانات زي ما هي، ومفيش أي حذف حصل. مش محتاج تعمل حاجة — الخدمة بترجع بعد تجديد الحصة (حوالي ١١ الصبح).'
+    :'مقدرتش أقرا البيانات من السيرفر. البيانات زي ما هي، ومفيش أي حذف حصل.')
    :'<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b">تعذر قراءة البيانات: '+esc(e&&e.message||e)+'</div>';
   var b=el('wp-netretry');if(b)b.onclick=function(){refreshCounts().catch(function(){})};
   throw e})}
@@ -177,7 +180,7 @@ async function doWipe(){
   var box=el('wp-result');
   var net=isNet(e);
   if(box)box.innerHTML='<div class="pq-card" style="border:2px solid '+(net?'#d97706':'#b91c1c')+';background:'+(net?'#fffbeb':'#fef2f2')+'">'
-   +'<h3 style="margin:0 0 6px;color:'+(net?'#92400e':'#991b1b')+'">'+(net?'الإنترنت اتقطع أثناء المسح':'المسح مااكتملش')+'</h3>'
+   +'<h3 style="margin:0 0 6px;color:'+(net?'#92400e':'#991b1b')+'">'+(e&&e.quota?'حصة فايربيز خلصت':(net?'الإنترنت اتقطع أثناء المسح':'المسح مااكتملش'))+'</h3>'
    +'<div style="font-size:13px;line-height:1.9">'+esc(msg)+'</div>'
    +'<div class="pq-mut" style="font-size:12.5px;margin-top:6px">'+(net
      ?'البيانات اللي على السيرفر زي ما هي، وبيانات الجهاز مااتمسحتش. لما الشبكة ترجع اضغط «امسح» تاني — إعادة المسح آمنة ومش بتعمل حذف مكرر.'

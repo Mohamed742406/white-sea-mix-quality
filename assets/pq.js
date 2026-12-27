@@ -15,7 +15,10 @@ function timedFetch(u,opt,ms){opt=opt||{};var ctl=(typeof AbortController!=='und
  if(ctl){opt.signal=ctl.signal;to=setTimeout(function(){try{ctl.abort()}catch(e){}},ms||NET_MS)}
  return fetch(u,opt).then(function(r){if(to)clearTimeout(to);return r},function(e){if(to)clearTimeout(to);throw (e&&e.name==='AbortError')?new Error('network timeout'):e})}
 function api(method,path,query,body){var C=CCVer.cfg();return CCVer.getToken().then(function(t){var u=C.fs+'/v1/projects/'+C.projectId+'/databases/(default)/documents'+path+(query?'?'+query:'');
- return timedFetch(u,{method:method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})})})}
+ return timedFetch(u,{method:method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}
+  /* حصة فايربيز اليوم خلصت؟ بنفتكرها عشان أي رسالة تانية تقول السبب الصح بدل «النت ضعيف» */
+  if(r.status===429||/RESOURCE_EXHAUSTED|quota/i.test(tx||'')){try{window.PQ_QUOTA=true;window.PQ_QUOTA_AT=Date.now()}catch(e){}}
+  return{status:r.status,j:j}})})})}
 /* anonymous GET for consultant links (no auth header) */
 function apiAnon(path,query){var C=CCVer.cfg();var u=C.fs+'/v1/projects/'+C.projectId+'/databases/(default)/documents'+path+(query?'?'+query:'');
  return timedFetch(u,{}).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})})}

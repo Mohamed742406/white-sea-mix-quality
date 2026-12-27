@@ -134,6 +134,9 @@ var RNAME={manager:'مدير المحطة',quality:'مدير الجودة',dispa
 function pageDenied(){var pg=page(),found=false,ok=false;(window.WSM_NAV||[]).forEach(function(g){g.i.forEach(function(l){if(l[1].split('#')[0]===pg){found=true;if(allow(l[2],pg,l[2]))ok=true}})});return found&&!ok}
 function denyPage(me){var st=document.createElement('style');st.textContent='body.pq-denied>*:not(.pq-head):not(.pq-side):not(#pq-denied):not(script):not(style){display:none!important}';document.head.appendChild(st);document.body.classList.add('pq-denied');
  var d=document.createElement('div');d.id='pq-denied';d.className='pq-wrap';d.innerHTML='<div class="pq-card" style="text-align:center;max-width:520px;margin:50px auto"><div style="font-size:40px">\ud83d\udd12</div><h2>هذه الصفحة غير متاحة لدورك</h2><p class="pq-mut">دورك الحالي: <b>'+PQ.esc(RNAME[me.role]||me.role||'')+'</b>. هذه الصفحة لأدوار أخرى. إذا كنت بحاجة إلى صلاحية فاطلبها من مدير المحطة.</p><a class="pq-btn" href="pq-home.html">الرجوع للرئيسية</a></div>';document.body.appendChild(d)}
+/* رسالة الحصة: أوضح من «يمكن النت ضعيف» وبتقول للمستخدم إنه مش محتاج يعمل حاجة */
+function quotaText(){return 'السيرفر مشغول دلوقتي — حصة فايربيز المجانية لليوم خلصت. الخدمة بترجع لوحدها بعد تجديد الحصة (حوالي ١١ الصبح بتوقيت السعودية). مش محتاج تعمل أي حاجة.'}
+function isQuota(e){return !!(window.PQ_QUOTA||/429|RESOURCE_EXHAUSTED|quota/i.test(String((e&&e.message)||e)))}
 function boot(title,fn){document.title=title+' - '+(window.PQ_BRAND||'');if(window.PQ_LOGO&&!document.querySelector('link[rel=icon]')){var lk=document.createElement('link');lk.rel='icon';lk.href=window.PQ_LOGO;document.head.appendChild(lk)}
  if(!window.CCVer||!CCVer.signedIn()){loginGate();return}
  /* draw the side menu at once from the last known role, so it never pops in after the network call */
@@ -141,11 +144,12 @@ function boot(title,fn){document.title=title+' - '+(window.PQ_BRAND||'');if(wind
  var _broot=document.getElementById('pq-root');
  if(_broot&&!_broot.innerHTML.trim())_broot.innerHTML='<div class="pq-card" style="text-align:center"><div class="pq-mut">جاري التحميل…</div></div>';
  var _bdone=false,_btmr=setTimeout(function(){if(_bdone)return;
-  gate('الصفحة واخدة وقت طويل في التحميل — يمكن النت ضعيف. اضغط إعادة المحاولة.<br><br><button class="pq-btn" onclick="location.reload()">إعادة المحاولة</button>')},12000);
+  gate((window.PQ_QUOTA?quotaText():'الصفحة واخدة وقت طويل في التحميل — يمكن النت ضعيف. اضغط إعادة المحاولة.')+'<br><br><button class="pq-btn" onclick="location.reload()">إعادة المحاولة</button>')},12000);
  PQ.whoAmI().then(function(me){_bdone=true;clearTimeout(_btmr);if(me.active===false){gate('حسابك موقوف. راجع مدير المحطة.<br><br><button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');return}
   document.body.classList.add('pq-main');head(title,me);addHelp();side();try{if(PQ.breakReminders)PQ.breakReminders().then(function(n){if(n)bellCount()},function(){})}catch(e){}if(pageDenied()){denyPage(me);return}fn(me)},function(e){_bdone=true;clearTimeout(_btmr);if(e&&e.noRole)gate('الحساب <b>'+PQ.esc(PQ.email())+'</b> غير مسجل في المحطة. يضيفك مدير المحطة من شاشة "المستخدمون والأدوار"، وبعدها افتح هذه الصفحة مرة أخرى.<br><br><button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');
   else if(e&&e.unverified)gate('البريد الإلكتروني <b>'+PQ.esc(PQ.email())+'</b> لم يتأكد بعد. افتح رسالة التأكيد التي وصلتك واضغط على الرابط، وبعدها سجل خروج وادخل مرة أخرى.<br><br><button class="pq-btn" onclick="CCVer.sendVerify().then(function(){alert(\'أُرسلت رسالة تأكيد جديدة\')},function(x){alert(x.message)})">أعد إرسال رسالة التأكيد</button> <button class="pq-btn" onclick="location.reload()">تحققت من البريد — تحديث</button> <button class="pq-btn ghost sm" onclick="CCVer.signOut();location.reload()">تسجيل الخروج</button>');
   else if(e&&/not signed in|session expired/.test(String(e.message||e))&&!sessionStorage.getItem('pq-relog')){sessionStorage.setItem('pq-relog','1');try{CCVer.signOut()}catch(x){}location.reload()}
+  else if(isQuota(e))gate(quotaText()+'<br><br><button class="pq-btn" onclick="location.reload()">إعادة المحاولة</button>')
   else gate('مشكلة في الاتصال: '+PQ.esc(e&&e.message||e)+'<br><br><button class="pq-btn" onclick="location.reload()">إعادة المحاولة</button>')})}
 window.PQui={boot:boot,head:head,esc:PQ.esc,notifHref:notifHref,notifRow:notifRow};
 })();
