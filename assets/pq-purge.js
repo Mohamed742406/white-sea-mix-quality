@@ -40,26 +40,36 @@ function sleep(ms){return new Promise(function(ok){setTimeout(ok,ms)})}
 function netErr(e){return !navigator.onLine||/fetch|network|NetworkError|load failed|timeout|Failed/i.test(String((e&&e.message)||e))}
 function netFail(){var e=new Error('الإنترنت ضعيف أو مقطوع — مقدرتش أوصل للسيرفر بعد 3 محاولات. اتأكد من الشبكة واضغط «حاول تاني».');e.net=true;return e}
 var BUSY=false;
-function busyFail(quota){BUSY=true;
+function busyFail(quota){BUSY=quota?2:1;
  var msg=quota
   ?'حصة فايربيز المجانية لليوم خلصت (429 — RESOURCE_EXHAUSTED). المسح وقف، واللي اتحذف خلاص محفوظ مكانه. مش محتاج تعمل حاجة غير إنك تستنى تجديد الحصة (حوالي ١١ الصبح بتوقيت السعودية) وبعدها «حاول تاني» هيكمّل من اللي فضل — مش من الأول.'
-  :'السيرفر مشغول (429) ورفض يستقبل الطلبات. المسح وقف مؤقتاً، واللي اتحذف خلاص محفوظ. استنى دقيقة واضغط «حاول تاني» — هيكمّل من اللي فضل مش من الأول.';
+  :'السيرفر مشغول (429) ورفض يستقبل الطلبات لمدة طويلة. المسح وقف مؤقتاً، واللي اتحذف خلاص محفوظ. استنى دقيقة واضغط «حاول تاني» — هيكمّل من اللي فضل مش من الأول.';
  var e=new Error(msg);e.net=true;e.busy=true;e.quota=!!quota;return e}
+/* 429 في فايربيز نوعين مختلفين تماماً:
+   - حد أقصى للطلبات في الدقيقة (rate limit): بيعدّي لوحده بعد ثواني/دقيقة → لازم نستنى ونكرر.
+   - الحصة اليومية خلصت (per day): مفيش فايدة من التكرار → نقول للمستخدم يستنى تجديد الحصة.
+   كان فيه خلط بينهم: أي 429 كان بيتعامل كأن الحصة اليومية خلصت، فالمسح كان بيقف على أول ضغط لحظي. */
+function isDailyQuota(j){var t=JSON.stringify(j||{});
+ if(/per[ _-]?day|daily|PerDay|per-day/i.test(t))return true;
+ if(/per[ _-]?minute|per-minute|rate limit|too many requests/i.test(t))return false;
+ return false}
 async function apiR(method,path,query,body){
- /* 429 = السيرفر رفض الطلبات لضغط: بنستنى أطول كل مرة (0.5s → 1.5s → 3.5s → 7s → 9s) قبل ما نستسلم */
- if(BUSY)throw busyFail();   /* بعد ما السيرفر يقول 429 خلاص: منكملش نحاول كل مستند لوحده */
- var wait=[0,500,1200,2500,4000,6000],last=null;
+ /* الحصة اليومية اتأكدت قبل كده في نفس الجلسة: مفيش فايدة من أي طلب تاني */
+ if(BUSY===2)throw busyFail(true);
+ /* سلم الانتظار: بيغطي حد الدقيقة (60 ثانية) قبل ما نستسلم */
+ var wait=[0,1500,4000,10000,20000,30000],last=null;
  for(var i=0;i<wait.length;i++){
   if(wait[i])await sleep(wait[i]);
   try{var r=await PQ.api(method,path,query,body);
    if(r&&(r.status===429||r.status===500||r.status===502||r.status===503||r.status===504)){
     last=new Error('http '+r.status);last.status=r.status;
-    last.quota=(r.status===429)&&/RESOURCE_EXHAUSTED|quota/i.test(JSON.stringify(r.j||{}));
-    if(last.quota)break;   /* حصة خلصت: مفيش فايدة من المحاولات — وقف على طول */
-    continue}
+    last.quota=(r.status===429)&&isDailyQuota(r.j);
+    if(last.quota){BUSY=2;throw busyFail(true)}
+    continue}                       /* 429 مؤقت أو 5xx: نستنى ونكرر */
    return r}
   catch(e){last=e;if(!netErr(e))throw e}}
- if(last&&last.status===429)throw busyFail(last.quota);
+ if(last&&last.status===429){BUSY=1;throw busyFail(last.quota)}
+ if(last&&last.status>=500)throw busyFail(false);
  throw netFail()}
 /* ---------- reads ---------- */
 /* مجموعة مش موجودة (404) أو قواعد فايربيز مش سامحة بقراءتها (403): بنتعامل معاها كأنها فاضية
@@ -302,7 +312,9 @@ async function deletePour(pid,pour,onStep){
    لو المسح وقف في النص (شبكة أو 429)، «حاول تاني» بيكمّل من نفس المكان بدل ما يبدأ من الأول. */
 var QK='cc-wipe-q';
 function loadQ(){try{var o=JSON.parse(sessionStorage.getItem(QK)||'null');
- if(!o||!o.paths||!o.paths.length||o.lab!==PQ.lab())return null;return o}catch(e){return null}}
+ if(!o||!o.paths||!o.paths.length||o.lab!==PQ.lab())return null;
+ if(o.at&&Date.now()-o.at>6*3600*1000){clearQueue();return null}   /* خطة قديمة: نبدأ من جديد */
+ return o}catch(e){return null}}
 function saveQ(o){try{if(o)sessionStorage.setItem(QK,JSON.stringify(o));else sessionStorage.removeItem(QK)}catch(e){}}
 function hasQueue(){return !!loadQ()}
 function clearQueue(){saveQ(null)}
@@ -310,7 +322,7 @@ async function delPlan(paths,start,onStep){
  for(var k=start;k<paths.length;k+=CHUNK){
   var chunk=paths.slice(k,k+CHUNK);
   await strictCommit(chunk.map(function(p){return{delete:full(p)}}));
-  saveQ({lab:PQ.lab(),paths:paths,i:k+chunk.length});
+  saveQ({lab:PQ.lab(),paths:paths,i:k+chunk.length,at:Date.now()});
   if(onStep)onStep(k+chunk.length,paths.length);
   if(k+CHUNK<paths.length)await sleep(GAP)}
  return paths.length}
@@ -351,7 +363,7 @@ async function wipe(scope,onStep){
  pours.forEach(function(p){paths.push(LP()+'/pq_pours/'+p._id)});
  res.pours=pours.length;res.planTotal=paths.length;
  step('حذف '+paths.length+' مستند (صبات وعربيات وعينات ومكعبات)');
- saveQ({lab:PQ.lab(),paths:paths,i:0});
+ saveQ({lab:PQ.lab(),paths:paths,i:0,at:Date.now()});
  await delPlan(paths,0,function(a,b){step('حذف المستندات: '+a+' / '+b)});
  }
  /* 2) the flat operating collections */
@@ -430,6 +442,7 @@ async function wipe(scope,onStep){
  if(chk.notify&&!res.notifyBlocked)bad.push(chk.notify+' إشعار');
  res.denied=DENIED.slice();
  if(bad.length){res.incomplete=true;res.leftLabel=bad.join(' · ');
+  if(res.resumed){clearQueue();res.planDropped=true}
   throw new Error('المسح مااكتملش على السيرفر — لسه موجود: '+bad.join(' · ')+'. البيانات اللي على الجهاز ماتمسحتش، ومساحتها محفوظة. اتأكد من النت واضغط «امسح» تاني.')}
  clearQueue();
  /* 8) the log entry: who, when, how many */

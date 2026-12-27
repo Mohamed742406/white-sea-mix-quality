@@ -185,6 +185,7 @@ async function doWipe(){
    +'<div class="pq-mut" style="font-size:12.5px;margin-top:6px">'+(net
      ?'البيانات اللي على السيرفر زي ما هي، وبيانات الجهاز مااتمسحتش. لما الشبكة ترجع اضغط «امسح» تاني — إعادة المسح آمنة ومش بتعمل حذف مكرر.'
      :'بيانات الجهاز مااتمسحتش عشان مايحصلش نص مسح. اتأكد من الإنترنت واضغط «امسح» تاني — النسخة الاحتياطية اللي نزّلتها في أمان على جهازك.')+'</div>'
+   +((el('wp-wstep')&&el('wp-wstep').textContent)?'<div class="pq-mut" style="font-size:12px;margin-top:6px">وقف عند: '+esc(el('wp-wstep').textContent)+'</div>':'')
    +'<div style="margin-top:10px"><button class="pq-btn gr" id="wp-retry">حاول تاني</button></div></div>';
   var rb=el('wp-retry');if(rb)rb.onclick=function(){
    if(S.busy)return;S.result=null;if(el('wp-result'))el('wp-result').innerHTML='';drawSteps();
