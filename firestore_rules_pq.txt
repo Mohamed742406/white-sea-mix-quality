@@ -131,10 +131,10 @@ service cloud.firestore {
     // النسخة المنشورة للقراءة فقط (رابط الاستشاري ورمز QR). مستند واحد فيه صورة البيانات لحظة النشر،
     // ومحتواه نص JSON جاهز للعرض — فالإلغاء (active:false) أو الحذف يمنع القراءة فورًا.
     match /pq_pub/{id} {
-      /* القراءة العامة على المنشور الفعّال فقط. مدير المحطة/الجودة يقرأ نسخته الملغاة كمان
-         (لازم عشان تحديث الرابط أو إعادة نشره). */
-      allow get: if resource.data.active == true
-        || (stActive() && isMQ() && resource.data.lab == get(stUser()).data.lab);
+      /* القراءة العامة على المنشور الفعّال فقط (بدون أي شرط على الهوية).
+         مدير المحطة/الجودة يقرأ نسخته الملغاة كمان (لازم عشان تحديث الرابط أو إعادة نشره). */
+      allow get: if resource.data.active == true;
+      allow get: if request.auth != null && stActive() && isMQ() && resource.data.lab == get(stUser()).data.lab;
       allow list: if false;
       allow create, update: if stActive() && isMQ() && request.resource.data.lab == get(stUser()).data.lab;
       allow delete: if stActive() && isMQ() && resource.data.lab == get(stUser()).data.lab;
