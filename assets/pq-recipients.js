@@ -7,7 +7,7 @@ function esc(s){return PQ.esc(s)}
 var SCHED=[['instant','فوري مع كل إشعار']];
 function schedName(k){var f=SCHED.filter(function(x){return x[0]===k})[0];return f?f[1]:SCHED[0][1]}
 function canEdit(){return PQ.can('manageSites')===1}
-function load(){return Promise.all([PQ.listColl(PQ.labPath()+'/pq_recipients',100),PQ.settings()]).then(function(r){
+function load(){return Promise.all([PQ.listColl(PQ.labPath()+'/pq_recipients',100),PQ.mailCfg()]).then(function(r){
  rows=(r[0]||[]).sort(function(a,b){return (a.name||'').localeCompare(b.name||'')});cfg=r[1]||{}})}
 function draw(){
  var ed=canEdit();
@@ -34,7 +34,7 @@ function draw(){
  var ok=document.getElementById('cf-ok');if(ok)ok.onclick=function(){
   var o={notifyFrom:document.getElementById('cf-from').value.trim(),notifyOn:document.getElementById('cf-on').value==='1',
    ejsKey:document.getElementById('cf-k').value.trim(),ejsService:document.getElementById('cf-s').value.trim(),ejsTemplate:document.getElementById('cf-t').value.trim()};
-  PQ.saveSettings(o).then(function(){return PQ.audit('notify-cfg',o.notifyOn?'on':'off','حفظ إعدادات إرسال الإشعارات')}).then(function(){cfg=Object.assign(cfg,o);alert('اتحفظت.')})}}
+  PQ.patchDoc(PQ.labPath()+'/pq_meta/mailcfg',o).catch(function(){return PQ.createDoc(PQ.labPath()+'/pq_meta','mailcfg',o)}).then(function(){return PQ.audit('notify-cfg',o.notifyOn?'on':'off','حفظ إعدادات إرسال الإشعارات')}).then(function(){cfg=Object.assign(cfg,o);alert('اتحفظت.')})}}
 function drawRows(){var tb=document.getElementById('rc-rows');if(!tb)return;var ed=canEdit();
  tb.innerHTML=rows.length?rows.map(function(r){
   return '<tr><td data-h="الاسم"><b>'+esc(r.name||'—')+'</b></td>'

@@ -205,7 +205,7 @@ function truckForm(t){var isNew=!t;t=t||{};var wrap=document.createElement('div'
    addTruck(rec,anySample?ageCnt:null).then(function(r){wrap.remove();if(r&&r.no&&(isPlant||isMgr))return truckHandover(r.no).then(reload,reload);reload()},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}
   else{PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID+'/trucks/'+t.no,rec).then(function(){return recalcTotals()}).then(function(){wrap.remove();reload()},function(e){alert('فشل الحفظ: '+(e&&e.message||e))})}}}
 function truckWrites(rec,no){var C=CCVer.cfg();var base='projects/'+C.projectId+'/databases/(default)/documents'+PQ.labPath()+'/pq_pours/'+PID;
- var o={};Object.keys(rec).forEach(function(k){if(k==='offline'||k==='_ageCnt'||k==='_queued'||k==='lid')return;o[k]=rec[k]});o.no=no;
+ var o={};Object.keys(rec).forEach(function(k){if(k==='offline'||k==='_ageCnt'||k==='_queued'||k==='lid')return;o[k]=rec[k]});o.no=no;o.lab=PQ.lab();
  var f={};Object.keys(o).forEach(function(k){f[k]=(function enc2(v){if(v==null)return{nullValue:null};if(typeof v==='boolean')return{booleanValue:v};if(typeof v==='number')return Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v};return{stringValue:String(v)}})(o[k])});
  var qty=parseFloat(o.qty)||0;
  return[{update:{name:base+'/trucks/'+no,fields:f},currentDocument:{exists:false}},{transform:{document:base,fieldTransforms:[{fieldPath:'truckCount',increment:{integerValue:'1'}},{fieldPath:'totalQty',increment:{doubleValue:qty}}]}}]}
@@ -247,7 +247,7 @@ function makeSets(truckNo,ageCnt,cubesTaken){return PQ.getDoc(PQ.labPath()+'/pq_
   chain=chain.then(function(){return PQ.incr(PQ.labPath()+'/pq_pours/'+PID+'/m/meta','setSeq',1).then(function(sn){var letter=String.fromCharCode(64+sn);
    var baseC=grpCode||pour.disp;var codes=[];for(var i=0;i<n;i++)codes.push(baseC+' · '+age+'d-'+letter+(i+1));
    var sid='S'+('0000'+sn).slice(-4);
-   return PQ.createDoc(PQ.labPath()+'/pq_pours/'+PID+'/sets',sid,{sampleCode:(grpCode||('S-'+pour.disp.replace(/^[^-]+-/,'')))+' · '+age+'d-'+letter,group:grpCode,setNo:'C-'+('00'+sn).slice(-2),truckNo:truckNo,plate:(trucks.filter(function(t){return t.no===truckNo})[0]||{}).plate||'',age:+age,count:n,cubeCodes:codes,due:PQ.addDays(pour.date,+age),cubesTaken:(cubesTaken||''),stage:'cast',history:[{stage:'cast',at:Date.now(),by:me.email}],by:me.email,at:Date.now()}).then(function(){
+   return PQ.createDoc(PQ.labPath()+'/pq_pours/'+PID+'/sets',sid,{sampleCode:(grpCode||('S-'+pour.disp.replace(/^[^-]+-/,'')))+' · '+age+'d-'+letter,group:grpCode,setNo:'C-'+('00'+sn).slice(-2),truckNo:truckNo,plate:(trucks.filter(function(t){return t.no===truckNo})[0]||{}).plate||'',age:+age,count:n,cubeCodes:codes,due:PQ.addDays(pour.date,+age),cubesTaken:(cubesTaken||''),lab:PQ.lab(),stage:'cast',history:[{stage:'cast',at:Date.now(),by:me.email}],by:me.email,at:Date.now()}).then(function(){
     var cchain=Promise.resolve();codes.forEach(function(cd,ci){cchain=cchain.then(function(){return PQ.createDoc(PQ.labPath()+'/pq_pours/'+PID+'/sets/'+sid+'/cubes',String(ci+1),{code:cd,age:+age,due:PQ.addDays(pour.date,+age),weight:'',a:'',b:'',h:'',loadKn:'',mpa:''})})});return cchain})})})});
  return chain})}
 function recalcTotals(){return PQ.listColl(PQ.labPath()+'/pq_pours/'+PID+'/trucks',1000).then(function(ts){var tot=ts.reduce(function(s,t){return s+(parseFloat(t.qty)||0)},0);

@@ -10,8 +10,21 @@ function n(k){if(!seg||!own(k))return k;if(k==='wsm-projects')return 'cc-'+seg+'
 window.CCk={seg:seg,own:own,n:n,
  u:function(k){if(seg&&k&&k.indexOf('cc-'+seg+'-')===0){var r=k.slice(('cc-'+seg+'-').length);return r==='projects'?'wsm-projects':'cc-'+r}return k},
  g:function(k){try{return LS.getItem(n(k))}catch(e){return null}},
- s:function(k,v){LS.setItem(n(k),v)},
+ /* امتلاء التخزين: كان setItem بيرمي استثناء ويضيّع الحفظ بصمت. بقى ينضّف كاش القراءة القديم
+    (أقل حاجة أهمية) ويحاول تاني، ولو فشل بيرفع علم ظاهر بدل ما يبان كأنه اتحفظ. */
+ s:function(k,v){try{LS.setItem(n(k),v);return true}catch(e){
+   if(!/quota/i.test(String(e&&e.name)+String(e&&e.message))){return false}
+   try{prune()}catch(x){}
+   try{LS.setItem(n(k),v);return true}catch(e2){window.CC_QUOTA=1;try{console.warn('تخزين الجهاز ممتلئ — الحفظ المحلي فشل')}catch(x){};return false}
+ }},
  d:function(k){LS.removeItem(n(k))}};
+/* كاش القراءة (cc-pq-cache) والصور المؤقتة أول حاجة تتشال عند الامتلاء — مش بيانات مستخدم */
+function prune(){
+ var pref=seg?('cc-'+seg+'-pq-cache:'):'cc-pq-cache:',del=[];
+ for(var i=0;i<LS.length;i++){var k=LS.key(i);if(k&&k.indexOf(pref)===0)del.push(k)}
+ del.forEach(function(k){try{LS.removeItem(k)}catch(e){}});
+ if(!del.length){var olds=[];for(var j=0;j<LS.length;j++){var k2=LS.key(j);if(k2&&/pq-cache:|cc-raw/.test(k2))olds.push(k2)}olds.slice(0,Math.ceil(olds.length/2)).forEach(function(k){try{LS.removeItem(k)}catch(e){}})}
+}
 /* repo renamed materials-lab -> wsm (same origin): copy (never move) the old per-path keys once, after a frozen backup */
 if(seg==='wsm'){try{
  if(!LS.getItem('cc-wsm-legacy-ml-done')){

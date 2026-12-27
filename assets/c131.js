@@ -6,7 +6,8 @@ CC.wire(function(){CC.tables().forEach(function(t){
   if(sel&&gc)gc.textContent=CHG[sel.value]?('Charge: '+CHG[sel.value]):'';
   var v=CC.vals(t),B=[v[0],v[1]],C=[v[2],v[3]],r=[],row=t.querySelectorAll('tbody tr')[3];
   for(var i=0;i<2;i++){var ok=isFinite(B[i])&&isFinite(C[i])&&B[i]>0;var w=ok?(B[i]-C[i])/B[i]*100:NaN;r.push(w);
-    row.cells[1+i].textContent=ok?String(Math.round(w))+'%':'0%';}
+    row.cells[1+i].textContent=ok?String(Math.round(w))+'%':'—';}
+  /* متوسط على القراءات المدخلة بس (كان بيعدّ الفاضي صفر) */
   var good=r.filter(isFinite);
-  row.cells[3].textContent=good.length?String(Math.round(good.reduce(function(a,b){return a+Math.round(b*10)/10;},0)/good.length))+'%':'0%';
+  row.cells[3].textContent=good.length?String(Math.round(good.reduce(function(a,b){return a+b;},0)/good.length))+'%':'—';
 });});

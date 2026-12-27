@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>فحص المنصة — White Sea Mix</title>
+<link rel="manifest" href="manifest.webmanifest?v=wsm106"><link rel="icon" type="image/png" href="assets/logo-icon.png?v=wsm106">
+<style>
+ body{font-family:Cairo,system-ui,Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:18px}
+ .wrap{max-width:900px;margin:0 auto}
+ h1{font-size:20px;margin:0 0 4px}
+ .mut{color:#64748b;font-size:13px}
+ .card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+ table{width:100%;border-collapse:collapse;font-size:13px}
+ th,td{border-bottom:1px solid #e2e8f0;padding:6px 8px;text-align:right}
+ th{background:#f8fafc;font-weight:700}
+ .ok{color:#15803d;font-weight:700}.bad{color:#b91c1c;font-weight:700}.warn{color:#b45309;font-weight:700}
+ code{direction:ltr;unicode-bidi:isolate;background:#f1f5f9;padding:1px 5px;border-radius:5px;font-size:12px}
+ button{background:#1e3a8a;color:#fff;border:0;border-radius:9px;padding:9px 16px;font:700 13px Cairo,system-ui;cursor:pointer}
+</style></head><body><div class="wrap">
+<h1>فحص المنصة</h1>
+<div class="mut">فحوصات سريعة على الملفات المنشورة: نسخة الكاش موحّدة، كل ملف مطلوب موجود، وملف الخدمة محدّث. تشتغل من نفس المتصفح بدون أي تسجيل دخول.</div>
+<div class="card"><button id="run">ابدأ الفحص</button> <span id="sum" class="mut"></span></div>
+<div class="card"><table><thead><tr><th>الفحص</th><th style="width:90px">النتيجة</th><th>التفاصيل</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="card mut" style="font-size:12px">الصفحة دي بتقرا ملفات الموقع نفسه بس (fetch لنفس النطاق). أي فشل هنا معناه ملف ناقص أو نسخة كاش قديمة في صفحة، مش مشكلة في البيانات.</div>
+</div>
+<script>
+(function(){
+var V='wsm106';
+var rows=document.getElementById('rows'),sum=document.getElementById('sum');
+function add(name,state,detail){var tr=document.createElement('tr');
+ tr.innerHTML='<td>'+name+'</td><td class="'+state+'">'+(state==='ok'?'ناجح':state==='warn'?'تحذير':'فشل')+'</td><td>'+detail+'</td>';rows.appendChild(tr)}
+function head(u){return fetch(u,{cache:'no-store'}).then(function(r){return{ok:r.ok,status:r.status,text:r.text.bind(r)}},function(e){return{ok:false,status:0,text:function(){return Promise.resolve('')}}})}
+function run(){
+ rows.innerHTML='';sum.textContent='جارٍ الفحص…';var fails=0,warns=0;
+ /* 1) ملف الخدمة والنسخة */
+ head('sw.js?cb='+Date.now()).then(function(r){
+  if(!r.ok){fails++;add('ملف الخدمة sw.js','bad','غير موجود ('+r.status+')');return}
+  return r.text().then(function(t){
+   var m=/CACHE\s*=\s*'([^']+)'/.exec(t);
+   if(!m){fails++;add('نسخة الكاش في sw.js','bad','مفيش تعريف CACHE');return}
+   var want='pq-shell-v'+V.replace('wsm','');
+   if(m[1]===want)add('نسخة الكاش في sw.js','ok','<code>'+m[1]+'</code>');
+   else{warns++;add('نسخة الكاش في sw.js','warn','الموجود <code>'+m[1]+'</code> والمتوقع <code>'+want+'</code> — اعمل تحديث للصفحة أو انشر النسخة الجديدة')}
+  });
+ }).then(function(){
+  /* 2) كل ملف مشار إليه في الصفحات موجود، وكل المراجع على نفس النسخة */
+  return head('pq-home.html?cb='+Date.now()).then(function(r){return r.text()}).then(function(t){
+   var refs=[],bad=[],other=[],re=/src="([^"]+)"|href="([^"]+)"/g,m;
+   while((m=re.exec(t))){var u=m[1]||m[2];if(!u||/^(https?:|#|mailto:|data:)/.test(u))continue;refs.push(u)}
+   var jobs=refs.map(function(u){return head(u).then(function(x){if(!x.ok)bad.push(u);var q=/\?v=([^&]+)/.exec(u);if(q&&q[1]!==V)other.push(u)})});
+   return Promise.all(jobs).then(function(){
+    if(bad.length){fails++;add('ملفات صفحة البداية','bad',bad.map(function(x){return '<code>'+x+'</code>'}).join(' '))}
+    else add('ملفات صفحة البداية','ok',refs.length+' ملف — كلهم موجودين');
+    if(other.length){warns++;add('توحيد رقم النسخة','warn',other.length+' مرجع بنسخة مختلفة: <code>'+other[0]+'</code>')}
+    else add('توحيد رقم النسخة','ok','كل المراجع على <code>v='+V+'</code>');
+   });
+  });
+ }).then(function(){
+  /* 3) التخزين المحلي */
+  try{localStorage.setItem('cc-selftest','1');localStorage.removeItem('cc-selftest');add('التخزين المحلي','ok','شغال')}
+  catch(e){fails++;add('التخزين المحلي','bad','مقفول أو ممتلئ — الحفظ الأوفلاين مش هيشتغل')}
+  /* 4) مانيفست وأيقونة */
+  return head('manifest.webmanifest').then(function(r){if(r.ok)add('مانيفست التطبيق','ok','موجود');else{warns++;add('مانيفست التطبيق','warn','غير موجود ('+r.status+')')}});
+ }).then(function(){
+  return head('assets/logo-icon.png').then(function(r){if(r.ok)add('أيقونة التطبيق','ok','موجودة');else{warns++;add('أيقونة التطبيق','warn','غير موجودة')}});
+ }).then(function(){
+  sum.textContent=fails?('فيه '+fails+' فشل و'+warns+' تحذير'):(warns?('كله تمام مع '+warns+' تحذير'):'كل الفحوصات ناجحة');
+  sum.className=fails?'bad':(warns?'warn':'ok');
+ }).catch(function(e){fails++;add('الفحص نفسه','bad',String(e&&e.message||e))});
+}
+document.getElementById('run').onclick=run;
+})();
+</script></body></html>

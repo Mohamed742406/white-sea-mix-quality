@@ -16,13 +16,18 @@
         var bad=net<0;tr[1].cells[1+i].classList.toggle('text-destructive',bad);tr[2].cells[1+i].classList.toggle('text-destructive',bad);
         if(bad){tr[2].cells[1+i].textContent='⚠ أقل من وزن الوعاء';anyBad=true;}
       }
-      var avg=(dens[0]+dens[1]+dens[2])/3;
-      tr[3].cells[1].textContent=r10(avg)+' kg/m³';
-      tr[4].cells[1].textContent=r10(avg)+' kg/m³';
-      tr[5].cells[1].textContent=r10(avg*(1+(isFinite(ab)?ab:0)/100))+' kg/m³';
-      if(anyBad){for(var q=3;q<=6;q++)tr[q].cells[1].textContent='—';return;}
+      /* المتوسط على الوحدات المدخلة بس: كان بيقسم على 3 دايمًا فالسجل الفاضي كان بيسحب المتوسط */
+      var good=dens.filter(function(x){return isFinite(x)&&x>0});
+      var avg=good.length?good.reduce(function(x,y){return x+y},0)/good.length:NaN;
+      /* الرطوبة: لو مدخلة، الوزن المقاس رطب → الكثافة الجافة = الرطب / (1 + الرطوبة/100) */
+      var moist=isFinite(CC.num(I[18].value))&&CC.num(I[18].value)>0?CC.num(I[18].value):0;
+      var dry=isFinite(avg)?avg/(1+moist/100):NaN;
+      if(anyBad||!good.length){for(var q=3;q<=6;q++)tr[q].cells[1].textContent='—';return;}
+      tr[3].cells[1].textContent=r10(avg)+' kg/m³'+(moist?' (رطب)':'');
+      tr[4].cells[1].textContent=r10(dry)+' kg/m³';
+      tr[5].cells[1].textContent=r10(dry*(1+(isFinite(ab)?ab:0)/100))+' kg/m³';
       var den=(isFinite(Gs)?Gs:0)*998;
-      tr[6].cells[1].textContent=(den>0?String(Math.round((den-avg)/den*100)):'0')+'%';
+      tr[6].cells[1].textContent=(den>0?String(Math.round((den-dry)/den*100)):'0')+'%';
     });
   }
   CC.tables().forEach(function(t,ti){[].forEach.call(t.querySelectorAll('input'),function(el,i){

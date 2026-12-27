@@ -1,0 +1,16 @@
+{
+  "name": "White Sea Mix — منصة جودة المحطة",
+  "short_name": "WSM",
+  "description": "متابعة الصب والمكعبات واختبارات المواد لمحطة الخرسانة الجاهزة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "pq-home.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#1e3a8a",
+  "icons": [
+    { "src": "assets/logo-icon.png", "sizes": "any", "type": "image/png", "purpose": "any" },
+    { "src": "assets/logo-icon.png", "sizes": "any", "type": "image/png", "purpose": "maskable" }
+  ]
+}

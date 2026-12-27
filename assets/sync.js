@@ -157,7 +157,10 @@ function doBucket(lab,me,b,L,state,remRev,blocked,conflicts,applyQ,audit){
  /* لازم نقرا البَكِت من السحابة قبل أي رفع: الكتابة بتحل محل خريطة items كلها، فلو رفعنا من غير قراءة
     (بعد ما m/meta يضيع أو يتصفّر) ممكن نمسح عناصر موجودة على السحابة. */
  var needRemote=remRev[b]!==undefined||!bs.rev;
- var get=needRemote?api('GET',bPath(lab,b)).then(function(r){cnt('r',1);if(r.status===404)return{items:{},ut:null};if(r.status!==200)throw new Error(PQ.friendly('bucket '+r.status));return{items:parseItems(r.j),ut:r.j.updateTime}}):Promise.resolve({items:{},ut:null});
+ var get=needRemote?api('GET',bPath(lab,b)).then(function(r){cnt('r',1);if(r.status===404)return{items:{},ut:null};
+  /* بَكِت ممنوع على الدور (مثل الأسعار لغير مدير المحطة/الجودة): يتخطى بدل ما يوقف المزامنة كلها */
+  if(r.status===403)return{items:{},ut:null,denied:1}
+  if(r.status!==200)throw new Error(PQ.friendly('bucket '+r.status));return{items:parseItems(r.j),ut:r.j.updateTime}}):Promise.resolve({items:{},ut:null});
  return get.then(function(R){PULLED[b]=1;var out={},push=false,newBase={},ids={};
   Object.keys(L).forEach(function(k){if(L[k].b===b)ids[L[k].id]=1});Object.keys(R.items).forEach(function(i){ids[i]=1});Object.keys(bi).forEach(function(i){ids[i]=1});
   var allowed=[me.role].concat(me.xroles||[]).some(function(r){return canWrite(r,b)}),merged=Object.assign({},R.items);

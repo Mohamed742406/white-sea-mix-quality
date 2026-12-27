@@ -252,6 +252,9 @@ function draw(){
   +'<div class="pq-card"><h3 style="margin:0 0 4px">٢) نطاق المسح</h3><div id="wp-scope"></div></div>'
   +'<div class="pq-card" style="border:2px solid #b91c1c"><h3 style="margin:0 0 4px;color:#b91c1c">٣) التأكيد والمسح</h3><div class="pq-mut" style="font-size:12.5px">المسح مبيرجعش. الرجوع الوحيد هو ملف النسخة الاحتياطية اللي نزّلته.</div><div id="wp-step3"></div></div>'
   +'<div id="wp-result"></div>'
+  +'<div class="pq-card"><h3 style="margin:0 0 4px">ترحيل حقل المحطة</h3>'
+  +'<div class="pq-mut" style="font-size:12.5px;margin-bottom:8px">بيضيف حقل المحطة لكل العينات والخلاطات القديمة. اتشغّل مرة واحدة بعد رفع النسخة الجديدة <b>وقبل</b> نشر قواعد Firestore الجديدة، وإلا العينات القديمة مش هتظهر في صفحات العينات والكسر (البيانات نفسها مش بتتأثر).</div>'
+  +'<button class="pq-btn sm" id="wp-mig">ترحيل حقل المحطة</button><div id="wp-migmsg" class="pq-mut" style="font-size:12px;margin-top:6px"></div></div>'
   +'<div class="pq-card"><h3 style="margin:0 0 4px">استرجاع نسخة احتياطية</h3><div class="pq-mut" style="font-size:12.5px;margin-bottom:8px">لو حصل مسح بالغلط أو عايز ترجع البيانات التجريبية: اختار ملف النسخة، أو ارجع لآخر نسخة محفوظة على الجهاز.</div>'
   +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="pq-btn ghost" style="cursor:pointer">اختار ملف النسخة<input id="wp-file" type="file" accept=".json,application/json" style="display:none"></label>'
   +'<button class="pq-btn ghost" id="wp-idb">استرجاع آخر نسخة على الجهاز</button>'
@@ -274,6 +277,12 @@ function draw(){
     +'<div class="pq-mut" style="font-size:12.5px;margin-top:6px">'+restoreSummary(obj)+'</div>'
     +'<div style="margin-top:8px"><button class="pq-btn gr" id="wp-rgo2">استرجع النسخة دي</button></div></div>';
    var g=el('wp-rgo2');if(g)g.onclick=function(){g.disabled=true;doRestore(obj)}},function(){alert('تعذر قراءة النسخة المحفوظة على الجهاز.')})};
+ var mg=el('wp-mig');if(mg)mg.onclick=function(){
+  if(!confirm('ترحيل حقل المحطة لكل العينات والخلاطات القديمة؟ العملية بتكتب على المستندات الناقصة بس.'))return;
+  mg.disabled=true;var msg=el('wp-migmsg');
+  PQ.migrateLab(function(i,n,u){if(msg)msg.textContent='جارٍ الترحيل… '+i+' من '+n+' صبة — اتعدّل '+u+' مستند'})
+   .then(function(r){if(msg)msg.innerHTML='<b>خلص الترحيل.</b> صبات: '+r.pours+' — مستندات اتعدّلت: '+r.updated+'<br>تقدر تنشر قواعد Firestore الجديدة بعد كده.'},
+         function(e){mg.disabled=false;if(msg)msg.innerHTML='<b>فشل الترحيل:</b> '+esc(PQ.friendly(e))})};
  bindRefresh();refreshCounts().catch(function(){})}
 
 PQui.boot('مسح البيانات والبدء من جديد',function(m){me=m;if(!isManager(m)){deny();return}draw()});

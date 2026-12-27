@@ -89,7 +89,8 @@ service cloud.firestore {
     }
 
     match /station_labs/{lab}/b/{bucket} {
-      allow read: if stMember(lab);
+      /* بَكِت الأسعار (cost) لمدير المحطة/الجودة بس — كان كل عضو يقرأ أسعار الخلطات */
+      allow read: if stMember(lab) && (bucket != 'cost' || isMQ());
       allow create, update: if stMember(lab) && stCanWrite(bucket);
       allow delete: if false;
     }
@@ -212,17 +213,21 @@ service cloud.firestore {
 
     // collection-group queries (samples, breaks, dashboard). Firestore cannot check the lab of an
     // unfiltered group query, so this is any active listed user. Known limit: with a second lab, its users could read these two.
+    /* عزل المحطات: كل مستند عينة/خلاطة بيحمل حقل lab، والقراءة عبر المجموعات لازم تطابق محطة المستخدم.
+       المستندات القديمة اللي مالها حقل lab لازم تتضاف لها من «مسح البيانات والبدء من جديد» → ترحيل حقل المحطة
+       قبل نشر القواعد دي، وإلا مش هتظهر في صفحات العينات/الكسر. */
     match /{path=**}/sets/{id} {
-      allow read: if stActive();
+      allow read: if stActive() && resource.data.lab == get(stUser()).data.lab;
     }
     match /{path=**}/trucks/{id} {
-      allow read: if stActive();
+      allow read: if stActive() && resource.data.lab == get(stUser()).data.lab;
     }
 
     // مستلمو إشعارات المحطة (صفحة «مستلمو الإشعارات»). القراءة لكل أعضاء المحطة عشان الإشعارات تلاقي مستلميها،
     // والتعديل لمدير المحطة ومدير الجودة.
     match /station_labs/{lab}/pq_recipients/{id} {
-      allow read: if stMember(lab);
+      /* إيميلات المستلمين لمدير المحطة/الجودة بس (كانت مكشوفة لكل عضو) */
+      allow read: if stMember(lab) && isMQ();
       allow create, update, delete: if stMember(lab) && isMQ();
     }
 
@@ -245,10 +250,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // meta: settings/limits by manager/quality. The two counters are bumped by anyone who registers a pour or a truck.
+    // meta: settings/limits by manager/quality.
+    // العدادات: أي عضو بيبدأ صبة/كود بيزوّدها، لكن ما يقدرش يصفّرها أو ينقّصها (كان فني/مشغل يقدر يكتب 0).
     match /station_labs/{lab}/pq_meta/{id} {
-      allow read: if stMember(lab);
-      allow create, update: if stMember(lab) && (isMQ() || (id in ['counters', 'codeseq'] && hasAnyR(['technician', 'dispatcher', 'operator'])));
+      /* إعدادات الإرسال (مفاتيح EmailJS) في mailcfg — مقروءة لمدير المحطة/الجودة بس */
+      allow read: if stMember(lab) && (id != 'mailcfg' || isMQ());
+      allow create: if stMember(lab) && (isMQ()
+        || (id == 'counters' && request.resource.data.keys().hasOnly(['pourSeq']) && hasAnyR(['technician', 'dispatcher', 'operator']))
+        || (id.matches('codeseq_[0-9]{4}') && request.resource.data.keys().hasOnly(['seq']) && hasAnyR(['technician', 'dispatcher', 'operator'])));
+      allow update: if stMember(lab) && (isMQ()
+        || (id == 'counters'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pourSeq'])
+            && request.resource.data.pourSeq >= resource.data.get('pourSeq', 0)
+            && hasAnyR(['technician', 'dispatcher', 'operator']))
+        || (id.matches('codeseq_[0-9]{4}')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seq'])
+            && request.resource.data.seq >= resource.data.get('seq', 0)
+            && hasAnyR(['technician', 'dispatcher', 'operator'])));
       allow delete: if false;
     }
 

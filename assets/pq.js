@@ -140,7 +140,12 @@ function listColl(path,pageSize){var key=path+(pageSize?'?'+pageSize:'');
  return api('GET',path+(pageSize?'?pageSize='+pageSize:'')).then(function(r){if(r.status===404)return[];if(r.status!==200)throw new Error(errTxt('list',r.status));var d=((r.j&&r.j.documents)||[]).map(decDoc);cacheSet(key,d);return d},function(e){var c=cacheGet(key);if(c&&netErr(e))return c;throw e})}
 function listCollAnon(path,pageSize){return apiAnon(path+(pageSize?'?pageSize='+pageSize:'')).then(function(r){if(r.status!==200)return[];return((r.j&&r.j.documents)||[]).map(decDoc)})}
 /* collection group query (across all pours) */
-function queryGroup(collId,filters,limit){var q={structuredQuery:{from:[{collectionId:collId,allDescendants:true}],limit:limit||500}};
+function queryGroup(collId,filters,limit){
+ /* عزل المحطات: استعلامات المجموعات (العينات/الخلاطات) بقت مفلترة بالمحطة دايمًا — القواعد بترفض
+    أي استعلام من غير فلتر المحطة، فالفلتر بيتضاف هنا مرة واحدة لكل الصفحات. */
+ filters=(filters||[]).slice();
+ if((collId==='sets'||collId==='trucks')&&lab()&&!filters.some(function(x){return x.f==='lab'}))filters.push({f:'lab',v:lab()});
+ var q={structuredQuery:{from:[{collectionId:collId,allDescendants:true}],limit:limit||500}};
  if(filters&&filters.length)q.structuredQuery.where={compositeFilter:{op:'AND',filters:filters.map(function(x){return{fieldFilter:{field:{fieldPath:x.f},op:x.op||'EQUAL',value:enc(x.v)}}})}};
  var key='qg:'+collId+':'+JSON.stringify(filters||[])+':'+(limit||500);
  return api('POST',':runQuery',null,q).then(function(r){if(r.status!==200)throw new Error(errTxt('query',r.status,r.j));
@@ -201,8 +206,21 @@ if(navigator.onLine&&outbox().length)flush().then(function(n){if(n&&!busy())try{
 /* ---- sample group codes: one counter per year at pq_meta/codeseq (field y<year>) ---- */
 function codeLetters(i){var s='';i=Math.floor(i);do{s=String.fromCharCode(65+i%26)+s;i=Math.floor(i/26)-1}while(i>=0);return s}
 function codeFmt(seq,year){var B=window.PQ_CODE_BLOCK||100,P=window.PQ_CODE_PREFIX||'WSM';return P+' '+(((seq-1)%B)+1)+'-'+codeLetters(Math.floor((seq-1)/B))+' '+year}
+/* عدّاد الأكواد بقى مستند مستقل لكل سنة (pq_meta/codeseq_YYYY بحقل seq) عشان القواعد تقدر تمنع تصفيره
+   أو تنقيصه من أي عضو غير مدير المحطة/الجودة. المستند القديم codeseq (حقل yYYYY) بيتقرا مرة واحدة كبداية. */
 function allocCodes(date,count){var y=String(date||today()).slice(0,4);count=Math.max(1,parseInt(count,10)||1);
- return incr(labPath()+'/pq_meta/codeseq','y'+y,count).then(function(last){var seqs=[],codes=[];for(var s=last-count+1;s<=last;s++){seqs.push(s);codes.push(codeFmt(s,y))}return{codes:codes,codeSeqs:seqs,codeYear:+y,groups:count}})}
+ var dp=labPath()+'/pq_meta/codeseq_'+y;
+ return getDoc(dp).then(function(d){
+  if(d&&isFinite(+d.seq))return +d.seq;
+  return getDoc(labPath()+'/pq_meta/codeseq').then(function(old){
+   var seed=(old&&isFinite(+old['y'+y]))?+old['y'+y]:0;
+   if(!seed)return 0;
+   return createDoc(labPath()+'/pq_meta','codeseq_'+y,{seq:seed}).then(function(){return seed},function(){return 0});
+  },function(){return 0});
+ }).then(function(seed){
+  var start=seed;
+  return incr(dp,'seq',count).then(function(last){var seqs=[],codes=[];for(var s=last-count+1;s<=last;s++){seqs.push(s);codes.push(codeFmt(s,y))}return{codes:codes,codeSeqs:seqs,codeYear:+y,groups:count}});
+ })}
 /* كود الصبة: الجهاز بيسأل السيرفر الأول هل الكود اتكتب من جهاز تاني، وبيكتب بشرط إن الصبة ماتغيرتش
    (updateTime). لو جهاز تاني سبق، بيستخدم كوده بدل ما يحرق كود جديد. */
 function ensurePourCode(pourId,pour){
@@ -231,7 +249,10 @@ function notify(toEmail,kind,text,data,quiet,docId){if(!toEmail)return Promise.r
  var doc={at:Date.now(),kind:kind,text:text,read:false,by:email()};if(data)doc.data=data;
  return api('PATCH','/station_labs/'+encodeURIComponent(lab())+'/pq_notify/'+encodeURIComponent(toEmail)+'/items/'+encodeURIComponent(id),null,{fields:encF(doc)}).then(function(r){if(r.status===200&&!quiet)mailNotify(text).catch(function(){});return r.status===200},function(){return false})}
 /* optional email fan-out: EmailJS from the browser, only when the plant fills its settings and switches it on */
-function mailNotify(text,subject){return settings().catch(function(){return null}).then(function(st){
+/* إعدادات الإرسال بقت في pq_meta/mailcfg (مدير المحطة/الجودة بس). غير كده الإرسال مابيشتغلش أصلًا
+   ولا حد غيرهم يقدر يقرا مفاتيح EmailJS أو إيميلات المستلمين. */
+function mailCfg(){return getDoc(labPath()+'/pq_meta/mailcfg').catch(function(){return null})}
+function mailNotify(text,subject){return mailCfg().then(function(st){
  if(!st||!st.notifyOn||!st.ejsKey||!st.ejsService||!st.ejsTemplate)return false;
  return listColl(labPath()+'/pq_recipients',50).catch(function(){return[]}).then(function(rs){
   var to=(rs||[]).filter(function(r){return r.active!==false&&r.email}).map(function(r){return r.email});
@@ -311,6 +332,25 @@ function publishShare(token,opt){opt=opt||{};var ids=opt.pourIds||[];
 function refreshPub(token){if(!token)return Promise.resolve(false);
  return getDoc('/pq_pub/'+token).then(function(d){if(!d||d.active===false)return false;return publishShare(token,{pourIds:[d.pourId],site:d.site,items:d.items}).then(function(){return true})},function(){return false})}
 function revokeShare(token){return patchDoc('/pq_pub/'+token,{active:false})}
+/* ترحيل حقل المحطة: مستندات العينات والخلاطات القديمة مالها حقل lab، فبتختفي من استعلامات المجموعات
+   بعد نشر القواعد الجديدة. الدالة دي بتقرا الصبات ومجموعاتها الفرعية (مسموح في القواعد القديمة والجديدة)
+   وبتضيف الحقل الناقص. مدير المحطة بس، وبتشتغل أكتر من مرة بأمان. */
+function migrateLab(onStep){
+ if(!hasAny(['manager']))return Promise.reject(new Error('manager-only'));
+ var updated=0,touched=0;
+ function fill(base,list){
+  var miss=(list||[]).filter(function(d){return !d.lab});
+  return miss.reduce(function(ch,d){return ch.then(function(){
+   return patchDoc(base+'/'+d._id,{lab:lab()}).then(function(){updated++;return 1},function(){return 0})})},Promise.resolve(0));
+ }
+ return listColl(labPath()+'/pq_pours',500).then(function(ps){
+  return ps.reduce(function(ch,p,i){return ch.then(function(){
+   return Promise.all([listColl(p._path+'/sets',200).catch(function(){return[]}),listColl(p._path+'/trucks',200).catch(function(){return[]})])
+    .then(function(r){return fill(p._path+'/sets',r[0]).then(function(){return fill(p._path+'/trucks',r[1])})})
+    .then(function(){touched++;if(onStep)try{onStep(touched,ps.length,updated)}catch(e){}});
+  })},Promise.resolve()).then(function(){return{updated:updated,pours:ps.length}});
+ });
+}
 function createShare(scope){var tok=newToken();var doc={lab:lab(),at:Date.now(),by:email(),active:true};
  if(scope.site)doc.site=scope.site;if(scope.pourId)doc.pourId=scope.pourId;if(scope.pourIds)doc.pourIds=scope.pourIds;doc.items=scope.items||['pours','results'];
  var ids=scope.pourIds||(scope.pourId?[scope.pourId]:[]);
@@ -359,7 +399,7 @@ function stationCloud(){if(!lab())return Promise.resolve(null);
   var al={};(r[2]||[]).forEach(function(x){var k=x.id.split(':').slice(-1)[0];if(k)al[k]=x.val});
   if(!gs.length&&!ms.length)return null;
   return {materials:ms,grades:gs,admLock:(al.productId?al:{})}}).catch(function(){return null})}
-window.PQ={imgSrc:imgSrc,imgUrl:imgUrl,genId:genId,pourSnapshot:pourSnapshot,publishShare:publishShare,refreshPub:refreshPub,revokeShare:revokeShare,outboxDead:outboxDead,fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,onPour:onPour,PERM:PERM,stationCloud:stationCloud,
+window.PQ={migrateLab:migrateLab,mailCfg:mailCfg,imgSrc:imgSrc,imgUrl:imgUrl,genId:genId,pourSnapshot:pourSnapshot,publishShare:publishShare,refreshPub:refreshPub,revokeShare:revokeShare,outboxDead:outboxDead,fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,onPour:onPour,PERM:PERM,stationCloud:stationCloud,
  quotaText:quotaTxt,friendly:friendly,errText:errTxt,getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,
