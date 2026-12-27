@@ -152,7 +152,9 @@ service cloud.firestore {
       allow update: if stMember(lab) && (isMQ()
         || (resource.data.status in ['open', 'planned'] && request.resource.data.site == resource.data.site
             && request.resource.data.get('status', 'open') in ['open', 'planned']
-            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['sigs'])
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['sigs'])
+                || (request.resource.data.get('sigs', {}).diff(resource.data.get('sigs', {})).affectedKeys().hasOnly(['tech'])
+                    && request.resource.data.get('sigs', {}).get('tech', {}).get('by', '') == stEmail()))
             && (hasR('dispatcher') || (hasR('technician') && (resource.data.site in mySites() || stEmail() in resource.data.get('techs', []))))));
       allow delete: if stMember(lab) && hasR('manager');
 
@@ -166,17 +168,20 @@ service cloud.firestore {
         allow read: if stMember(lab);
         allow create, update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid) || isSampler());
       }
+      /* بعد الكسر النتيجة مقفولة على الفني/فني العينات — كان يقدّر يغيّر نتيجة 28 يوم بعد ما تتسجل.
+         create وupdate منفصلين عشان قاعدة الإنشاء ماتلمسش resource (مش موجود أصلًا). */
       match /sets/{s} {
         allow read: if stMember(lab);
-        /* بعد الكسر النتيجة مقفولة على الفني/فني العينات — كان يقدّر يغيّر نتيجة 28 يوم بعد ما تتسجل */
-        allow create, update: if stMember(lab) && (isMQ()
-          || ((techOnPour(lab, pid) || isSampler()) && (!exists(resource) || resource.data.get('stage', 'cast') != 'broken')));
+        allow create: if stMember(lab) && (isMQ() || techOnPour(lab, pid) || isSampler());
+        allow update: if stMember(lab) && (isMQ()
+          || ((techOnPour(lab, pid) || isSampler()) && resource.data.get('stage', 'cast') != 'broken'));
         allow delete: if stMember(lab) && hasR('manager');
       }
       match /sets/{s}/cubes/{c} {
         allow read: if stMember(lab);
-        allow create, update: if stMember(lab) && (isMQ()
-          || ((techOnPour(lab, pid) || isSampler()) && (!exists(resource) || resource.data.get('mpa', '') == '')));
+        allow create: if stMember(lab) && (isMQ() || techOnPour(lab, pid) || isSampler());
+        allow update: if stMember(lab) && (isMQ()
+          || ((techOnPour(lab, pid) || isSampler()) && resource.data.get('mpa', '') == ''));
         allow delete: if stMember(lab) && hasR('manager');
       }
       match /photos/{ph} {
