@@ -171,6 +171,13 @@ service cloud.firestore {
       allow read: if stSigned() && exists(stUser());
     }
 
+    // مستلمو إشعارات المحطة (صفحة «مستلمو الإشعارات»). القراءة لكل أعضاء المحطة عشان الإشعارات تلاقي مستلميها،
+    // والتعديل لمدير المحطة ومدير الجودة. المجموعة دي كانت من غير قاعدة خالص، فكانت القراءة والكتابة بترجع 403.
+    match /station_labs/{lab}/pq_recipients/{id} {
+      allow read: if stMember(lab);
+      allow create, update, delete: if stMember(lab) && isMQ();
+    }
+
     match /station_labs/{lab}/pq_sites/{id} {
       allow read: if stMember(lab);
       allow create, update: if stMember(lab) && isMQ();

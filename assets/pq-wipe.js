@@ -31,7 +31,8 @@ function countsHtml(c){
   ['حركات المخزون والإنتاج والهالك',ob.op,'stock'],['الإشعارات المسجلة',c.notify||0,'notify']];
  var keepRows=[['المستخدمون والأدوار',c.users],['العملاء والمواقع',c.sites],['مصادر الخامات',c.sources],
   ['الخلطات المسجلة والخامات وأسعارها',ob.keep],['إعدادات المحطة والصلاحيات',1],['سجل التعديلات',1]];
- return '<div class="pq-grid c2" style="gap:10px"><div><div class="pq-mut" style="font-weight:800;margin-bottom:4px">بيانات التشغيل الموجودة الآن</div>'
+ var dn=(c.denied&&c.denied.length)?'<div class="pq-note" style="background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:12px;margin-bottom:8px">قواعد فايربيز مش سامحة بقراءة: <b>'+esc(c.denied.join('، '))+'</b> — اتعاملنا معاها كأنها فاضية والمسح بيكمّل عادي. لو محتاج تتأكد من محتواها، لازم تتضاف قاعدتها (الملف بيتبعت مع التعديلات).</div>':'';
+ return dn+'<div class="pq-grid c2" style="gap:10px"><div><div class="pq-mut" style="font-weight:800;margin-bottom:4px">بيانات التشغيل الموجودة الآن</div>'
   +'<div class="pq-tw"><table class="pq-tbl"><tbody>'+rows.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td style="width:80px;text-align:left"><b>'+n0(r[1])+'</b></td></tr>'}).join('')+'</tbody></table></div></div>'
   +'<div><div class="pq-mut" style="font-weight:800;margin-bottom:4px">بيانات هتفضل زي ما هي</div>'
   +'<div class="pq-tw"><table class="pq-tbl"><tbody>'+keepRows.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td style="width:80px;text-align:left"><b>'+n0(r[1])+'</b></td></tr>'}).join('')+'</tbody></table></div></div></div>'
@@ -131,6 +132,8 @@ async function doWipe(){
   +(sc.mixes?'، والخلطات المسجلة':'')+(sc.clients?'، والعملاء والمواقع':'')+'. مفيش رجوع غير من ملف النسخة. نكمل؟';
  if(!confirm(txt))return;
  S.busy=true;setStatus('');
+ /* طول ما المسح شغال: ممنوع محرك المزامنة يرفع أي حاجة من الجهاز ده */
+ try{localStorage.setItem((window.CCk?CCk.n('cc-wiping'):'cc-wiping'),'1')}catch(e){}
  try{
   var fp=await PQPurge.fingerprint();
   if(!PQPurge.sameFp(fp,S.snap.fingerprint)){
@@ -148,9 +151,17 @@ async function doWipe(){
   var res=await PQPurge.wipe(sc,function(t){var x=el('wp-wstep');if(x)x.textContent=t});
   PQPurge.clearLocal();
   S.result=res;S.busy=false;S.snap=null;S.saved=false;S.verified=false;
-  drawResult();drawSteps();refreshCounts().catch(function(){});
+  drawResult();drawSteps();drawLog();refreshCounts().catch(function(){});
  }catch(e){S.busy=false;
-  var x=el('wp-wstep');if(x)x.innerHTML='<span style="color:#b91c1c;font-weight:700">وقف المسح: '+esc((e&&e.message)||e)+'</span>';drawSteps()}}
+  try{localStorage.removeItem((window.CCk?CCk.n('cc-wiping'):'cc-wiping'))}catch(e2){}
+  var msg=String((e&&e.message)||e);
+  var box=el('wp-result');
+  if(box)box.innerHTML='<div class="pq-card" style="border:2px solid #b91c1c;background:#fef2f2"><h3 style="margin:0 0 6px;color:#991b1b">المسح مااكتملش</h3>'
+   +'<div style="font-size:13px;line-height:1.9">'+esc(msg)+'</div>'
+   +'<div class="pq-mut" style="font-size:12.5px;margin-top:6px">بيانات الجهاز مااتمسحتش عشان مايحصلش نص مسح. اتأكد من الإنترنت واضغط «امسح» تاني — النسخة الاحتياطية اللي نزّلتها في أمان على جهازك.</div>'
+   +'<div style="margin-top:10px"><button class="pq-btn gr" id="wp-retry">حاول تاني</button></div></div>';
+  var rb=el('wp-retry');if(rb)rb.onclick=function(){S.result=null;drawSteps();if(el('wp-result'))el('wp-result').innerHTML=''};
+  var x=el('wp-wstep');if(x)x.innerHTML='';drawSteps()}}
 
 function drawResult(){
  var box=el('wp-result');if(!box||!S.result)return;var r=S.result;
@@ -160,6 +171,8 @@ function drawResult(){
   +'<div style="margin-top:8px;font-size:13px">'+chip(n0(r.cols.complaints||0)+' بلاغ','n')+' '+chip(n0(r.cols.mtests||0)+' اختبار مواد','n')+' '+chip(n0(r.cols.sched||0)+' يوم جدول','n')+' '
   +(r.notify?chip(n0(r.notify)+' إشعار','n'):'')+(r.shares?chip(n0(r.shares)+' رابط استشاري ملغي','y'):'')+(r.mixes?chip(n0(r.mixes)+' خلطة','y'):'')+(r.clients?chip(n0(r.clients)+' عميل/موقع','y'):'')+'</div>'
   +(r.notifyBlocked?'<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b;font-size:12.5px;margin-top:8px">الإشعارات المسجلة مااتمسحتش: قواعد فايربيز لسه مااتنشرتش بالقاعدة الجديدة اللي بتسمح لمدير المحطة بمسح الإشعارات. البيانات التانية كلها اتمسحت عادي. راجع القاعدة، وبعد نشرها امسح الإشعارات من نفس الصفحة.</div>':'')
+  +((r.denied&&r.denied.length)?'<div class="pq-note" style="background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:12px;margin-top:8px">مش مقروء بسبب قواعد فايربيز: <b>'+esc(r.denied.join('، '))+'</b> — اتعاملنا معاها كأنها فاضية.</div>':'')
+  +(r.verify?'<div class="pq-note" style="background:#ecfdf5;border:1px solid #10b981;color:#065f46;font-size:12.5px;margin-top:8px"><b>اتأكدنا من السيرفر بعد المسح:</b> '+n0(r.verify.pours)+' صبة · '+n0(r.verify.sched)+' يوم جدول · '+n0(r.verify.complaints)+' بلاغ · '+n0(r.verify.mtests)+' اختبار مواد · '+n0(r.verify.notify)+' إشعار · '+n0(r.verify.buckets)+' سجل مخزن. يعني البيانات مش موجودة على السيرفر ومش هترجع لما تفتح المنصة تاني.</div>':'')
   +'<div class="pq-mut" style="font-size:12.5px;margin-top:8px">اللي فضل: المستخدمين والأدوار، العملاء والمواقع'+(r.clients?' (اتمسحوا باختيارك)':'')+'، الخلطات'+(r.mixes?' (اتمسحت باختيارك)':'')+'، إعدادات المحطة واللوجو، وسجل التعديلات. '
   +'الإشعارات المسجلة اتمسحت كمان، وروابط الاستشاري اتلغت.</div>'
   +'<div style="margin-top:10px"><button class="pq-btn gr" id="wp-reload">تحديث الصفحة لبدء العمل</button></div></div>';

@@ -34,20 +34,34 @@ function full(path){var C=CCVer.cfg();return 'projects/'+C.projectId+'/databases
 function strip(d){var o={};Object.keys(d||{}).forEach(function(k){if(k==='_id'||k==='_path'||k==='_ut')return;o[k]=d[k]});return o}
 function sleep(ms){return new Promise(function(ok){setTimeout(ok,ms)})}
 /* ---------- reads ---------- */
+/* مجموعة مش موجودة (404) أو قواعد فايربيز مش سامحة بقراءتها (403): بنتعامل معاها كأنها فاضية
+   وبنفتكر اسمها، عشان صفحة المسح تكمّل شغلها وتقول للمستخدم أي مجموعة مش مقروءة بدل ما تقف. */
+var DENIED=[];
+function denied(path){var a=String(path).split('/'),k=a.pop();if(k==='items'&&a.length)k='pq_notify';
+ if(DENIED.indexOf(k)<0)DENIED.push(k)}
 async function listAll(path,onPage){var out=[],tok='';
  for(;;){var q='pageSize=300'+(tok?'&pageToken='+encodeURIComponent(tok):'');
   var r=await PQ.api('GET',path+(path.indexOf('?')>=0?'&':'?')+q);
   if(r.status===404)return out;
+  if(r.status===403){denied(path);return out}
   if(r.status!==200)throw new Error('قراءة '+path+' ('+r.status+')');
   ((r.j&&r.j.documents)||[]).forEach(function(d){out.push(docOf(d))});
   tok=(r.j&&r.j.nextPageToken)||'';
   if(onPage)onPage(out.length,path);
   if(!tok)return out}}
 async function getDoc(path){var r=await PQ.api('GET',path);if(r.status===404)return null;
+ if(r.status===403){denied(path);return null}
  if(r.status!==200)throw new Error('قراءة '+path+' ('+r.status+')');return docOf(r.j)}
 /* ---------- writes ---------- */
+/* المسح بيكتب على السيرفر مباشرة: ممنوع يدخل في طابور الأوفلاين، لأن الطابور بيتشال مع مسح بيانات الجهاز
+   فالحذف يضيع والسيرفر يفضل زي ما هو. أي فشل شبكة هنا لازم يوقف العملية ويظهر للمستخدم. */
+async function strictCommit(writes){
+ var r;try{r=await PQ.api('POST',':commit',null,{writes:writes})}
+ catch(e){throw new Error('تعذر الوصول للسيرفر، فالحذف ماابتداش. اتأكد من الإنترنت وحاول تاني — البيانات زي ما هي.')}
+ if(r.status!==200)throw new Error('فشل الحذف على السيرفر ('+r.status+') — '+String(JSON.stringify(r.j||{})).slice(0,120));
+ return true}
 function runBatches(writes,onProg){var bs=[],i;for(i=0;i<writes.length;i+=180)bs.push(writes.slice(i,i+180));
- return bs.reduce(function(p,b,ix){return p.then(function(){return PQ.commit(b).then(function(){if(onProg)onProg(ix+1,bs.length)})})},Promise.resolve())}
+ return bs.reduce(function(p,b,ix){return p.then(function(){return strictCommit(b).then(function(){if(onProg)onProg(ix+1,bs.length)})})},Promise.resolve())}
 async function delPaths(paths,onProg){if(!paths.length)return 0;
  await runBatches(paths.map(function(p){return{delete:full(p)}}),onProg);return paths.length}
 async function putDoc(path,data){var keys=Object.keys(data||{});
@@ -61,7 +75,7 @@ async function putDocs(list,onProg){var writes=list.map(function(x){return{updat
 async function meta(){return (await getDoc(LP()+'/m/meta'))||{}}
 function bucketList(m){var out=[];Object.keys(m||{}).forEach(function(k){
  if(k.indexOf('f_')!==0||typeof m[k]!=='string')return;var v=m[k],i=v.indexOf('|');
- var name=i>0?v.slice(0,i):v;if(name)out.push({name:name,rev:i>0?v.slice(i+1):''})});
+ var name=i>0?v.slice(0,i):v;if(!name||name==='wipe'||name.indexOf('zw_')===0)return;out.push({name:name,rev:i>0?v.slice(i+1):''})});
  return out}
 async function bucketItems(name){var d=await getDoc(LP()+'/b/'+encodeURIComponent(name));return (d&&d.items)||{}}
 function encItems(items){var m={};Object.keys(items||{}).forEach(function(id){var x=items[id];
@@ -101,6 +115,7 @@ async function notifyAll(){var out=[],ems=await notifyUsers();
 async function counts(onStep){
  var out={pours:0,trucks:0,sets:0,cubes:0,photos:0,sites:0,sched:0,sources:0,mtests:0,complaints:0,f18:0,recipients:0,shares:0,users:0,buckets:{}};
  function step(t){if(onStep)onStep(t)}
+ DENIED.length=0;
  var flat=await Promise.all(['pq_sites','pq_sched','pq_sources','pq_mtests','pq_complaints','pq_f18','pq_recipients'].map(function(c){return listAll(LP()+'/'+c)}));
  out.sites=flat[0].length;out.sched=flat[1].length;out.sources=flat[2].length;out.mtests=flat[3].length;
  out.complaints=flat[4].length;out.f18=flat[5].length;out.recipients=flat[6].length;
@@ -120,7 +135,7 @@ async function counts(onStep){
   out.trucks+=r[0].length;out.sets+=r[1].length;out.photos+=r[2].length;
   for(var j=0;j<r[1].length;j++){var cs=await listAll(P+'/sets/'+r[1][j]._id+'/cubes');out.cubes+=cs.length}
   step('الصبات: '+(i+1)+' / '+pours.length+' — عربيات '+out.trucks+' · عينات '+out.sets+' · مكعبات '+out.cubes)}
- return out}
+ out.denied=DENIED.slice();return out}
 /* a cheap signature of the live data: compared before the wipe so a stale backup can never be the only copy */
 function hsh(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)}
 async function fingerprint(){
@@ -252,7 +267,9 @@ async function deletePour(pid,pour,onStep){
  return done}
 /* ---------- wipe ---------- */
 async function wipe(scope,onStep){
- scope=scope||{};var res={buckets:{},pours:0,trucks:0,sets:0,cubes:0,photos:0,cols:{},mixes:0,clients:0,counters:0,shares:0};
+ scope=scope||{};DENIED.length=0;
+ if(!navigator.onLine)throw new Error('مفيش اتصال بالإنترنت دلوقتي. المسح بيتم على السيرفر، فلازم تكون متصل.');
+ try{await listAll(LP()+'/pq_sites')}catch(e){throw new Error('تعذر الوصول للسيرفر. المسح بيتم على السيرفر، فلازم تكون متصل بالإنترنت.')}var res={buckets:{},pours:0,trucks:0,sets:0,cubes:0,photos:0,cols:{},mixes:0,clients:0,counters:0,shares:0};
  function step(t){if(onStep)onStep(t)}
  var pours=await listAll(LP()+'/pq_pours');
  var sites=await listAll(LP()+'/pq_sites');
@@ -311,6 +328,12 @@ async function wipe(scope,onStep){
   if(scope.clients&&name==='clientsraw')res.clients=n;
   step('تفريغ المخازن: '+(b+1)+' / '+kill.length);
   if(n)await saveBucket(name,items,String(Date.now())+Math.random().toString(36).slice(2,6))}
+ /* 3ب) علامة المسح: كل جهاز يفتح المنصة بعد كده يمسح نسخته المحلية قبل أي رفع،
+    وإلا جهاز عنده نسخة قديمة كان هيرجّع البيانات للسحابة من تاني. */
+ step('تعليم كل الأجهزة إن البيانات اتمسحت');
+ var wv=Date.now()+'|'+PQ.email()+'|'+((scope.mixes?'mixes+':'')+(scope.clients?'clients+':'')+'op');
+ await putDoc(LP()+'/m/meta',{wipe:wv});
+ res.wipeMark=wv;
  /* 4) clients & sites (only when asked) */
  if(scope.clients){step('حذف العملاء والمواقع');
   res.clients+=sites.length;
@@ -328,7 +351,29 @@ async function wipe(scope,onStep){
  for(var s=0;s<(shares||[]).length;s++){var sh=shares[s];
   if(sh.lab!==PQ.lab()||sh.active===false)continue;
   res.shares++;await putDoc('/pq_shares/'+sh._id,{active:false,revokedAt:Date.now(),revokedBy:PQ.email()})}
- /* 7) the log entry: who, when, how many */
+ /* 7) تحقق: نقرا السيرفر تاني ونتأكد إن اللي المفروض يتمسح اتمسح فعلًا */
+ step('التأكد من السيرفر إن البيانات اتمسحت');
+ var chk={pours:(await listAll(LP()+'/pq_pours')).length,sched:(await listAll(LP()+'/pq_sched')).length,
+  complaints:(await listAll(LP()+'/pq_complaints')).length,mtests:(await listAll(LP()+'/pq_mtests')).length,
+  f18:(await listAll(LP()+'/pq_f18')).length,notify:0};
+ var ems2=await notifyUsers();
+ for(var q2=0;q2<ems2.length;q2++){chk.notify+=(await notifyItems(ems2[q2])).length}
+ var ob2=await meta(),bl2=bucketList(ob2),left=0;
+ for(var b2=0;b2<bl2.length;b2++){if(!bucketKind(bl2[b2].name)&&!(scope.mixes&&bl2[b2].name==='grades')&&!(scope.clients&&bl2[b2].name==='clientsraw'))continue;
+  left+=countBucketItems(await bucketItems(bl2[b2].name)).live}
+ chk.buckets=left;res.verify=chk;
+ var bad=[];
+ if(chk.pours)bad.push(chk.pours+' صبة');
+ if(chk.sched)bad.push(chk.sched+' يوم جدول');
+ if(chk.complaints)bad.push(chk.complaints+' بلاغ');
+ if(chk.mtests)bad.push(chk.mtests+' اختبار مواد');
+ if(chk.f18)bad.push(chk.f18+' خلطة تجريبية');
+ if(chk.buckets)bad.push(chk.buckets+' سجل مخزن');
+ if(chk.notify&&!res.notifyBlocked)bad.push(chk.notify+' إشعار');
+ res.denied=DENIED.slice();
+ if(bad.length){res.incomplete=true;res.leftLabel=bad.join(' · ');
+  throw new Error('المسح مااكتملش على السيرفر — لسه موجود: '+bad.join(' · ')+'. البيانات اللي على الجهاز ماتمسحتش، ومساحتها محفوظة. اتأكد من النت واضغط «امسح» تاني.')}
+ /* 8) the log entry: who, when, how many */
  step('تسجيل العملية في سجل التعديلات');
  var lbl='مسح بيانات التشغيل: '+res.pours+' صبة · '+res.trucks+' عربية · '+res.sets+' عينة · '+res.cubes+' مكعب · '
   +(res.cols.complaints||0)+' بلاغ · '+(res.cols.mtests||0)+' اختبار مواد · '+(res.cols.f18||0)+' خلطة تجريبية'+(res.notify?' · '+res.notify+' إشعار':'')

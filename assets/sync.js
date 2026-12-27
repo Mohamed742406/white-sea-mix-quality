@@ -40,6 +40,24 @@ function applyItem(S,it,val){var p=it.id.split(':'),kind=p[0];
   if(val===null){if(ix>=0)arr.splice(ix,1)}else if(ix>=0)arr[ix]=val;else arr.push(val)}
  else if(kind==='M'){var mp=p[1],key=p.slice(2).join(':');var o=ensure(S,mp);if(val===null)delete o[key];else o[key]=val}
  else if(kind==='S'){setPath(S,p[1],val===null?undefined:val)}}
+/* ---------- علامة المسح ----------
+   المدير لما يمسح بيانات التشغيل، بيحط علامة في m/meta (wipe = وقت|مين|النطاق).
+   أي جهاز بيقرأ العلامة دي أول مرة بعد المسح بيمسح نسخته المحلية ويسقط سجل المزامنة،
+   قبل أي رفع — وإلا الجهاز اللي عنده نسخة قديمة كان هيرفعها وترجع البيانات. */
+function wipeScope(w){var a=String(w||'').split('|');return{ts:+a[0]||0,by:a[1]||'',mixes:/mixes/.test(a[2]||''),clients:/clients/.test(a[2]||'')}}
+function honorWipe(lab,state,w){
+ if(!w||state.wipe===w)return 0;
+ var sc=wipeScope(w),S=jget(SK,{}),n=0;
+ ['inward','deliveries','production','waste','adj','materials','inFields','dlFields'].forEach(function(k){if(S[k]&&S[k].length){n+=S[k].length;S[k]=[]}});
+ if(S.cube&&S.cube.rows&&S.cube.rows.length){n+=S.cube.rows.length;S.cube.rows=[]}
+ if(sc.mixes&&S.grades&&S.grades.length){n+=S.grades.length;S.grades=[]}
+ if(sc.clients&&S.clientsraw&&S.clientsraw.length){n+=S.clientsraw.length;S.clientsraw=[]}
+ S.at=Date.now();ORIG.call(localStorage,CCk.n(SK),JSON.stringify(S));
+ try{CCk.d(CK)}catch(e){}            /* مكعبات المعمل الخام */
+ if(sc.clients){try{CCk.d(KK)}catch(e){}}
+ state.base={};state.rev={};state.wipe=w;saveST(state);
+ return n}
+function wipeMarkOf(mr){try{var fl=(mr.j&&mr.j.fields)||{};return fl.wipe?sv(fl.wipe):''}catch(e){return''}}
 function ST(){return jget('cc_sync_state',{})}
 function saveST(s){jset('cc_sync_state',s)}
 function cnt(kind,n){var d=new Date().toISOString().slice(0,10),c=jget('cc_sync_cnt',{});if(c.d!==d)c={d:d,r:0,w:0};c[kind]+=n;jset('cc_sync_cnt',c)}
@@ -72,12 +90,17 @@ function fname(b){return 'f_'+b.replace(/[^A-Za-z0-9]/g,'_')}
 function parseItems(doc){var o={};var m=((doc.fields||{}).items||{}).mapValue;m=(m&&m.fields)||{};Object.keys(m).forEach(function(id){var f=(m[id].mapValue||{}).fields||{};o[id]={j:sv(f.j),u:+((f.u||{}).integerValue||0),by:sv(f.by),d:!!(f.d&&f.d.booleanValue)}});return o}
 function encItems(o){var m={};Object.keys(o).forEach(function(id){var x=o[id],f={u:{integerValue:String(x.u)},by:{stringValue:x.by||''}};if(x.d)f.d={booleanValue:true};else f.j={stringValue:x.j};m[id]={mapValue:{fields:f}}});return{items:{mapValue:{fields:m}}}}
 var running=false,again=false,ME=null;
-function cycle(why){if(!cfgS().on)return Promise.resolve();if(running){again=true;return Promise.resolve()}running=true;setS({status:'syncing',err:''});
+function cycle(why){if(!cfgS().on)return Promise.resolve();
+ /* مسح جاري على الجهاز ده: ممنوع أي رفع دلوقتي */
+ try{if(ls('cc-wiping'))return Promise.resolve()}catch(e){}
+ if(running){again=true;return Promise.resolve()}running=true;setS({status:'syncing',err:''});
  var P=Promise.resolve().then(function(){if(!CCV()||!CCV().cfg().configured)throw new Error('not-configured');if(!CCV().signedIn())throw new Error('not signed in');return (ME&&Date.now()-ME.t<600000&&ME.e===email()?Promise.resolve(ME.me):whoAmI().then(function(m){ME={me:m,t:Date.now(),e:email()};return m}))}).then(function(me){
   setS({role:me.role,lab:me.lab});if(!me.lab||![me.role].concat(me.xroles||[]).some(function(r){return['manager','operator','technician','quality','storekeeper'].indexOf(r)>=0}))throw new Error('no-role');
   var lab=me.lab,state=ST();if(state.lab!==lab){state={lab:lab,rev:{},base:{}}}state.rev=state.rev||{};state.base=state.base||{};
-  return api('GET',metaPath(lab)).then(function(mr){cnt('r',1);var remRev={};if(mr.status===200){var fl=(mr.j.fields||{});Object.keys(fl).forEach(function(k){var s=sv(fl[k]);var i=s.indexOf('|');if(i>0)remRev[s.slice(0,i)]=s.slice(i+1)})}else if(mr.status!==404)throw new Error('meta '+mr.status);
+  return api('GET',metaPath(lab)).then(function(mr){cnt('r',1);var remRev={};if(mr.status===200){var fl=(mr.j.fields||{});Object.keys(fl).forEach(function(k){if(k.indexOf('f_')!==0)return;var s=sv(fl[k]);var i=s.indexOf('|');if(i>0)remRev[s.slice(0,i)]=s.slice(i+1)})}else if(mr.status!==404)throw new Error('meta '+mr.status);
+   var wm=wipeMarkOf(mr),wiped=honorWipe(lab,state,wm);
    var S=jget(SK,{}),craw=ls(CK)?jget(CK,null):null,kraw=ls(KK)?jget(KK,null):null,L=items(S,craw,kraw),buckets={};
+   if(wiped){setS({status:'ok',last:Date.now(),msg:'اتمسحت بيانات الجهاز بعد مسح المدير'});try{location.reload();return}catch(e){}}
    Object.keys(L).forEach(function(k){buckets[L[k].b]=1});Object.keys(state.base).forEach(function(b){buckets[b]=1});Object.keys(remRev).forEach(function(b){buckets[b]=1});
    var todo=Object.keys(buckets).filter(function(b){var bs=state.base[b];var changedRemote=remRev[b]!==undefined&&(!bs||bs.rev!==remRev[b]);var changedLocal=false;
      var bi=(bs&&bs.items)||{};Object.keys(L).forEach(function(k){if(L[k].b!==b)return;var x=bi[L[k].id];if(!x||x.dead||x.h!==L[k].h)changedLocal=true});Object.keys(bi).forEach(function(id){if(!bi[id].dead&&!L[b+'\u0001'+id])changedLocal=true});return changedRemote||changedLocal});
@@ -141,9 +164,11 @@ function pullAll(){
  return whoAmI().then(function(me){
   var lab=me.lab;if(!lab)return{ok:false,reason:'no-role',applied:0};
   return api('GET',metaPath(lab)).then(function(mr){
-   var remRev={};if(mr.status===200){var fl=(mr.j.fields||{});Object.keys(fl).forEach(function(k){var v=sv(fl[k]);var i=v.indexOf('|');if(i>0)remRev[v.slice(0,i)]=v.slice(i+1)})}
+   var remRev={};if(mr.status===200){var fl=(mr.j.fields||{});Object.keys(fl).forEach(function(k){if(k.indexOf('f_')!==0)return;var v=sv(fl[k]);var i=v.indexOf('|');if(i>0)remRev[v.slice(0,i)]=v.slice(i+1)})}
    var buckets=Object.keys(remRev);
-   if(!buckets.length)return{ok:true,applied:0};
+   var st0=ST();st0.lab=lab;
+   var wiped=honorWipe(lab,st0,wipeMarkOf(mr));
+   if(!buckets.length)return{ok:true,applied:0,wiped:wiped};
    return Promise.all(buckets.map(function(b){return api('GET',bPath(lab,b)).then(function(r){cnt('r',1);return{status:r.status,items:r.status===200?parseItems(r.j):{},ut:(r.j&&r.j.updateTime)||null}})})).then(function(rs){
     var S=jget(SK,{}),state=ST();state.lab=lab;state.base=state.base||{};
     var applied=0,deleted=0;
