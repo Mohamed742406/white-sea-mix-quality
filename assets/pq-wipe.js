@@ -92,14 +92,15 @@ function updateScopeCounts(){
 function drawSteps(){
  var step1=el('wp-step1'),step3=el('wp-step3');
  if(step1){
-  var done=!!S.snap&&S.saved&&S.verified;
+  var done=!!S.snap&&S.saved;
   step1.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
    +'<button class="pq-btn gr" id="wp-backup"'+(S.busy?' disabled':'')+'>'+(S.snap?'تحميل نسخة احتياطية جديدة':'١. تحميل نسخة احتياطية كاملة (JSON)')+'</button>'
    +(S.snap?'<button class="pq-btn ghost" id="wp-verify">٢. التحقق من النسخة</button>':'')
    +'</div>'
    +(S.snap?'<div style="margin-top:8px;font-size:13px">الملف: <bdi dir="ltr">'+esc(S.snapName)+'</bdi> · '+mb(S.snapSize)+' · '
      +(S.saved?chip(S.how==='picker'?'اتحفظ على جهازك':'اتنزّل على جهازك','g'):chip('مااتحفظش','r'))+' '
-     +(S.verified?chip('مطابقة للوضع الحالي ✓','g'):chip('لسه مااتحققتش','y'))+'</div>'
+     +(S.verified?chip('مطابقة للوضع الحالي ✓','g'):chip('في تغييرات جديدة — هتتنزّل نسخة محدّثة قبل المسح','y'))+'</div>'
+    +(S.saved?'<div class="pq-note" style="background:#f0fdf4;border:1px solid #16a34a;color:#166534;font-size:12.5px;margin-top:8px"><b>النسخة نزلت على جهازك ✓</b> — خلاص تقدر تمسح. انزل للخطوة ٣ تحت، اكتب <b>«امسح البيانات»</b> وعلّم الإقرار، والزرار الأحمر يتفعّل.</div>':'')
     +'<div class="pq-mut" style="font-size:12px;margin-top:6px">النسخة فيها: '+n0(S.snap.counts.pours)+' صبة · '+n0(S.snap.counts.trucks)+' عربية · '+n0(S.snap.counts.sets)+' عينة · '+n0(S.snap.counts.cubes)+' مكعب · '+n0(S.snap.counts.sites)+' عميل/موقع · '+n0(S.snap.counts.bucketLive)+' سجل مخزن · '+n0(S.snap.counts.users)+' مستخدم · ونسخة من بيانات هذا الجهاز.</div>':'')
    +'<div id="wp-step" class="pq-mut" style="font-size:12.5px;margin-top:8px"></div>';
   var b=el('wp-backup');if(b)b.onclick=doBackup;
@@ -107,14 +108,15 @@ function drawSteps(){
    PQPurge.fingerprint().then(function(fp){S.verified=PQPurge.sameFp(fp,S.snap.fingerprint);setStatus('');
     alert(S.verified?'النسخة مطابقة للبيانات الموجودة على السيرفر الآن. تقدر تكمل للمسح.':'البيانات اتغيرت بعد ما نزّلت النسخة. نزّل نسخة جديدة قبل المسح.');drawSteps()},function(e){alert('تعذر التحقق: '+((e&&e.message)||e))})}}
  if(step3){
-  var ready=!!S.snap&&S.saved&&S.verified;
-  step3.innerHTML=(ready?'':'<div class="pq-note" style="background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:12.5px">المسح مقفول لحد ما تنزّل نسخة احتياطية وتتحقق إنها مطابقة. الخطوة الأولى فوق.</div>')
+  var ready=!!S.snap&&S.saved;
+  step3.innerHTML=(ready?'':'<div class="pq-note" style="background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:12.5px">المسح مقفول لحد ما تنزّل نسخة احتياطية. اضغط الزر الأخضر فوق «تحميل نسخة احتياطية كاملة» والزرار هنا يتفعّل على طول.</div>')
    +'<div style="margin-top:10px;font-size:13px">اكتب <b>«'+WORD+'»</b> في الخانة دي عشان يتفعّل زر المسح:</div>'
    +'<input id="wp-word" placeholder="'+WORD+'" style="width:100%;max-width:340px;padding:9px;border:1.5px solid var(--pq-line);border-radius:8px;margin-top:6px;font:700 14px Cairo,system-ui"'+(ready?'':' disabled')+'>'
    +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="wp-ack"'+(ready?'':' disabled')+'> أعرف إن المسح مفيش رجوع فيه، والرجوع الوحيد هو ملف النسخة الاحتياطية</label>'
    +'<div style="margin-top:12px"><button class="pq-btn" id="wp-go" disabled style="background:#b91c1c;border-color:#b91c1c;color:#fff">امسح بيانات التشغيل نهائياً</button></div>'
    +'<div id="wp-wstep" class="pq-mut" style="font-size:12.5px;margin-top:8px"></div>';
   var w=el('wp-word'),a=el('wp-ack'),g=el('wp-go');
+  if(ready&&w&&!w.disabled&&document.activeElement!==w&&!w.value){try{w.focus({preventScroll:true})}catch(e){}}
   function sync(){if(!g)return;var ok=ready&&w&&w.value.trim()===WORD&&a&&a.checked;g.disabled=!ok;g.style.opacity=ok?'1':'.55'}
   if(w)w.oninput=sync;if(a)a.onchange=sync;
   if(g)g.onclick=doWipe;
@@ -131,8 +133,17 @@ async function doWipe(){
  S.busy=true;setStatus('');
  try{
   var fp=await PQPurge.fingerprint();
-  if(!PQPurge.sameFp(fp,S.snap.fingerprint)){S.busy=false;S.verified=false;drawSteps();
-   alert('البيانات اتغيرت بعد النسخة الاحتياطية. نزّل نسخة جديدة قبل المسح — مفيش حذف اتعمل.');return}
+  if(!PQPurge.sameFp(fp,S.snap.fingerprint)){
+   /* حد سجّل حاجة بعد ما نزّل النسخة: بناخد نسخة جديدة من الوضع الحالي بدل ما نقفل الزرار في وشه */
+   var w0=el('wp-wstep');if(w0)w0.textContent='في بيانات جديدة بعد النسخة — بنجهّز نسخة محدّثة…';
+   var fresh=await PQPurge.backupAll(function(t){if(w0)w0.textContent='نسخة محدّثة — '+t});
+   var j2=JSON.stringify(fresh),n2='WSM-backup-'+PQPurge.stamp()+'.json';
+   await PQPurge.idbPut('last',{name:n2,at:fresh.at,json:j2}).catch(function(){return false});
+   var r2=await saveFile(j2,n2);
+   if(!r2.ok){S.busy=false;drawSteps();alert('تعذر حفظ النسخة المحدّثة على جهازك، فالمسح مقفول. جرّب تاني.');return}
+   S.snap=fresh;S.snapName=n2;S.snapSize=j2.length;S.saved=true;S.how=r2.how;
+   S.verified=PQPurge.sameFp(await PQPurge.fingerprint(),fresh.fingerprint);
+   drawSteps();}
   var w=el('wp-wstep');if(w)w.textContent='جارٍ المسح…';
   var res=await PQPurge.wipe(sc,function(t){var x=el('wp-wstep');if(x)x.textContent=t});
   PQPurge.clearLocal();

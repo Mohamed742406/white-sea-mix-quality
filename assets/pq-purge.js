@@ -437,7 +437,7 @@ function download(json,name){try{
  var a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();
  setTimeout(function(){a.remove();URL.revokeObjectURL(url)},1500);return true}catch(e){return false}}
 function stamp(){var d=new Date();function p(n){return('0'+n).slice(-2)}
- return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())}
+ return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())}
 /* a copy on the device as well as the downloaded file (IndexedDB, so a big backup never hits the localStorage quota) */
 var DB='wsm-backup',STORE='files';
 function idb(){return new Promise(function(ok,no){try{var r=indexedDB.open(DB,1);
