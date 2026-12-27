@@ -6,7 +6,12 @@ function mean(a){return a.reduce(function(x,y){return x+y},0)/a.length}
 function sd(a){var m=mean(a),s=0;a.forEach(function(x){s+=(x-m)*(x-m)});return Math.sqrt(s/(a.length-1))} /* 4-2 */
 function cov(a){return sd(a)/mean(a)*100} /* 4-4 */
 function pooled(sets){var n=0,s=0;sets.forEach(function(a){var k=a.length-1;n+=k;s+=k*Math.pow(sd(a),2)});return Math.sqrt(s/n)} /* 4-3 */
-function modFactor(n){return n>=30?1.00:n>=25?1.03:n>=20?1.08:n>=15?1.16:null} /* Table 5.1 */
+/* Table 5.1 — ACI 318/214R يسمحوا بالاستكمال الخطي بين القيم، والكود كان بياخد قيمة الشريحة الأعلى
+   (أكثر تحفظًا لكن مش القيمة الصح: عند n=19 الناتج 1.16 بدل 1.096) */
+function modFactor(n){if(n>=30)return 1.00;if(n<15)return null;
+ var T=[[15,1.16],[20,1.08],[25,1.03],[30,1.00]];
+ for(var i=0;i<T.length-1;i++){if(n>=T[i][0]&&n<=T[i+1][0]){var a=T[i],b=T[i+1];return a[1]+(b[1]-a[1])*(n-a[0])/(b[0]-a[0])}}
+ return null}
 function fcrNoData(fc){return fc<21?fc+7:fc<=35?fc+8.3:1.1*fc+5} /* 301M-20, MPa */
 /* Table 5.3 equations. mode "V" (coefficient of variation, %) or "s" (std dev). crit: 1,2,3,4. k: 3.5 MPa (crit 3) or 0.90 (crit 4). n for crit 2 */
 function fcrReq(fc,crit,z,x,mode,n,k){var v=mode==="V"?x/100:null,t=mode==="V"?v:x;

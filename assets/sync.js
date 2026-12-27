@@ -33,6 +33,19 @@ function items(S,cubesRaw,clientsRaw){var out={};
  if(clientsRaw)out['clientsraw\u0001B:clients']={b:'clientsraw',id:'B:clients',j:JSON.stringify(clientsRaw)};
  Object.keys(out).forEach(function(k){out[k].h=hsh(out[k].j)});return out}
 var LPATH={materials:1,grades:1,inFields:1,dlFields:1,inward:1,deliveries:1,production:1,waste:1,adj:1,'cube.rows':1};
+/* تطبيق عنصر واحد قادم من السحابة على المخزن المحلي — لكل أنواع البَكِتات.
+   pullAll كان بيطبّق L/M/S بس، فبَكِتات المكعبات والعملاء ورسومات الصفحات (B:/R:/K:) كانت بتتعلّم
+   «اتزامنت» من غير ما تتطبق — وده اللي كان بيخلي القديم يرفع فوق الجديد. */
+function applyRemote(S,x){
+ var b=x.it.b,id=x.it.id,val=x.val;
+ try{
+  if(b==='clientsraw'){if(val===null)CCk.d(KK);else ORIG.call(localStorage,CCk.n(KK),val);return}
+  if(b==='draw'){var rr=jget('cc-raw',{})||{},pg=id.slice(2);if(val===null)delete rr[pg];else rr[pg]=JSON.parse(val);ORIG.call(localStorage,CCk.n('cc-raw'),JSON.stringify(rr));return}
+  if(/^dk_/.test(b)){var kk=id.slice(2);if(val===null)CCk.d(kk);else ORIG.call(localStorage,CCk.n(kk),JSON.parse(val));return}
+  if(b==='cubesraw'){if(val===null)CCk.d(CK);else ORIG.call(localStorage,CCk.n(CK),val);return}
+  applyItem(S,x.it,val===null?null:JSON.parse(val));
+ }catch(e){}
+}
 /* apply one item to local data. val=null deletes. */
 function applyItem(S,it,val){var p=it.id.split(':'),kind=p[0];
  if(kind==='L'){var path=p[1],rid=p.slice(2).join(':'),arr;if(path==='cube.rows'){ensure(S,'cube');S.cube.rows=S.cube.rows||[];arr=S.cube.rows}else{S[path]=S[path]||[];arr=S[path]}
@@ -63,8 +76,13 @@ function saveST(s){jset('cc_sync_state',s)}
 function cnt(kind,n){var d=new Date().toISOString().slice(0,10),c=jget('cc_sync_cnt',{});if(c.d!==d)c={d:d,r:0,w:0};c[kind]+=n;jset('cc_sync_cnt',c)}
 var CCV=function(){return window.CCVer};
 function email(){return ((jget('cc_fb_auth',{})||{}).e||'').toLowerCase()}
+/* كل نداء بمهلة: من غيرها أي طلب معلّق بيسيب دورة المزامنة شغالة للأبد (الزرار يفضل «بيزامن» والكتابة تعلق) */
+var NET_MS=30000;
 function api(method,path,query,body){var C=CCV().cfg();return CCV().getToken().then(function(t){var u=C.fs+'/v1/projects/'+C.projectId+'/databases/(default)/documents'+path+(query?'?'+query:'');
- return fetch(u,{method:method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})})})}
+ var opt={method:method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined};
+ var ctl=(typeof AbortController!=='undefined')?new AbortController():null,to=null;
+ if(ctl){opt.signal=ctl.signal;to=setTimeout(function(){try{ctl.abort()}catch(e){}},NET_MS)}
+ return fetch(u,opt).then(function(r){if(to)clearTimeout(to);return r.text().then(function(tx){var j=null;try{j=JSON.parse(tx)}catch(e){}return{status:r.status,j:j}})},function(e){if(to)clearTimeout(to);throw (e&&e.name==='AbortError')?new Error('network timeout'):e})})}
 function sv(v){return v&&v.stringValue!==undefined?v.stringValue:''}
 var ST_={status:'off',role:'',lab:'',msg:'',last:0,pending:null,blocked:[],err:''};
 /* أول ثواني الصفحة: الجهاز ممكن يكون لسه ما استلمش بيانات البَكِت، فغياب عنصر محلي مش معناه إنه اتحذف.
@@ -95,8 +113,20 @@ function cycle(why){if(!cfgS().on)return Promise.resolve();
  try{if(ls('cc-wiping'))return Promise.resolve()}catch(e){}
  if(running){again=true;return Promise.resolve()}running=true;setS({status:'syncing',err:''});
  var P=Promise.resolve().then(function(){if(!CCV()||!CCV().cfg().configured)throw new Error('not-configured');if(!CCV().signedIn())throw new Error('not signed in');return (ME&&Date.now()-ME.t<600000&&ME.e===email()?Promise.resolve(ME.me):whoAmI().then(function(m){ME={me:m,t:Date.now(),e:email()};return m}))}).then(function(me){
-  setS({role:me.role,lab:me.lab});if(!me.lab||![me.role].concat(me.xroles||[]).some(function(r){return['manager','operator','technician','quality','storekeeper'].indexOf(r)>=0}))throw new Error('no-role');
-  var lab=me.lab,state=ST();if(state.lab!==lab){state={lab:lab,rev:{},base:{}}}state.rev=state.rev||{};state.base=state.base||{};
+  setS({role:me.role,lab:me.lab});/* مشرف التوزيع وفني العينات كانوا ممنوعين من المزامنة أصلًا رغم إن لهم صلاحيات كتابة */
+  if(!me.lab||![me.role].concat(me.xroles||[]).some(function(r){return['manager','operator','technician','quality','storekeeper','dispatcher','sampler'].indexOf(r)>=0}))throw new Error('no-role');
+  var lab=me.lab,state=ST();
+  if(state.lab&&state.lab!==lab){
+   /* تبديل المحطة: كان بياخد بيانات المحطة القديمة ويرفعها للمحطة الجديدة.
+      بقى يحتفظ بنسخة من القديمة على الجهاز ويفرّغ المخزن المشترك قبل أي رفع. */
+   try{ORIG.call(localStorage,CCk.n('cc-station-old-'+state.lab),ls(SK)||'{}')}catch(e){}
+   try{ORIG.call(localStorage,CCk.n(SK),JSON.stringify({at:Date.now()}))}catch(e){}
+   try{CCk.d(CK)}catch(e){}try{CCk.d(KK)}catch(e){}
+   state={lab:lab,rev:{},base:{}};saveST(state);
+   setS({msg:'اتنقلت لمحطة '+lab+': بيانات المحطة السابقة اتحفظت على الجهاز ومش هتترفع هنا'});
+  }
+  if(state.lab!==lab){state={lab:lab,rev:{},base:{}}}
+  state.rev=state.rev||{};state.base=state.base||{};
   return api('GET',metaPath(lab)).then(function(mr){cnt('r',1);var remRev={};if(mr.status===200){var fl=(mr.j.fields||{});Object.keys(fl).forEach(function(k){if(k.indexOf('f_')!==0)return;var s=sv(fl[k]);var i=s.indexOf('|');if(i>0)remRev[s.slice(0,i)]=s.slice(i+1)})}else if(mr.status!==404)throw new Error('meta '+mr.status);
    var wm=wipeMarkOf(mr),wiped=honorWipe(lab,state,wm);
    var S=jget(SK,{}),craw=ls(CK)?jget(CK,null):null,kraw=ls(KK)?jget(KK,null):null,L=items(S,craw,kraw),buckets={};
@@ -111,6 +141,8 @@ function cycle(why){if(!cfgS().on)return Promise.resolve();
     var writeAudit=audit.length?api('POST','/station_labs/'+encodeURIComponent(lab)+'/audit','',{fields:{at:{integerValue:String(Date.now())},by:{stringValue:email()},role:{stringValue:me.role},n:{integerValue:String(audit.length)},ops:{stringValue:JSON.stringify(audit.slice(0,60))}}}).then(function(r){cnt('w',1);return r}):Promise.resolve();
     return writeAudit}).then(function(){
     if(applyQ.length){
+     /* ممنوع نطبّق تحديثات السحابة ونعمل reload والمستخدم بيكتب — كنا بنمسح اللي كتبه */
+     if(!idle()){setS({status:'ok',last:Date.now(),blocked:blocked,pending:applyQ,msg:''});showBanner(applyQ);return}
      try{applyNow(applyQ);setS({status:'ok',last:Date.now(),blocked:blocked,pending:null,msg:''});
       var rk='cc_sync_rl',rn=0;try{rn=+(sessionStorage.getItem(rk)||0)}catch(e){}
       if(rn<3){try{sessionStorage.setItem(rk,String(rn+1))}catch(e){};try{location.reload()}catch(e){}}
@@ -122,7 +154,9 @@ function cycle(why){if(!cfgS().on)return Promise.resolve();
 function label(rec){return rec.no||rec.name||rec.code||rec.qty||rec.id||''}
 function doBucket(lab,me,b,L,state,remRev,blocked,conflicts,applyQ,audit){
  var bs=state.base[b]||{rev:null,items:{}},bi=bs.items;
- var needRemote=remRev[b]!==undefined;
+ /* لازم نقرا البَكِت من السحابة قبل أي رفع: الكتابة بتحل محل خريطة items كلها، فلو رفعنا من غير قراءة
+    (بعد ما m/meta يضيع أو يتصفّر) ممكن نمسح عناصر موجودة على السحابة. */
+ var needRemote=remRev[b]!==undefined||!bs.rev;
  var get=needRemote?api('GET',bPath(lab,b)).then(function(r){cnt('r',1);if(r.status===404)return{items:{},ut:null};if(r.status!==200)throw new Error(PQ.friendly('bucket '+r.status));return{items:parseItems(r.j),ut:r.j.updateTime}}):Promise.resolve({items:{},ut:null});
  return get.then(function(R){PULLED[b]=1;var out={},push=false,newBase={},ids={};
   Object.keys(L).forEach(function(k){if(L[k].b===b)ids[L[k].id]=1});Object.keys(R.items).forEach(function(i){ids[i]=1});Object.keys(bi).forEach(function(i){ids[i]=1});
@@ -146,8 +180,10 @@ function doBucket(lab,me,b,L,state,remRev,blocked,conflicts,applyQ,audit){
    applyQ.forEach(function(q){if(q.it.b===b&&bi[q.it.id])nb2.items[q.it.id]=bi[q.it.id]});
    var pend=applyQ.some(function(q){return q.it.b===b});if(pend)nb2.rev=bs.rev;
    state.base[b]=nb2;return 0}
-  var fields=encItems(merged),q='updateMask.fieldPaths=items'+(R.ut?'&currentDocument.updateTime='+encodeURIComponent(R.ut):'&currentDocument.exists=false');
-  return api('PATCH',bPath(lab,b),q,{fields:fields}).then(function(w){cnt('w',1);if(w.status===409||w.status===412||w.status===400&&/precondition|exist/i.test(JSON.stringify(w.j||{}))){/* someone else wrote: leave base as is, retry next cycle */throw new Error('busy')}
+  var fields=encItems(merged),body={fields:fields};
+  if(JSON.stringify(body).length>900000){blocked.push(b+': أكبر من حد المستند');return 0}
+  var q='updateMask.fieldPaths=items'+(R.ut?'&currentDocument.updateTime='+encodeURIComponent(R.ut):'&currentDocument.exists=false');
+  return api('PATCH',bPath(lab,b),q,body).then(function(w){cnt('w',1);if(w.status===409||w.status===412||w.status===400&&/precondition|exist/i.test(JSON.stringify(w.j||{}))){/* someone else wrote: leave base as is, retry next cycle */throw new Error('busy')}
    if(w.status===403)throw new Error(PQ.friendly('denied'));if(w.status!==200)throw new Error('write '+w.status);
    var rev=String(Date.now())+Math.random().toString(36).slice(2,6);var mf={};mf[fname(b)]={stringValue:b+'|'+rev};
    return api('PATCH',metaPath(lab),'updateMask.fieldPaths='+fname(b),{fields:mf}).then(function(m){cnt('w',1);if(m.status!==200)throw new Error('meta write '+m.status);
@@ -176,11 +212,10 @@ function pullAll(){
      Object.keys(R.items).forEach(function(id){
       var r=R.items[id];var rv=r.u+'|'+r.by;var known=bs.items[id];
       if(r.d){ /* اتشال من السحابة: نشيله محليًا لو موجود */
-       if(known&&!known.dead){applyItem(S,{b:b,id:id},null);deleted++}
+       if(known&&!known.dead){applyRemote(S,{it:{b:b,id:id},val:null});deleted++}
        bs.items[id]={h:null,dead:true,rv:rv};return}
       if(known&&!known.dead&&known.rv===rv)return; /* مفيش تغيير من السحابة */
-      var val=null;try{val=JSON.parse(r.j)}catch(e){return}
-      applyItem(S,{b:b,id:id},val);applied++;
+      applyRemote(S,{it:{b:b,id:id},val:r.j});applied++;
       bs.items[id]={h:hsh(r.j),dead:false,rv:rv};
      });
      bs.rev=remRev[b];
@@ -195,8 +230,9 @@ function pullAll(){
 /* applying pulled items: only when the user is idle, then reload so every page re-reads fresh data */
 var lastInput=Date.now();['input','keydown','change','click'].forEach(function(ev){document.addEventListener(ev,function(){lastInput=Date.now()},true)});
 function idle(){var a=document.activeElement;var typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='button';return !typing&&Date.now()-lastInput>4000}
-function applyNow(q){var S=jget(SK,{}),craw=null;
- q.forEach(function(x){if(x.it.b==='clientsraw'){if(x.val===null)CCk.d(KK);else ORIG.call(localStorage,CCk.n(KK),x.val);return}if(x.it.b==='draw'){var rr=jget('cc-raw',{})||{},pg=x.it.id.slice(2);if(x.val===null)delete rr[pg];else rr[pg]=JSON.parse(x.val);ORIG.call(localStorage,CCk.n('cc-raw'),JSON.stringify(rr));return}if(/^dk_/.test(x.it.b)){var kk=x.it.id.slice(2);if(x.val===null)CCk.d(kk);else ORIG.call(localStorage,CCk.n(kk),JSON.parse(x.val));return}if(x.it.b==='cubesraw'){if(x.val===null)CCk.d(CK);else ORIG.call(localStorage,CCk.n(CK),x.val);return}applyItem(S,x.it,x.val===null?null:JSON.parse(x.val))});
+function applyNow(q){var S=jget(SK,{});window.__ccSyncApplying=1;
+ q.forEach(function(x){applyRemote(S,x)});
+ setTimeout(function(){window.__ccSyncApplying=0},0);
  S.at=Date.now();ORIG.call(localStorage,CCk.n(SK),JSON.stringify(S));
  var state=ST();q.forEach(function(x){var bs=state.base[x.it.b]=state.base[x.it.b]||{rev:null,items:{}};bs.items[x.it.id]={h:x.h,dead:x.val===null,rv:x.rv};if(x.brev)bs.rev=x.brev});
  /* mark bucket revs as seen */

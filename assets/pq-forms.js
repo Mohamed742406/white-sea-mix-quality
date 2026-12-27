@@ -169,7 +169,7 @@ function sigRec(slot){try{var em=(window.PQ&&PQ.email&&PQ.email())||'';return JS
 function sigCell(slot,label){var g=sigRec(slot)||{};
  return '<div style="flex:1;border:1px solid #444;border-radius:5px;padding:4px 6px;min-height:54px">'
   +'<div style="font-size:11px;font-weight:700">'+esc(label)+'</div>'
-  +'<div class="fps-im" style="height:34px;display:flex;align-items:flex-end;justify-content:center">'+(g.img?'<img src="'+g.img+'" alt="" style="width:80%;max-height:34px;object-fit:contain;object-position:bottom">':'')+'</div>'
+  +'<div class="fps-im" style="height:34px;display:flex;align-items:flex-end;justify-content:center">'+(g.img?'<img src="'+esc(PQ.imgSrc(g.img))+'" alt="" style="width:80%;max-height:34px;object-fit:contain;object-position:bottom">':'')+'</div>'
   +'<div class="fps-ln" style="border-top:1px solid #444;font-size:9.5px;line-height:1.5;padding-top:2px">'+(g.byName?esc(g.byName)+(g.d?' · <span dir="ltr" style="unicode-bidi:isolate">'+esc(g.d)+'</span>':''):'الاسم: ........................')+'</div>'
   +'<button type="button" class="noprint" onclick="fpsign(this,\''+slot+'\')" style="margin-top:3px;font-size:9.5px;padding:2px 8px;border:1px solid #1e3a5f;background:#1e3a5f;color:#fff;border-radius:6px;cursor:pointer">وقّع</button></div>'}
 /* لوحة توقيع مصغّرة تُركّب داخل نافذة الطباعة نفسها (نفس الأصل، تكتب في localStorage) */

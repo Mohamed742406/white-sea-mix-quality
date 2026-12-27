@@ -1,0 +1,92 @@
+/* اختبارات الوحدة لتعديلات wsm105 (بدون أي مكتبات): node tests/calc.test.js
+   بتشتغل على ملفات assets نفسها — بتستخرج الدوال الحسابية من الملف وتشغّلها بأمثلة عددية. */
+'use strict';
+var fs = require('fs');
+var path = require('path');
+var A = path.join(__dirname, '..', 'assets');
+var fails = 0;
+function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fails++; }
+function read(f) { return fs.readFileSync(path.join(A, f), 'utf8'); }
+function grab(src, re) { var m = src.match(re); if (!m) throw new Error('missing: ' + re); return m[0]; }
+
+/* ---------- ASTM C136: إجمالي العينة والحكم على القيمة غير المقرّبة ---------- */
+(function () {
+  var src = read('c136.js');
+  var parts = [
+    grab(src, /var NAMES=\[[\s\S]*?\];/),
+    grab(src, /var LIM=\{[\s\S]*?\};/),
+    grab(src, /var FMSET=\[[^\]]*\];/),
+    grab(src, /function limits\(ti,i\)\{[\s\S]*?\n\}/),
+    grab(src, /function calc\(ti\)\{[\s\S]*?\n\}/)
+  ];
+  var CC = {
+    num: function (v) { var x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : NaN; },
+    fmt: function (x, d) { return Number(x).toFixed(d == null ? 2 : d); }
+  };
+  var edits = [{ min: {}, max: {} }, { min: {}, max: {} }, { min: {}, max: {} }];
+  var data = [{ cum: [], orig: '', dry: '', wash: '' }, { cum: [], orig: '', dry: '', wash: '' }, { cum: [], orig: '', dry: '', wash: '' }];
+  var mod = { exports: {} };
+  new Function('CC', 'spec', 'type', 'edits', 'data', 'module', parts.join('\n') + '\n;module.exports={calc};')(CC, 0, 0, edits, data, mod);
+  var calc = mod.exports.calc;
+
+  /* رمل: 3/8,#4,#8,#16,#30,#50,#100,#200 — الـPan فاضي ووزن العينة 1000 جم */
+  data[2].cum = [0, 10, 80, 180, 330, 520, 700, 970];
+  data[2].dry = 1000;
+  var r = calc(2);
+  var p200 = r.rows[r.rows.length - 2];
+  ok(Math.abs(p200.pass - 3) < 1e-9, 'C136: مار #200 = 3% والـPan فاضي ووزن العينة مدخل');
+  ok(r.totalSrc === 'dry', 'C136: الإجمالي من وزن العينة لما الـPan فاضي');
+
+  data[2].cum = [0, 10, 80, 180, 330, 520, 700, 970, 1000];
+  r = calc(2);
+  ok(r.totalSrc === 'pan' && r.total === 1000, 'C136: الإجمالي من الـPan لما يكون مدخل');
+
+  data[0].cum = [0, 0, 100, 300, 899.6, 960];
+  data[0].dry = 1000;
+  r = calc(0);
+  var r4 = r.rows.filter(function (x) { return x.name === '#4'; })[0];
+  ok(Math.abs(r4.pass - 10.04) < 0.01 && r4.ok === false, 'C136: 10.04% ماينفعش تعدّي حد 10% (مفيش تقريب قبل الحكم)');
+})();
+
+/* ---------- ASTM C39: معامل L/D والحد الفردي ---------- */
+(function () {
+  var src = read('c39.js');
+  var corr = grab(src, /function corr\(r\)\{[\s\S]*?\n\}/);
+  var sl = grab(src, /function singleLimit\(f\)\{[^\n]*\}/);
+  var LDT = grab(src, /var LDT=\[\[[\s\S]*?\];/);
+  var mod = { exports: {} };
+  new Function('module', LDT + '\n' + sl + '\n' + corr + '\nmodule.exports={singleLimit};')(mod);
+  ok(Math.abs(mod.exports.singleLimit(40) - 36) < 1e-9, "C39: الحد الفردي فوق 35 MPa = 0.90f'c");
+  ok(Math.abs(mod.exports.singleLimit(30) - 26.5) < 1e-9, "C39: الحد الفردي عند/تحت 35 MPa = f'c−3.5");
+  ok(/x>1\.75/.test(corr), 'C39: عند L/D = 1.75 بالضبط بيتطبق المعامل 0.98');
+  ok(/var lim=singleLimit\(f\)/.test(src), 'C39: verdict() بيستخدم الحد الفردي الصح');
+  ok(/o\.sort\(function\(a,b\)\{var na=parseFloat/.test(src), 'C39: ترتيب المجموعات رقمي (P2 قبل P10)');
+})();
+
+/* ---------- معامل s (ACI Table 5.1) ---------- */
+(function () {
+  var stat = require(path.join(A, 'stats-aci.js')).CCSTAT_ACI;
+  ok(Math.abs(stat.modFactor(19) - 1.096) < 1e-9, 's: عند n=19 المعامل 1.096 (استكمال خطي)');
+  ok(stat.modFactor(15) === 1.16 && stat.modFactor(30) === 1.00, 's: قيم الجدول عند 15 و30');
+  ok(stat.modFactor(14) === null, 's: أقل من 15 مفيش معامل');
+  ok(Math.abs(stat.modFactor(22.5) - 1.055) < 1e-9, 's: استكمال خطي عند 22.5');
+})();
+
+/* ---------- mixres: عدّ SCM مرة واحدة ---------- */
+(function () {
+  var mx = read('mixres.js');
+  ok(/cementContent\|\|0\)\+\(R\.waterAdjusted\|\|0\)\+\(R\.coarseAggDryWeight\|\|0\)\+\(R\.fineAggDryWeight\|\|0\)/.test(mx),
+    'mixres: إجمالي الأوزان ما بيجمعش SCM مرتين');
+  ok(/Portland cement',n\(R\.pureCementContent\)/.test(mx), 'mixres: الأسمنت البورتلاندي منفصل عن SCM');
+})();
+
+/* ---------- XSS: فلتر الصور ---------- */
+(function () {
+  var src = read('pq.js');
+  ok(/function imgSrc\(v\)/.test(src) && /IMGRE/.test(src), 'pq.js: فلتر imgSrc للصور والتوقيعات موجود');
+  ok(!/<img src="'\+p\.data\+'"/.test(read('pq-pour.js')), 'pq-pour: صور الصبة بتمر على الفلتر');
+  ok(!/<img src="'\+sig\.img\+'"/.test(read('pq-sign.js')), 'pq-sign: التوقيعات بتمر على الفلتر');
+})();
+
+console.log(fails ? ('\n' + fails + ' FAILED') : '\nكل الاختبارات نجحت');
+process.exit(fails ? 1 : 0);

@@ -39,7 +39,7 @@ function paperHtml(url){var v=vals(),i=window.__fpi||{};var tk=curT.ticket;
  var h='<div class="nt-page" data-cc-skip="1" dir="rtl">'
  +'<div style="display:flex;justify-content:space-between;align-items:center"><div style="text-align:right;font-weight:800;color:#1e3a5f;line-height:1.35;font-size:15px">'+esc(i.name||'White Sea Mix')+'<div style="font-size:10px;color:#475569;font-weight:600;direction:ltr">READY MIX CONCRETE &amp; CEMENT PRODUCTS</div>'+((i.addr||i.phone)?'<div style="font-size:9.5px;color:#334155;font-weight:600">'+esc(i.addr||'')+(i.addr&&i.phone?' · ':'')+(i.phone?esc(i.phone):'')+'</div>':'')+'</div>'
  +'<div style="text-align:center"><div style="font-size:20px;font-weight:800;border-bottom:2px solid #111;padding:0 14px 2px">اخطار تسليم خرسانة</div><div class="fp-mono" style="color:#b91c1c;font-size:20px;margin-top:4px;letter-spacing:1px;direction:ltr">'+esc(nt.no)+'</div></div>'
- +'<div style="text-align:left">'+(i.logo?'<img src="'+i.logo+'" style="height:50px" alt="">':'')+'<div id="nt-qr" style="margin-top:2px"></div></div></div>'
+ +'<div style="text-align:left">'+(i.logo?'<img src="'+esc(PQ.imgUrl(i.logo))+'" style="height:50px" alt="">':'')+'<div id="nt-qr" style="margin-top:2px"></div></div></div>'
  +'<div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12.5px">'+line('التاريخ',dtx)+'</div>'
  +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px;font-size:12.5px">'+line('اسم العميل',v.client)+line('اسم السائق',v.driver)+'</div>'
  +'<div style="font-size:12.5px">'+line('العملية',v.project)+'</div>'
@@ -66,7 +66,11 @@ function drawForm(){var e=canE();
   if(window.qrcode){try{var q=qrcode(0,'M');q.addData(url);q.make();document.getElementById('nt-qr').innerHTML=q.createImgTag(2)}catch(x){}}}
  ['n-no','n-ce','n-ma','n-pu'].forEach(function(id){root.querySelector('#'+id).oninput=paint});
  if(e)root.querySelector('#n-save').onclick=function(){rd();PQ.patchDoc(PQ.labPath()+'/pq_pours/'+curP._id+'/trucks/'+curT.no,{notice:nt}).then(function(){curT.notice=JSON.parse(JSON.stringify(nt));return PQ.audit('notice-save',curP._id+'/'+curT.no,'حفظ اخطار تسليم خلاطة '+(curT.plate||curT.no))}).then(function(){alert('حُفظ الاخطار.')})};
- root.querySelector('#n-print').onclick=function(){paint();PQ.printAs([nt.no,vals().client,'اخطار تسليم'])};
+ root.querySelector('#n-print').onclick=function(){paint();
+  /* رمز الإخطار بيفتح نسخة منشورة للقراءة فقط — بننشرها لحظة الطباعة (مدير المحطة/الجودة فقط).
+     لو اللي بيطبع مش مسموح له بالنشر، الرمز بيفتح الصبة لأي حد مسجل دخول بس. */
+  try{PQ.publishShare('q'+curP._id,{pourIds:[curP._id],items:['pours','results']}).catch(function(){})}catch(e){}
+  PQ.printAs([nt.no,vals().client,'اخطار تسليم'])};
  paint()}
 function css(){var s=document.createElement('style');s.textContent='.nt-page{background:#fff;color:#111;font-family:Cairo,system-ui,sans-serif;width:210mm;min-height:148mm;margin:10px auto;padding:8mm 10mm;box-shadow:0 3px 18px rgba(0,0,0,.16)}@media screen and (max-width:760px){.nt-page{zoom:.42}}@media print{body *{visibility:hidden}.nt-page,.nt-page *{visibility:visible}.nt-page{position:absolute;inset:0;margin:0;box-shadow:none;width:auto;min-height:0}@page{size:A4 portrait;margin:8mm}.nt-page{break-inside:avoid;page-break-inside:avoid;overflow:hidden;height:auto}html,body{height:auto!important;overflow:hidden!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';document.head.appendChild(s)}
 PQui.boot('اخطار تسليم خرسانة',function(m){me=m;FP.ensure();css();

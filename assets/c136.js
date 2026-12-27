@@ -28,17 +28,25 @@ function calc(ti){
  var names=NAMES[ti],n=names.length,d=data[ti],cums=[];
  var prev=0,hasAny=false;
  for(var i=0;i<=n;i++){var v=CC.num(d.cum[i]);var blank=!isFinite(v)||d.cum[i]===''||d.cum[i]==null;if(!blank)hasAny=true;cums.push({blank:blank,eff:blank?prev:v});prev=blank?prev:v;}
- var total=Math.max.apply(null,cums.map(function(c){return c.eff}));if(!isFinite(total))total=0;
+ /* إجمالي العينة = الوزن التراكمي على الـPan لو مدخل؛ وإلا وزن العينة (الجاف)؛ وإلا آخر منخل مدخل (تقريبي).
+    قبل كده كان «أكبر وزن تراكمي»، فلو الـPan فاضي كان الإجمالي بيطلع = تراكم آخر منخل، ومار #200 يطلع 0%
+    والتدرج وFM يطلعوا غلط. */
+ var panV=(!cums[n].blank&&isFinite(cums[n].eff))?cums[n].eff:null;
+ var dryV=CC.num(d.dry),total=0,totalSrc='none';
+ if(panV!=null&&panV>0){total=panV;totalSrc='pan'}
+ else if(isFinite(dryV)&&dryV>0){total=dryV;totalSrc='dry'}
+ else{var mx=0;for(var k=0;k<n;k++){if(!cums[k].blank&&cums[k].eff>mx)mx=cums[k].eff}if(mx>0){total=mx;totalSrc='approx'}}
  var rows=[];
  for(var i=0;i<=n;i++){
   var c=cums[i];var cp=total>0?c.eff/total*100:0;var pass=total>0?100-cp:(i===0?100:0);
   var retained=null;if(!c.blank&&c.eff>0){retained=c.eff-(i?cums[i-1].eff:0);}
   var r={name:i<n?names[i]:'Pan',cum:d.cum[i]==null?'':d.cum[i],ret:retained,cp:cp,pass:pass};
-  if(i<n){var L=limits(ti,i);r.min=L[0];r.max=L[1];var p1=Math.round(pass*10)/10;var lo=CC.num(L[0]),hi=CC.num(L[1]);r.ok=(!isFinite(lo)||p1>=lo)&&(!isFinite(hi)||p1<=hi);}
+  /* الحكم على القيمة نفسها مش على قيمة مقرّبة: 10.04% ماينفعش تعدّي حد 10% بالتقريب */
+  if(i<n){var L=limits(ti,i);r.min=L[0];r.max=L[1];var lo=CC.num(L[0]),hi=CC.num(L[1]);r.ok=(!isFinite(lo)||pass>=lo-1e-9)&&(!isFinite(hi)||pass<=hi+1e-9);}
   rows.push(r);
  }
  var fm=0;rows.forEach(function(r){if(FMSET.indexOf(r.name)>=0)fm+=Math.round(r.cp*10)/10;});
- return {rows:rows,total:total,fm:fm/100,all:rows.slice(0,n).every(function(r){return r.ok}),hasData:total>0};
+ return {rows:rows,total:total,totalSrc:totalSrc,fm:fm/100,all:rows.slice(0,n).every(function(r){return r.ok}),hasData:total>0};
 }
 function tableHtml(ti,res){
  var h='<div class="space-y-3"><div class="flex items-center gap-2 text-sm flex-wrap" data-badge>'+badgeHtml(res)+'</div><div class="overflow-x-auto rounded-lg border border-border"><table class="cc-itbl cc-v8 w-full text-xs border-collapse"><thead><tr class="bg-muted/50 border-b-2 border-border"><th class="text-center py-2 px-2 text-foreground font-bold border-l border-border cc-s"><span class="cc-hf">Sieve No.</span><span class="cc-hs">Sieve</span></th><th class="text-center py-2 px-2 text-primary font-bold border-l border-border bg-primary/8 cc-w"><span class="block cc-hf">الوزن التراكمي</span><span class="block cc-hs">الوزن</span><span class="block text-[9px] font-normal text-muted-foreground cc-hf">Cum. Wt. Ret. (gm) ← أدخل</span><span class="block text-[9px] font-normal text-muted-foreground cc-hs">أدخل (gm)</span></th><th class="text-center py-2 px-2 text-foreground font-bold border-l border-border cc-p"><span class="cc-hf">Wt. Retained</span><span class="cc-hs">Wt.Ret</span><br><span class="font-normal text-muted-foreground text-[9px] cc-hf">محسوب (gm)</span><span class="font-normal text-muted-foreground text-[9px] cc-hs">محسوب</span></th><th class="text-center py-2 px-2 text-foreground font-bold border-l border-border cc-p"><bdi>Cum%</bdi><br>Ret.</th><th class="text-center py-2 px-2 text-foreground font-bold border-l border-border cc-p"><span class="cc-hf">% Passing</span><span class="cc-hs"><bdi>%Pass</bdi></span></th><th class="text-center py-2 px-2 text-accent font-bold border-l border-border cc-m">Min<br><span class="font-normal text-[9px]">قابل للتعديل</span></th><th class="text-center py-2 px-2 text-accent font-bold border-l border-border cc-m">Max<br><span class="font-normal text-[9px]">قابل للتعديل</span></th><th class="text-center py-2 px-2 text-foreground font-bold w-14"><span class="cc-hf">Remarks</span><span class="cc-hs">Rem</span></th></tr></thead><tbody>';
@@ -68,9 +76,11 @@ function chipsHtml(ti){
   else h+=chip('bg-destructive/10 border border-destructive/20 text-destructive','⚠ الأصلي أقل من الجاف');
  }
  if(isFinite(w)&&w>0&&dry>0){
-  if(w<=dry)h+=chip(((dry-w)/dry*100)<=0.3?'bg-primary/10 border border-primary/20 text-primary':'bg-destructive/10 border border-destructive/20 text-destructive','فقد الغسيل = '+CC.fmt((dry-w)/dry*100,2)+'%');
+  /* فقد الغسيل (بند 7.3) للعلم — حد 0.3% في بند 8.7 خاص بفرق كتلة التنخيل مش بفقد الغسيل */
+  if(w<=dry)h+=chip('bg-muted/40 border border-border text-muted-foreground','فقد الغسيل = '+CC.fmt((dry-w)/dry*100,2)+'% (للعلم)');
   else h+=chip('bg-destructive/10 border border-destructive/20 text-destructive','⚠ بعد الغسيل أكبر من الجاف');
  }
+ if(res.totalSrc==='approx')h+=chip('bg-destructive/10 border border-destructive/20 text-destructive','⚠ إجمالي العينة محسوب من آخر منخل مدخل — أدخل وزن العينة أو الـPan لنتيجة معتمدة');
  var sr=sumRet(res);if(isFinite(w)&&w>0&&sr>0){var df=Math.abs(sr-w)/w*100;h+=chip(df>0.3?'bg-destructive/10 border border-destructive/20 text-destructive':'bg-primary/10 border border-primary/20 text-primary',df>0.3?'⚠ C136 8.7: فرق الكتلة بعد التنخيل <bdi dir="ltr">'+CC.fmt(df,2)+'% &gt; 0.3%</bdi> — لا تُستخدم للقبول':'C136 8.7: فرق الكتلة <bdi dir="ltr">'+CC.fmt(df,2)+'% ≤ 0.3%</bdi>');}
  return h;
 }

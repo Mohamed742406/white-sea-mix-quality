@@ -30,8 +30,10 @@ service cloud.firestore {
     function stEmail() { return request.auth.token.email.lower(); }
     function stUser() { return /databases/$(database)/documents/station_users/$(stEmail()); }
     function stSigned() { return request.auth != null && request.auth.token.email_verified == true; }
-    // member = signed in + listed in station_users for this lab + not deactivated (active:false blocks access)
-    function stMember(lab) { return stSigned() && exists(stUser()) && get(stUser()).data.lab == lab && get(stUser()).data.get('active', true) != false; }
+    // الحساب الموقوف (active:false) لا يقرأ ولا يكتب أي شيء في المحطة — ولا في مستند المستخدمين نفسه
+    function stActive() { return stSigned() && exists(stUser()) && get(stUser()).data.get('active', true) != false; }
+    // member = signed in + listed in station_users for this lab + not deactivated
+    function stMember(lab) { return stActive() && get(stUser()).data.lab == lab; }
     function stRole() { return get(stUser()).data.role; }
     // extra roles granted by the manager on top of the main role (field xroles, list of role names)
     function stX() { return get(stUser()).data.get('xroles', []); }
@@ -51,25 +53,39 @@ service cloud.firestore {
     function techOnPour(lab, pid) { return hasR('technician') && (pourDoc(lab, pid).data.site in mySites() || stEmail() in pourDoc(lab, pid).data.get('techs', [])); }
     // sampling technician: records cube sets, curing, breaking readings and device-screen photos on any pour. Cannot approve pours, touch settings, sites, users or reports.
     function isSampler() { return hasR('sampler'); }
-
-    // users: roles incl. 'quality' and 'dispatcher'. A manager only touches users of his own lab.
+    // users. منع رفع الصلاحية: مدير المحطة وحده يغيّر الدور/الصلاحيات/المحطة/الإيقاف.
+    // مدير الجودة يضيف ويعدّل بيانات غير المديرين (الاسم، الموبايل، المواقع، الإجازة) بدون أي صلاحية إدارية.
+    // ولا أحد يقدر يعدّل دوره أو صلاحياته أو محطته أو حالة إيقافه بنفسه — ولو كان مدير محطة.
     match /station_users/{email} {
+      function profileOnly() { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'sites', 'leave']); }
+      function notSelf() { return email != stEmail(); }
+      function roleValid() { return request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler', 'storekeeper']; }
+      function xValid() { return request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler', 'storekeeper']); }
+      function xNoManager() { return !('manager' in request.resource.data.get('xroles', [])); }
       allow get: if stSigned() && stEmail() == email;
-      allow list: if stSigned() && exists(stUser()) && resource.data.lab == get(stUser()).data.lab;
-      allow create: if stSigned() && exists(stUser()) && isMQ()
+      allow list: if stActive() && resource.data.lab == get(stUser()).data.lab;
+      allow create: if stActive()
         && request.resource.data.lab == get(stUser()).data.lab
-        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler', 'storekeeper']
-        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler', 'storekeeper']);
-      allow update: if stSigned() && exists(stUser()) && isMQ()
+        && roleValid() && xValid()
+        && (hasR('manager')
+            || (hasR('quality')
+                && request.resource.data.role in ['operator', 'technician', 'quality', 'dispatcher', 'sampler', 'storekeeper']
+                && xNoManager()));
+      allow update: if stActive()
         && resource.data.lab == get(stUser()).data.lab
-        && request.resource.data.lab == get(stUser()).data.lab
-        && request.resource.data.role in ['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler', 'storekeeper']
-        && request.resource.data.get('xroles', []).hasOnly(['manager', 'operator', 'technician', 'quality', 'dispatcher', 'sampler', 'storekeeper']);
-      allow delete: if stSigned() && exists(stUser()) && hasR('manager') && resource.data.lab == get(stUser()).data.lab && email != stEmail();
+        && request.resource.data.lab == resource.data.lab
+        && roleValid() && xValid()
+        && ((hasR('manager') && notSelf())
+            || (profileOnly() && (hasR('manager') || hasR('quality'))));
+      allow delete: if stActive() && hasR('manager') && resource.data.lab == get(stUser()).data.lab && email != stEmail();
     }
 
+    // m/meta: bucket revisions يكتبها أي عضو بيرفع، وعلامة المسح (wipe) لمدير المحطة/الجودة فقط
     match /station_labs/{lab}/m/{doc} {
-      allow read, create, update: if stMember(lab);
+      allow read: if stMember(lab);
+      allow create: if stMember(lab) && (isMQ() || !request.resource.data.keys().hasAny(['wipe']));
+      allow update: if stMember(lab) && (isMQ() || request.resource.data.get('wipe', '') == resource.data.get('wipe', ''));
+      allow delete: if false;
     }
 
     match /station_labs/{lab}/b/{bucket} {
@@ -85,59 +101,86 @@ service cloud.firestore {
     }
 
     // === Plant quality section ===
-    // Doc ids are random auto-ids. Share links let a consultant READ one pour + its
-    // subcollections without sign-in: the random ids are the access secret.
+    // Doc ids are random auto-ids.
+    // القراءة العامة (بدون تسجيل دخول) بقت على مستند منشور واحد فقط: pq_pub (تحت).
+    // الصبات ومجموعاتها الفرعية لم تعد مقروءة للعامة، فإلغاء رابط الاستشاري بقى يمنع الوصول فعلًا.
 
     // التوقيع الإلكتروني: كل مستخدم يقرأ ويكتب توقيعه المحفوظ فقط (لا أحد يرى توقيع غيره أو يعدله)
+    // (القاعدة القديمة كانت في الجذر فقط، والكود بيكتب تحت المحطة — فكان الحفظ يفشل)
     match /pq_sigs/{email} {
       allow get: if stSigned() && stEmail() == email;
       allow list: if false;
       allow create, update: if stSigned() && stEmail() == email && request.resource.data.by == email;
       allow delete: if stSigned() && stEmail() == email;
     }
+    match /station_labs/{lab}/pq_sigs/{email} {
+      allow get: if stActive() && stEmail() == email;
+      allow list: if false;
+      allow create, update: if stActive() && stEmail() == email && request.resource.data.by == email;
+      allow delete: if stActive() && stEmail() == email;
+    }
 
+    // روابط الاستشاري: إدارة داخل المحطة فقط. الرابط نفسه محفوظ في pq_pub
     match /pq_shares/{token} {
-      allow get: if true;
-      allow list: if stSigned() && exists(stUser()) && hasAnyR(['manager', 'quality']);
-      allow create: if stMember(request.resource.data.lab) && isMQ();
-      allow update: if stMember(resource.data.lab) && isMQ() && request.resource.data.lab == resource.data.lab;
-      allow delete: if false;
+      allow get, list: if stActive() && resource.data.lab == get(stUser()).data.lab;
+      allow create: if stActive() && isMQ() && request.resource.data.lab == get(stUser()).data.lab;
+      allow update: if stActive() && isMQ() && resource.data.lab == get(stUser()).data.lab && request.resource.data.lab == resource.data.lab;
+      allow delete: if stActive() && hasR('manager') && resource.data.lab == get(stUser()).data.lab;
+    }
+
+    // النسخة المنشورة للقراءة فقط (رابط الاستشاري ورمز QR). مستند واحد فيه صورة البيانات لحظة النشر،
+    // ومحتواه نص JSON جاهز للعرض — فالإلغاء (active:false) أو الحذف يمنع القراءة فورًا.
+    match /pq_pub/{id} {
+      /* القراءة العامة على المنشور الفعّال فقط. مدير المحطة/الجودة يقرأ نسخته الملغاة كمان
+         (لازم عشان تحديث الرابط أو إعادة نشره). */
+      allow get: if resource.data.active == true
+        || (stActive() && isMQ() && resource.data.lab == get(stUser()).data.lab);
+      allow list: if false;
+      allow create, update: if stActive() && isMQ() && request.resource.data.lab == get(stUser()).data.lab;
+      allow delete: if stActive() && isMQ() && resource.data.lab == get(stUser()).data.lab;
     }
 
     // pours. Registering: manager/quality/dispatcher/operator anywhere, technician only on his own sites.
     // Editing: manager/quality always; technician (own sites) and dispatcher only while open/planned.
     match /station_labs/{lab}/pq_pours/{pid} {
-      allow get: if true;
+      allow get: if stMember(lab);
       allow list: if stMember(lab);
       allow create: if stMember(lab) && (isMQ() || hasAnyR(['dispatcher', 'operator'])
         || (hasR('technician') && request.resource.data.site in mySites()));
+      /* الفني والمشرف يعدّلوا وهم شغالين على صبة مفتوحة/مخططة فقط، وما يقدروش يوصلوها لحالة «معتمدة»
+         (الاعتماد لمدير المحطة/الجودة — كان الفني يقدر يعتمد صبته ويكتب توقيع مدير الجودة). */
       allow update: if stMember(lab) && (isMQ()
         || (resource.data.status in ['open', 'planned'] && request.resource.data.site == resource.data.site
+            && request.resource.data.get('status', 'open') in ['open', 'planned']
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['sigs'])
             && (hasR('dispatcher') || (hasR('technician') && (resource.data.site in mySites() || stEmail() in resource.data.get('techs', []))))));
       allow delete: if stMember(lab) && hasR('manager');
 
-      // subcollections: readable with the random pour id (share links), writes by role
+      // subcollections: readable by station members (the public read-only copy is pq_pub), writes by role
       match /trucks/{t} {
-        allow read: if true;
+        allow read: if stMember(lab);
         allow create, update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid));
         allow delete: if stMember(lab) && (isMQ() || (techOnPour(lab, pid) && resource.data.by == stEmail()));
       }
       match /m/{d} {
-        allow read: if true;
+        allow read: if stMember(lab);
         allow create, update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid) || isSampler());
       }
       match /sets/{s} {
-        allow read: if true;
-        allow create, update: if stMember(lab) && (isMQ() || techOnPour(lab, pid) || isSampler());
+        allow read: if stMember(lab);
+        /* بعد الكسر النتيجة مقفولة على الفني/فني العينات — كان يقدّر يغيّر نتيجة 28 يوم بعد ما تتسجل */
+        allow create, update: if stMember(lab) && (isMQ()
+          || ((techOnPour(lab, pid) || isSampler()) && (!exists(resource) || resource.data.get('stage', 'cast') != 'broken')));
         allow delete: if stMember(lab) && hasR('manager');
       }
       match /sets/{s}/cubes/{c} {
-        allow read: if true;
-        allow create, update: if stMember(lab) && (isMQ() || techOnPour(lab, pid) || isSampler());
+        allow read: if stMember(lab);
+        allow create, update: if stMember(lab) && (isMQ()
+          || ((techOnPour(lab, pid) || isSampler()) && (!exists(resource) || resource.data.get('mpa', '') == '')));
         allow delete: if stMember(lab) && hasR('manager');
       }
       match /photos/{ph} {
-        allow read: if true;
+        allow read: if stMember(lab);
         allow create, update: if stMember(lab) && (isMQ() || hasAnyR(['dispatcher', 'operator']) || techOnPour(lab, pid) || isSampler());
         allow delete: if stMember(lab) && hasR('manager');
       }
@@ -163,16 +206,16 @@ service cloud.firestore {
     }
 
     // collection-group queries (samples, breaks, dashboard). Firestore cannot check the lab of an
-    // unfiltered group query, so this is any listed user. Known limit: with a second lab, its users could read these two.
+    // unfiltered group query, so this is any active listed user. Known limit: with a second lab, its users could read these two.
     match /{path=**}/sets/{id} {
-      allow read: if stSigned() && exists(stUser());
+      allow read: if stActive();
     }
     match /{path=**}/trucks/{id} {
-      allow read: if stSigned() && exists(stUser());
+      allow read: if stActive();
     }
 
     // مستلمو إشعارات المحطة (صفحة «مستلمو الإشعارات»). القراءة لكل أعضاء المحطة عشان الإشعارات تلاقي مستلميها،
-    // والتعديل لمدير المحطة ومدير الجودة. المجموعة دي كانت من غير قاعدة خالص، فكانت القراءة والكتابة بترجع 403.
+    // والتعديل لمدير المحطة ومدير الجودة.
     match /station_labs/{lab}/pq_recipients/{id} {
       allow read: if stMember(lab);
       allow create, update, delete: if stMember(lab) && isMQ();
@@ -202,6 +245,13 @@ service cloud.firestore {
       allow read: if stMember(lab);
       allow create, update: if stMember(lab) && (isMQ() || (id in ['counters', 'codeseq'] && hasAnyR(['technician', 'dispatcher', 'operator'])));
       allow delete: if false;
+    }
+
+    // منتجات الإضافات المعتمدة (assets/adm-products.js) — كانت من غير قاعدة فكانت القراءة والكتابة بترجع 403
+    match /station_labs/{lab}/pq_adm_products/{id} {
+      allow read: if stMember(lab);
+      allow create, update: if stMember(lab) && isMQ();
+      allow delete: if stMember(lab) && hasR('manager');
     }
 
     // in-app inbox only. Nothing in the platform sends email.

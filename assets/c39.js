@@ -15,19 +15,25 @@ function strength(r){var l=CC.num(r.load);return isFinite(l)&&l>0?l*1000/area(r)
 /* C39/C39M-26 9.2: L/D <= 1.75 -> factor 0.98/0.96/0.93/0.87 at L/D 1.75/1.50/1.25/1.00, interpolated. L/D below 1.00 is outside the table: no correction, flagged. Length is optional. */
 var LDT=[[1.00,0.87],[1.25,0.93],[1.50,0.96],[1.75,0.98]];
 function ld(r){var L=Lm(r),D=Dm(r);return isFinite(L)&&L>0&&D>0?L/D:NaN;}
-function corr(r){var x=ld(r);if(!isFinite(x)||x>=1.75)return 1;if(x<1.0)return 1;for(var i=0;i<LDT.length-1;i++){if(x<=LDT[i+1][0]){var a=LDT[i],b=LDT[i+1];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}}return 1;}
+/* عند L/D = 1.75 بالضبط المعامل 0.98 (الجدول بيبدأ من 1.75) — كان الشرط x>=1.75 بيرجّع 1 بدون معامل */
+function corr(r){var x=ld(r);if(!isFinite(x)||x>1.75)return 1;if(x<1.0)return 1;for(var i=0;i<LDT.length-1;i++){if(x<=LDT[i+1][0]){var a=LDT[i],b=LDT[i+1];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}}return 1;}
 function sv(r){var s=strength(r);return isFinite(s)?s*corr(r):NaN;}
 /* C39/C39M-26 8.3 age tolerance: 24 h +-0.5 h, 3 d +-2 h, 7 d +-6 h, 28 d +-20 h, 90 d +-2 d, other ages +-2.0 % of the specified age. Actual age in hours is optional. */
 var AGETOL={1:0.5,3:2,7:6,28:20,90:48};
 function ageChk(r){var a=CC.num(r.age),h=CC.num(r.hrs);if(!isFinite(a)||a<=0||!isFinite(h)||h<=0)return null;var tol=AGETOL[a]!=null?AGETOL[a]:0.02*a*24;return Math.abs(h-a*24)<=tol+1e-9?{ok:true,tol:tol}:{ok:false,tol:tol};}
 function fcv(){var i=sec.querySelector('input[placeholder="25"]');var v=i?CC.num(i.value):NaN;return isFinite(v)&&v>0?v:NaN;}
 function is28(r){return CC.num(r.age)===28;}
-function cls(s,r){var f=fcv();if(!isFinite(f)||!is28(r))return 'text-foreground';return s>=f?'text-emerald-500':(s>=f-3.5?'text-yellow-500':'text-destructive');}
+/* حد النتيجة الفردية: f'c−3.5 لو f'c ≤ 35، و0.90f'c فوق كده (ACI 318-19 26.12.3.1) — كان دايمًا f'c−3.5 */
+function singleLimit(f){return f<=35?f-3.5:0.9*f}
+function cls(s,r){var f=fcv();if(!isFinite(f)||!is28(r))return 'text-foreground';var lim=singleLimit(f);return s>=f?'text-emerald-500':(s>=lim?'text-yellow-500':'text-destructive');}
 /* ACI 318-19 26.12.3.1 on the 28-day samples: every 3 consecutive average >= f'c, no single result < f'c - 3.5 */
-function tests28(){var g={},o=[];rows.filter(is28).forEach(function(r){var x=sv(r);if(!isFinite(x))return;var k=(r.pour||'').trim()?('P:'+r.pour.trim()):('D:'+(r.date||''));if(!g[k]){g[k]=[];o.push(k)}g[k].push(x);});o.sort();return o.map(function(k){var a=g[k];return{key:k,pour:k.charAt(0)==='P'?k.slice(2):'',date:k.charAt(0)==='D'?k.slice(2):'',n:a.length,vals:a,range:Math.max.apply(null,a)-Math.min.apply(null,a),avg:a.reduce(function(x,y){return x+y},0)/a.length};});}
+function tests28(){var g={},o=[];rows.filter(is28).forEach(function(r){var x=sv(r);if(!isFinite(x))return;var k=(r.pour||'').trim()?('P:'+r.pour.trim()):('D:'+(r.date||''));if(!g[k]){g[k]=[];o.push(k)}g[k].push(x);});/* ترتيب رقمي: الترتيب النصي كان بيحط P10 قبل P2 فيبوّظ متوسط الـ3 المتتالية */
+ o.sort(function(a,b){var na=parseFloat(String(a).replace(/^[A-Za-z]:/,''))||0,nb=parseFloat(String(b).replace(/^[A-Za-z]:/,''))||0;return(na-nb)||String(a).localeCompare(String(b))});
+ return o.map(function(k){var a=g[k];return{key:k,pour:k.charAt(0)==='P'?k.slice(2):'',date:k.charAt(0)==='D'?k.slice(2):'',n:a.length,vals:a,range:Math.max.apply(null,a)-Math.min.apply(null,a),avg:a.reduce(function(x,y){return x+y},0)/a.length};});}
 /* a strength test = average of >=2 companion cylinders of one pour (ACI 214R-11). Grouped by the pour / sample number; rows without a number fall back to grouping by date (flagged on the stats tab). */
 function verdict(){var f=fcv();if(!isFinite(f))return null;var t=tests28().filter(function(x){return x.n>=2});
- if(t.some(function(x){return x.avg<f-3.5}))return false;
+ var lim=singleLimit(f);
+ if(t.some(function(x){return x.avg<lim}))return false;
  if(t.length<3)return null;
  for(var i=0;i+2<t.length;i++){if((t[i].avg+t[i+1].avg+t[i+2].avg)/3<f)return false;}
  return true;}

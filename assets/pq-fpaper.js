@@ -77,7 +77,7 @@ function sigBoxHtml(slot,label){
  var g=sigCache(slot)||{};
  var btn=sigAllowed(slot)?'<button type="button" class="no-print" onclick="FPSign(this,\''+slot+'\')" style="margin-top:3px;font-size:9.5px;padding:2px 8px;border:1px solid #1e3a5f;background:#1e3a5f;color:#fff;border-radius:6px;cursor:pointer">وقّع</button>':'';
  return '<div data-sg="'+slot+'"><b style="margin-bottom:2px">'+esc(label)+'</b>'
-  +'<div class="fps-im" style="height:34px;display:flex;align-items:flex-end;justify-content:center">'+(g.img?'<img src="'+g.img+'" alt="" style="width:80%;max-height:34px;object-fit:contain;object-position:bottom">':'')+'</div>'
+  +'<div class="fps-im" style="height:34px;display:flex;align-items:flex-end;justify-content:center">'+(g.img?'<img src="'+esc(PQ.imgSrc(g.img))+'" alt="" style="width:80%;max-height:34px;object-fit:contain;object-position:bottom">':'')+'</div>'
   +'<div class="ln" style="margin-top:2px">'+(g.byName?esc(g.byName)+(g.d?' · <span dir="ltr" style="unicode-bidi:isolate">'+esc(g.d)+'</span>':''):'الاسم: ........................')+'</div>'+btn+'</div>';
 }
 function sig(roles){
@@ -96,7 +96,7 @@ window.FPSign=function(btn,slot){
   try{localStorage.setItem(sigKey(slot),JSON.stringify(rec))}catch(e){}
   if(PQSign.saveMine)PQSign.saveMine(img,nm).catch(function(){});
   var box=btn.parentNode;
-  var im=box.querySelector('.fps-im');if(im)im.innerHTML='<img src="'+img+'" alt="" style="width:80%;max-height:34px;object-fit:contain;object-position:bottom">';
+  var im=box.querySelector('.fps-im');if(im)im.innerHTML='<img src="'+esc(PQ.imgSrc(img))+'" alt="" style="width:80%;max-height:34px;object-fit:contain;object-position:bottom">';
   var ln=box.querySelector('.ln');if(ln)ln.innerHTML=esc(nm)+' · <span dir="ltr" style="unicode-bidi:isolate">'+esc(d)+'</span>';
   btn.style.display='none';
  });

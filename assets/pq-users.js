@@ -179,6 +179,8 @@ function findUser(){
  var ab=document.getElementById('pq-fadd');if(ab)ab.onclick=function(){userForm(null,/@/.test(q)?q:'')};
 }
 function userForm(u,prefill){var isNew=!u;u=u||{role:'technician',sites:[],active:true};
+ var self=!isNew&&String(u._id||'').toLowerCase()===String(PQ.email()||'').toLowerCase();
+ var selfNote=self?'<div class="pq-note" style="font-size:12px;margin-top:6px">بصفتك '+(RN[PQ.role()]||PQ.role())+'، ماتقدرش تغيّر دورك أو صلاحياتك بنفسك — ده شغل مدير المحطة.</div>':'';
  var w=document.createElement('div');w.className='pq-card';w.style.border='2px solid var(--pq-navy)';
  w.innerHTML='<h3>'+(isNew?'إضافة مستخدم':'تعديل '+esc(u.name||u._id))+'</h3><div class="pq-grid c2">'
  +'<div class="pq-f"><label>البريد الإلكتروني (حساب الدخول)</label><input id="uf-em" type="email" value="'+esc(isNew?(prefill||''):u._id)+'" '+(isNew?'':'disabled')+'></div>'
@@ -188,9 +190,10 @@ function userForm(u,prefill){var isNew=!u;u=u||{role:'technician',sites:[],activ
  +'<div class="pq-f"><label>صلاحيات إضافية</label><div id="uf-x">'+XR.map(function(x){return '<label style="display:inline-flex;gap:4px;align-items:center;margin:3px 8px 3px 0;font-size:13px"><input type="checkbox" value="'+x[0]+'"'+((u.xroles||[]).indexOf(x[0])>=0?' checked':'')+'> '+x[1]+'</label>'}).join('')+'</div></div>'
  +'<div class="pq-f"><label>المواقع المسندة (لفني الموقع)</label><div id="uf-sites">'+sites.map(function(s){return '<label style="display:inline-flex;gap:4px;align-items:center;margin:3px 8px 3px 0;font-size:13px"><input type="checkbox" value="'+esc(s.name)+'"'+((u.sites||[]).indexOf(s.name)>=0?' checked':'')+'> '+esc(s.name)+'</label>'}).join('')+'</div></div>'
  +'<div class="pq-f" style="margin-top:6px"><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="uf-leave"'+(u.leave?' checked':'')+'> في إجازة (لا يظهر للإسناد في الجدول)</label></div>'
- +'</div><div style="display:flex;gap:8px;margin-top:10px"><button class="pq-btn gr sm" id="uf-ok">حفظ</button><button class="pq-btn ghost sm" id="uf-no">إلغاء</button></div>';
+ +'</div>'+selfNote+'<div style="display:flex;gap:8px;margin-top:10px"><button class="pq-btn gr sm" id="uf-ok">حفظ</button><button class="pq-btn ghost sm" id="uf-no">إلغاء</button></div>';
  root.insertBefore(w,root.firstChild);w.scrollIntoView({behavior:'smooth'});
- var syncX=function(){var pr=w.querySelector('#uf-role').value;[].forEach.call(w.querySelectorAll('#uf-x input'),function(c){if(c.value===pr){c.checked=false;c.disabled=true}else c.disabled=false})};w.querySelector('#uf-role').onchange=syncX;syncX();
+ var syncX=function(){var pr=w.querySelector('#uf-role').value;[].forEach.call(w.querySelectorAll('#uf-x input'),function(c){if(c.value===pr){c.checked=false;c.disabled=true}else c.disabled=self||false})};w.querySelector('#uf-role').onchange=syncX;syncX();
+ if(self){w.querySelector('#uf-role').disabled=true;[].forEach.call(w.querySelectorAll('#uf-x input'),function(c){c.disabled=true})}
  w.querySelector('#uf-no').onclick=function(){w.remove()};
  w.querySelector('#uf-ok').onclick=function(){var em=w.querySelector('#uf-em').value.trim().toLowerCase();if(!em)return alert('البريد الإلكتروني مطلوب.');
   var dup=users.filter(function(x){return x._id===em})[0];
@@ -201,12 +204,19 @@ function userForm(u,prefill){var isNew=!u;u=u||{role:'technician',sites:[],activ
   if(dp){alert('الموبايل ده مسجل بالفعل لـ'+(dp.name||dp._id)+' ('+dp._id+'). راجع الرقم أو عدّل دوره من كارت البحث.');return}
   var oldRole=isNew?'':(u.role||'');
   var rec={name:nmv,phone:phv,role:w.querySelector('#uf-role').value,lab:PQ.lab(),xroles:[].map.call(w.querySelectorAll('#uf-x input:checked'),function(c){return c.value}),leave:w.querySelector('#uf-leave').checked,sites:[].map.call(w.querySelectorAll('#uf-sites input:checked'),function(c){return c.value})};
-  PQ.patchDoc('/station_users/'+encodeURIComponent(em),Object.assign({active:true},rec)).catch(function(){return PQ.createDoc('/station_users',em,Object.assign({active:true},rec))}).then(function(){return PQ.audit(isNew?'user-add':'user-role',em,(isNew?'إضافة ':'تعديل ')+rec.name+' — الدور: '+(oldRole&&oldRole!==rec.role?(RN[oldRole]||oldRole)+' → ':'')+(RN[rec.role]||rec.role))}).then(function(){w.remove();load().then(draw)},function(e){alert('فشل الحفظ: '+((e&&e.message)||e))})}}
-function drawShares(){PQ.listColl('/pq_shares',100).catch(function(){return[]}).then(function(ss){var box=document.getElementById('pq-shares');if(!box)return;var dead=ss.filter(function(x){return x.active===false||x.revoked}).length;ss=ss.filter(function(x){return x.active!==false&&!x.revoked});
+  /* الإيقاف مايتلغيش بالغلط: زمان كل تعديل كان بيبعت active:true فيرجّع الموقوف. الحالة بتتحفظ زي ما هي
+     وبتتغير بس من زرار «إيقاف/إرجاع الحساب»، واللي مش مسموح ليه يعدّل الدور مايبعتوش أصلًا. */
+  var self=(em===String(PQ.email()||'').toLowerCase());
+  if(!isNew){
+   if(u.active===false)rec.active=false;
+   if(self){delete rec.role;delete rec.xroles;delete rec.lab}
+  }
+  PQ.patchDoc('/station_users/'+encodeURIComponent(em),rec).catch(function(){return PQ.createDoc('/station_users',em,Object.assign({active:true},rec))}).then(function(){return PQ.audit(isNew?'user-add':'user-role',em,(isNew?'إضافة ':'تعديل ')+rec.name+(rec.role?' — الدور: '+(oldRole&&oldRole!==rec.role?(RN[oldRole]||oldRole)+' → ':'')+(RN[rec.role]||rec.role):' — بيانات شخصية'))}).then(function(){w.remove();load().then(draw)},function(e){alert('فشل الحفظ: '+((e&&e.message)||e))})}}
+function drawShares(){PQ.query('pq_shares',[{f:'lab',v:PQ.lab()}],null,200).catch(function(){return PQ.listColl('/pq_shares',100)}).catch(function(){return[]}).then(function(ss){var box=document.getElementById('pq-shares');if(!box)return;var dead=ss.filter(function(x){return x.active===false||x.revoked}).length;ss=ss.filter(function(x){return x.active!==false&&!x.revoked});
  box.innerHTML='<div class="pq-tw"><table class="pq-tbl"><thead><tr><th>الرابط</th><th>النطاق</th><th>أنشئ</th><th></th></tr></thead><tbody>'+ss.map(function(s){var url=CCVer.cfg().baseUrl+'/pq-view.html?s='+s._id;
   return '<tr><td style="direction:ltr;text-align:left"><a href="'+url+'" target="_blank">'+esc(url)+'</a></td><td>'+(s.pourId?'صبة واحدة':'موقع: '+esc(s.site||'كل المواقع'))+' · '+(s.pourIds?s.pourIds.length+' صبة':'')+' · '+esc((s.items||[]).join('، '))+'</td><td class="pq-mut">'+esc((s.by||'').split('@')[0])+'</td><td><button class="pq-btn ghost sm" data-cp="'+esc(url)+'">نسخ</button> <button class="pq-btn ghost sm" data-ds="'+s._id+'">إلغاء الرابط</button></td></tr>'}).join('')+'</tbody></table></div>'+(ss.length?'':'<p class="pq-mut" style="margin:8px 0">لا روابط فعالة.</p>')+(dead?'<p class="pq-mut" style="margin:6px 0">'+dead+' رابط ملغي (مخفي، ولا يفتح).</p>':'')+'<div id="pq-shmsg"></div>';
  [].forEach.call(box.querySelectorAll('[data-cp]'),function(b){b.onclick=function(){copyTxt(b.dataset.cp,function(ok){b.textContent=ok?'نُسخ':'تعذر النسخ';setTimeout(function(){b.textContent='نسخ'},1500)})}});
- [].forEach.call(box.querySelectorAll('[data-ds]'),function(b){b.onclick=function(){if(!confirm('إلغاء الرابط؟ لن يستطيع الاستشاري فتحه مرة أخرى.'))return;PQ.patchDoc('/pq_shares/'+b.dataset.ds,{active:false}).then(drawShares).catch(function(e){var m=document.getElementById('pq-shmsg');if(m)m.innerHTML='<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b">تعذر إلغاء الرابط: '+esc((e&&e.message)||e)+'</div>'})}})}).catch(function(){})}
+ [].forEach.call(box.querySelectorAll('[data-ds]'),function(b){b.onclick=function(){if(!confirm('إلغاء الرابط؟ لن يستطيع الاستشاري فتحه مرة أخرى.'))return;PQ.revokeShare(b.dataset.ds).catch(function(){return null}).then(function(){return PQ.patchDoc('/pq_shares/'+b.dataset.ds,{active:false})}).then(drawShares).catch(function(e){var m=document.getElementById('pq-shmsg');if(m)m.innerHTML='<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b">تعذر إلغاء الرابط: '+esc((e&&e.message)||e)+'</div>'})}})}).catch(function(){})}
 function copyTxt(t,done){var ok=function(){done(true)},no=function(){try{var a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();var k=document.execCommand('copy');a.remove();done(!!k)}catch(e){done(false)}};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,no);else no()}
 var shareBusy=false;
 function shareForm(){var old=document.getElementById('pq-shareform');if(old){old.scrollIntoView({behavior:'smooth',block:'center'});return}

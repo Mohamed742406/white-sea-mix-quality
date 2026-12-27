@@ -9,6 +9,16 @@ function jget(k,d){try{var v=JSON.parse(ls(k)||'null');return v==null?d:v}catch(
 function jset(k,v){CCk.s(k,JSON.stringify(v))}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function email(){return ((jget('cc_fb_auth',{})||{}).e||'').toLowerCase()}
+/* صور وتوقيعات: القيمة لازم تكون data:image من نوع معروف. أي حاجة تانية (نص، javascript:، http:) بترجع فاضية
+   — الحقول دي بتتكتب من المستخدمين وبتتعرض لكل الزملاء، فمن غير الفلتر ده تبقى XSS مخزن. */
+var IMGRE=/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i;
+function imgSrc(v){v=String(v==null?'':v);return IMGRE.test(v)?v:''}
+/* شعارات المحطة: مسار نسبي داخل المنصة أو data:image — وأي شيء تاني (http، javascript:) بيرجع فاضي */
+var IMGURL=/^(data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+|[A-Za-z0-9_./-]+\.(png|jpe?g|webp|gif|svg))$/i;
+function imgUrl(v){v=String(v==null?'':v).trim();return IMGURL.test(v)?v:''}
+function genId(){var a=new Uint8Array(12),s2='',A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+ try{crypto.getRandomValues(a)}catch(e){for(var i=0;i<12;i++)a[i]=Math.floor(Math.random()*256)}
+ for(var i=0;i<12;i++)s2+=A[a[i]%A.length];return s2}
 /* كل نداء بيتوقف لو النت علّق: من غير المهلة دي الصفحة كانت تفضل فاضية (القايمة الجانبية بترسم قبل رد الخادم) */
 var NET_MS=20000;
 function timedFetch(u,opt,ms){opt=opt||{};var ctl=(typeof AbortController!=='undefined')?new AbortController():null,to=null;
@@ -118,7 +128,11 @@ function canCreatePour(){try{if(window.RP&&RP.edit)return !!RP.edit(ME&&ME.me)}c
 /* ---- doc helpers ---- */
 function getDoc(path){return api('GET',path).then(function(r){if(r.status===404)return null;if(r.status!==200)throw new Error(errTxt('get',r.status));var d=decDoc(r.j);cacheSet(path,d);return d},function(e){var c=cacheGet(path);if(c&&netErr(e))return c;throw e})}
 function createDoc(coll,id,fields){if(roBlock())return Promise.reject(roErr());
- if(/\/pq_pours$/.test(String(coll||''))&&!canCreatePour())return Promise.reject(roErr());var q=id?'?documentId='+encodeURIComponent(id):'';return enqueueOrApi('POST',coll+q,null,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:coll+'/'+(id||('tmp_'+Date.now())),_id:id||('tmp_'+Date.now())};if(r.status!==200)throw new Error(errTxt('create',r.status,r.j));return decDoc(r.j)})}
+ if(/\/pq_pours$/.test(String(coll||''))&&!canCreatePour())return Promise.reject(roErr());
+ /* الهوية بتتولد على الجهاز قبل أي محاولة: الإنشاء أوفلاين مابيسيبش سجل يتيم بمعرّف وهمي،
+    وإعادة الإرسال بتستخدم نفس المعرّف فالطلب يبقى آمن لو اتنفذ مرتين. */
+ var did=id||genId();var q='?documentId='+encodeURIComponent(did);
+ return enqueueOrApi('POST',coll+q,null,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_id:did,_path:coll+'/'+did,_fields:fields};if(r.status!==200)throw new Error(errTxt('create',r.status,r.j));return decDoc(r.j)})}
 function patchDoc(path,fields){if(roBlock())return Promise.reject(roErr());var keys=Object.keys(fields);var q=keys.map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
  return enqueueOrApi('PATCH',path,q,{fields:encF(fields)}).then(function(r){if(r.offline)return{_offline:true,_path:path};if(r.status!==200)throw new Error(errTxt('patch',r.status,r.j));return decDoc(r.j)})}
 function delDoc(path){if(roBlock())return Promise.reject(roErr());return enqueueOrApi('DELETE',path).then(function(r){if(r.offline)return true;if(r.status!==200&&r.status!==404)throw new Error(errTxt('del',r.status));return true})}
@@ -143,21 +157,44 @@ function commit(writes){if(roBlock())return Promise.reject(roErr());return api('
 /* atomic increment, returns new value */
 function incr(docPath,field,by){if(roBlock())return Promise.reject(roErr());var C=CCVer.cfg();var full='projects/'+C.projectId+'/databases/(default)/documents'+docPath;
  return commit([{transform:{document:full,fieldTransforms:[{fieldPath:field,increment:{integerValue:String(by||1)}}]}}]).then(function(r){
-  var w=(r.writeResults||[])[0]||{};var tr=(w.transformResults||[])[0]||{};return Number(tr.integerValue||1)})}
+  var w=(r.writeResults||[])[0]||{};var tr=(w.transformResults||[])[0]||{};
+  if(tr.integerValue!==undefined)return Number(tr.integerValue);
+  /* رد ناقص من غير transformResults: زمان كان بيرجع 1 فيكرر الترقيم من أول التسلسل.
+     بقى يقرا القيمة الحقيقية، ولو مش قادرين نفشل بوضوح بدل ما نكتب رقم غلط. */
+  return getDoc(docPath).then(function(d){var v=d&&d[field];if(v==null||!isFinite(+v))throw new Error('counter-unknown');return +v})})}
 /* ---- offline outbox: every write queues when the connection drops and replays in order ---- */
 var OB='cc-pq-outbox';
 function outbox(){return jget(OB,[])}
-function obPush(item){var q=outbox();item.at=Date.now();q.push(item);jset(OB,q);return{offline:true}}
-function flush(){var q=outbox();if(!q.length||!navigator.onLine)return Promise.resolve(0);
+/* كل عنصر في الطابور بيتسجل باسم صاحبه: على جهاز مشترك كان أي حد يدخل بعده بينفذ كتاباته بتوكنه هو */
+function obPush(item){var q=outbox();item.at=Date.now();item.by=email();q.push(item);jset(OB,q);return{offline:true}}
+/* عنصر فشل فشلًا دائمًا (403/400) كان يفضل في الطابور للأبد ويتعاد كل مرة. بقى يخرج منه ويتسجل في قايمة
+   «معلقة» يقدر المستخدم يشوفها، واللي بيفضل في الطابور هو الأعطال المؤقتة بس (شبكة/429/5xx) وبحد أقصى للمحاولات. */
+function outboxDead(){return jget('cc-pq-outbox-dead',[])}
+function parkDead(item,why){var d=outboxDead();d.push({at:Date.now(),why:String(why||'').slice(0,180),path:item.path||'',method:item.method||'commit'});jset('cc-pq-outbox-dead',d.slice(-100))}
+function retriable(e){if(netErr(e))return true;var st=e&&e.status;return !!st&&(st===429||st===408||st>=500)}
+var flushing=null;
+function flush(){if(flushing)return flushing;var q=outbox();if(!q.length||!navigator.onLine)return Promise.resolve(0);
+ var meNow=email();if(!meNow)return Promise.resolve(0); /* مش مسجل: مانفذش كتابات حد تاني على الجهاز */
  var rest=[],done=0,chain=Promise.resolve();
- q.forEach(function(item){chain=chain.then(function(){
-  var p=item.writes?commit(item.writes):api(item.method,item.path,item.query,item.body).then(function(r){if(r.status>=400)throw new Error(errTxt('http',r.status))});
-  return p.then(function(){done++},function(e){if(netErr(e))rest.push(item);else rest.push(item)})})});
- return chain.then(function(){jset(OB,rest);return done})}
+ q.forEach(function(item){
+  if(item.by&&item.by!==meNow){rest.push(item);return}
+  chain=chain.then(function(){
+  var p=item.writes?commit(item.writes):api(item.method,item.path,item.query,item.body).then(function(r){if(r.status>=400){var e=new Error(errTxt('http',r.status));e.status=r.status;throw e}});
+  return p.then(function(){done++},function(e){
+   var st=e&&e.status;
+   if(st===429){rest.push(item);return}                      /* الحصة مؤقتة: يفضل في الطابور من غير ما يستهلك محاولات */
+   item.tries=(item.tries||0)+1;
+   if(item.tries>=20||!retriable(e)){parkDead(item,e&&e.message);return}
+   rest.push(item)})})});
+ flushing=chain.then(function(){jset(OB,rest);flushing=null;return done},function(){jset(OB,rest);flushing=null;return done});
+ return flushing}
 function enqueueOrCommit(writes){if(!navigator.onLine)return Promise.resolve(obPush({writes:writes}));
- return commit(writes).catch(function(e){if(netErr(e))return obPush({writes:writes});throw e})}
+ return commit(writes).then(function(r){return r},function(e){if(netErr(e))return obPush({writes:writes});throw e})}
 function enqueueOrApi(method,path,query,body){if(!navigator.onLine)return Promise.resolve(obPush({method:method,path:path,query:query,body:body}));
- return api(method,path,query,body).catch(function(e){if(netErr(e))return obPush({method:method,path:path,query:query,body:body});throw e})}
+ return api(method,path,query,body).then(function(r){
+  /* 429/5xx: الكتابة ماوصلتش — تتحفظ في الطابور بدل ما تضيع بصمت */
+  if(r.status===429||r.status>=500){obPush({method:method,path:path,query:query,body:body});return{offline:true,queued:true,status:r.status}}
+  return r},function(e){if(netErr(e))return obPush({method:method,path:path,query:query,body:body});throw e})}
 window.addEventListener('online',function(){flush().then(function(n){if(n&&!busy())try{location.reload()}catch(e){}})});
 if(navigator.onLine&&outbox().length)flush().then(function(n){if(n&&!busy())try{location.reload()}catch(e){}});
 /* ---- domain: counters, ids ---- */
@@ -166,8 +203,24 @@ function codeLetters(i){var s='';i=Math.floor(i);do{s=String.fromCharCode(65+i%2
 function codeFmt(seq,year){var B=window.PQ_CODE_BLOCK||100,P=window.PQ_CODE_PREFIX||'WSM';return P+' '+(((seq-1)%B)+1)+'-'+codeLetters(Math.floor((seq-1)/B))+' '+year}
 function allocCodes(date,count){var y=String(date||today()).slice(0,4);count=Math.max(1,parseInt(count,10)||1);
  return incr(labPath()+'/pq_meta/codeseq','y'+y,count).then(function(last){var seqs=[],codes=[];for(var s=last-count+1;s<=last;s++){seqs.push(s);codes.push(codeFmt(s,y))}return{codes:codes,codeSeqs:seqs,codeYear:+y,groups:count}})}
-function ensurePourCode(pourId,pour){if(pour.code)return Promise.resolve(pour);
- return allocCodes(pour.date,1).then(function(cd){var f={code:cd.codes[0],codeSeq:cd.codeSeqs[0],codeYear:cd.codeYear};return patchDoc(labPath()+'/pq_pours/'+pourId,f).then(function(){return Object.assign(pour,f)})})}
+/* كود الصبة: الجهاز بيسأل السيرفر الأول هل الكود اتكتب من جهاز تاني، وبيكتب بشرط إن الصبة ماتغيرتش
+   (updateTime). لو جهاز تاني سبق، بيستخدم كوده بدل ما يحرق كود جديد. */
+function ensurePourCode(pourId,pour){
+ if(pour&&pour.code)return Promise.resolve(pour);
+ return api('GET',labPath()+'/pq_pours/'+pourId).then(function(r){
+  if(r.status!==200)throw new Error(errTxt('get',r.status));
+  var cur=decDoc(r.j);
+  if(cur&&cur.code)return Object.assign(pour||{}, {code:cur.code,codeSeq:cur.codeSeq,codeYear:cur.codeYear});
+  var ut=r.j.updateTime;
+  return allocCodes((pour&&pour.date)||cur.date,1).then(function(cd){
+   var f={code:cd.codes[0],codeSeq:cd.codeSeqs[0],codeYear:cd.codeYear};
+   var C=CCVer.cfg(),full='projects/'+C.projectId+'/databases/(default)/documents'+labPath()+'/pq_pours/'+pourId;
+   var w={update:{name:full,fields:encF(f),updateMask:{fieldPaths:['code','codeSeq','codeYear']}}};
+   if(ut)w.currentDocument={updateTime:ut};
+   return commit([w]).then(function(){return Object.assign(pour||cur,f)},function(){
+    return getDoc(labPath()+'/pq_pours/'+pourId).then(function(d2){
+     if(d2&&d2.code)return Object.assign(pour||{}, {code:d2.code,codeSeq:d2.codeSeq,codeYear:d2.codeYear});
+     throw new Error('code-race')})})})})}
 function codeLabel(codes){codes=codes||[];if(!codes.length)return '';if(codes.length<=2)return codes.join(' ، ');return codes[0]+' … '+codes[codes.length-1]}
 function nextPourSeq(){return incr(labPath()+'/pq_meta/counters','pourSeq',1)}
 function nextTruckNo(pid){return incr(labPath()+'/pq_pours/'+encodeURIComponent(pid)+'/m/meta','seq',1)}
@@ -232,10 +285,39 @@ function getDocAnon(path){return apiAnon(path).then(function(r){if(r.status!==20
    when the engineer leaves spec28 blank, so the printed report never depends on settings the public link cannot read. */
 function withSpec(f){f=f||{};if(f.spec28)return Promise.resolve(f);
  return settings().catch(function(){return null}).then(function(s){if(s&&s.minStrength&&!f.spec28)f.spec28=String(s.minStrength);return f})}
+/* ---------- النسخة المنشورة للقراءة فقط (رابط الاستشاري ورمز QR) ----------
+   الصبات ومكعباتها مابقتش مقروءة للعامة. القراءة العامة على مستند واحد pq_pub/{token} فيه صورة للبيانات
+   لحظة النشر. إلغاء الرابط (active:false) أو حذفه بيقفل القراءة فورًا، والمعرّف عشوائي مش مشتق من الصبة. */
+function pourSnapshot(pid){
+ var base=labPath()+'/pq_pours/'+pid;
+ return getDoc(base).then(function(p){
+  if(!p)throw new Error('pour-missing');
+  return Promise.all([listColl(base+'/trucks',400),listColl(base+'/sets',100)]).then(function(r){
+   var trucks=r[0]||[],sets=r[1]||[];
+   return Promise.all(sets.map(function(s){return listColl(s._path+'/cubes',20).then(function(cs){s._cubes=cs||[];return s},function(){s._cubes=[];return s})})).then(function(){
+    return {pour:p,trucks:trucks,sets:sets}})})})}
+function publishShare(token,opt){opt=opt||{};var ids=opt.pourIds||[];
+ return Promise.all(ids.map(function(pid){return pourSnapshot(pid).catch(function(){return null})})).then(function(list){
+  var pours=list.filter(Boolean);
+  if(!pours.length)throw new Error('nothing-to-publish');
+  var payload={v:1,at:Date.now(),site:opt.site||'',items:opt.items||['pours','results'],pours:pours.map(function(x){return{pour:x.pour,trucks:x.trucks,sets:x.sets}})};
+  var json=JSON.stringify(payload);
+  if(json.length>900000)throw new Error('snapshot-too-big');
+  var f={payload:json,at:Date.now(),by:email(),active:true,kind:pours.length===1?'pour':'site',site:payload.site,pourId:pours.length===1?(pours[0].pour._id||''):''};
+  return getDoc('/pq_pub/'+token).catch(function(){return null}).then(function(cur){
+   if(cur)return patchDoc('/pq_pub/'+token,f);
+   return createDoc('/pq_pub',token,Object.assign({lab:lab()},f))}).then(function(){return token})})}
+/* تحديث النسخة المنشورة لو كانت موجودة (بعد كسر مكعب أو طباعة) — مش بينشئ رابط عام جديد لوحده */
+function refreshPub(token){if(!token)return Promise.resolve(false);
+ return getDoc('/pq_pub/'+token).then(function(d){if(!d||d.active===false)return false;return publishShare(token,{pourIds:[d.pourId],site:d.site,items:d.items}).then(function(){return true})},function(){return false})}
+function revokeShare(token){return patchDoc('/pq_pub/'+token,{active:false})}
 function createShare(scope){var tok=newToken();var doc={lab:lab(),at:Date.now(),by:email(),active:true};
  if(scope.site)doc.site=scope.site;if(scope.pourId)doc.pourId=scope.pourId;if(scope.pourIds)doc.pourIds=scope.pourIds;doc.items=scope.items||['pours','results'];
+ var ids=scope.pourIds||(scope.pourId?[scope.pourId]:[]);
  /* snapshot of the plant values a printed report needs, so the read-only link prints the same as inside the platform */
- return settings().catch(function(){return null}).then(function(s){doc.snap={minStrength:(s&&s.minStrength)||''};return createDoc('/pq_shares',tok,doc)}).then(function(){return tok})}
+ return settings().catch(function(){return null}).then(function(s){doc.snap={minStrength:(s&&s.minStrength)||''};return createDoc('/pq_shares',tok,doc)})
+  .then(function(){return ids.length?publishShare(tok,{pourIds:ids,site:scope.site,items:doc.items}):tok})
+  .then(function(){return tok})}
 /* ---- settings (acceptance limits, curing, ages) ---- */
 function settings(){return getDoc(labPath()+'/pq_meta/settings').then(function(s){return s||{ages:[3,7,28],curing:''}})}
 function saveSettings(o){return patchDoc(labPath()+'/pq_meta/settings',o)}
@@ -277,7 +359,7 @@ function stationCloud(){if(!lab())return Promise.resolve(null);
   var al={};(r[2]||[]).forEach(function(x){var k=x.id.split(':').slice(-1)[0];if(k)al[k]=x.val});
   if(!gs.length&&!ms.length)return null;
   return {materials:ms,grades:gs,admLock:(al.productId?al:{})}}).catch(function(){return null})}
-window.PQ={fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,onPour:onPour,PERM:PERM,stationCloud:stationCloud,
+window.PQ={imgSrc:imgSrc,imgUrl:imgUrl,genId:genId,pourSnapshot:pourSnapshot,publishShare:publishShare,refreshPub:refreshPub,revokeShare:revokeShare,outboxDead:outboxDead,fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,onPour:onPour,PERM:PERM,stationCloud:stationCloud,
  quotaText:quotaTxt,friendly:friendly,errText:errTxt,getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,

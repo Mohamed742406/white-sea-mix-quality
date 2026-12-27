@@ -9,22 +9,23 @@ function setAvg(s){var rs=(s.results||[]).map(function(r){return r.mpa});var a=a
  return avg((s._cubes||[]).map(function(c){return c.mpa}))}
 if(!token){root.innerHTML='<div class="pq-note red">رابط غير صالح.</div>';return}
 if(window.PQSample&&PQSample.isDemo(token)){renderOne(PQSample.pour(),PQSample.trucks(),PQSample.sets(),null,{pourId:null},true);return}
-PQ.getDocAnon('/pq_shares/'+token).then(function(sh){
- if(!sh||sh.revoked||sh.active===false)throw new Error('الرابط منتهي أو متلغي.');
- var lp='/station_labs/'+encodeURIComponent(sh.lab);
- if(sh.pourId)return onePour(sh,lp);
- return siteView(sh,lp);
-}).catch(function(e){root.innerHTML='<div class="pq-note red">'+esc(e.message||'رابط غير صالح.')+'</div>'});
+/* الصفحة بتقرا النسخة المنشورة (pq_pub) مش الصبة نفسها: الصبات مابقتش مقروءة للعامة،
+   وإلغاء الرابط بقى بيقفل القراءة فعلًا، والمعرّف عشوائي مش مشتق من رقم الصبة. */
+PQ.getDocAnon('/pq_pub/'+token).then(function(pub){
+ if(!pub||pub.active===false)throw new Error('الرابط منتهي أو متلغي.');
+ var payload=null;try{payload=JSON.parse(pub.payload||'null')}catch(e){}
+ if(!payload||!payload.pours||!payload.pours.length)throw new Error('الرابط مش متحمّل — اطلب رابط جديد من المحطة.');
+ if(payload.pours.length===1){var one=payload.pours[0];return renderOne(one.pour,one.trucks||[],one.sets||[],null,{site:payload.site},false)}
+ return siteView(payload);
+}).catch(function(e){root.innerHTML='<div class="pq-note red">'+esc((e&&e.message)||'رابط غير صالح.')+'</div>'});
 /* ---- site scope: table of pours + cube results (mockup d3_consult) ---- */
-function siteView(sh,lp){
- var ids=sh.pourIds||[];
- if(!ids.length){root.innerHTML='<div class="pq-note">لا صبات مشمولة في هذا الرابط.</div>';return}
- Promise.all(ids.map(function(pid){return PQ.getDocAnon(lp+'/pq_pours/'+pid).then(function(p){
-  if(!p)return null;
-  return PQ.listCollAnon(p._path+'/sets',50).then(function(sets){
-   return Promise.all(sets.map(function(s){return PQ.listCollAnon(s._path+'/cubes',20).then(function(cs){s._cubes=cs;return s})})).then(function(){p._sets=sets;return p})})})})).then(function(ps){
-  ps=ps.filter(function(x){return x});
-  ps.sort(function(a,b){return(a.date||'').localeCompare(b.date||'')});
+function siteView(payload){
+ var items=(payload.pours||[]).filter(function(x){return x&&x.pour});
+ if(!items.length){root.innerHTML='<div class="pq-note">لا صبات مشمولة في هذا الرابط.</div>';return}
+ var sh={site:payload.site||''};
+ var ps=items.map(function(x){var p=x.pour;p._sets=x.sets||[];return p});
+ ps.sort(function(a,b){return(a.date||'').localeCompare(b.date||'')});
+ (function(){
   var ages=[];ps.forEach(function(p){(p._sets||[]).forEach(function(s){if(ages.indexOf(s.age)<0)ages.push(s.age)})});
   ages.sort(function(a,b){return(+a)-(+b)});
   var h='<div class="pq-card"><h2 style="margin-top:0">الصبات ونتائج المكعبات</h2><div class="pq-tw"><table class="pq-tbl resp"><thead><tr><th>التاريخ</th><th>العنصر</th><th>الكمية</th><th>عدد المكعبات</th>';
@@ -43,7 +44,7 @@ function siteView(sh,lp){
    return row+'<td data-h="التقييم">'+ev+'</td></tr>'}).join('')||'<tr><td colspan="9" class="pq-mut">لا صبات.</td></tr>';
   h+='</tbody></table></div><div class="pq-mut" style="margin-top:6px">الرابط يعرض البنود التي اخترها مدير الجودة فقط.</div></div>';
   var hdr=document.getElementById('pq-hdr');if(hdr)hdr.textContent='عرض استشاري (قراءة فقط)'+(sh.site?' - مشروع '+sh.site:'');
-  root.innerHTML=h});
+  root.innerHTML=h})();
 }
 /* ---- single pour scope (links created from the pour report) ---- */
 function renderOne(p,trucks,sets,site,sh,demo){
@@ -151,12 +152,4 @@ function renderOne(p,trucks,sets,site,sh,demo){
     }
     root.innerHTML=h}
 
-function onePour(sh,lp){
- return PQ.getDocAnon(lp+'/pq_pours/'+sh.pourId).then(function(p){
-  if(!p)throw new Error('الصبة غير موجودة.');
-  var pp=p._path;
-  return Promise.all([PQ.listCollAnon(pp+'/trucks',400),PQ.listCollAnon(pp+'/sets',50),p.siteId?PQ.getDocAnon(lp+'/pq_sites/'+p.siteId):null]).then(function(r){
-   var trucks=r[0].sort(function(a,b){return(+a.no)-(+b.no)}),sets=r[1],site=r[2];
-   return Promise.all(sets.map(function(s){return PQ.listCollAnon(s._path+'/cubes',12).then(function(cs){s._cubes=cs;return s})})).then(function(){
-    renderOne(p,trucks,sets,site,sh,false)})})})}
 })();

@@ -80,7 +80,7 @@
  function boxHtml(sig,label){
   if(!sig||!sig.img)return '<div style="height:46px"></div><div style="border-top:1px solid #555;font-size:9px;margin-top:2px">'+ESC(label)+'</div>';
   var ds=sig.at?fmt(sig.at):'';
-  return '<img src="'+sig.img+'" alt="" style="max-height:44px;max-width:100%;object-fit:contain">'
+  return '<img src="'+ESC(PQ.imgSrc(sig.img))+'" alt="" style="max-height:44px;max-width:100%;object-fit:contain">'
    +'<div style="border-top:1px solid #555;font-size:8.5px;margin-top:3px;line-height:1.35">'+ESC(sig.byName||sig.by||'')+'<div style="font-size:8px;color:#475569"><span dir="ltr" style="unicode-bidi:isolate">'+ESC(ds)+'</span></div></div>';
  }
 
@@ -104,7 +104,7 @@
    var sig=(p.sigs||{})[x[0]];
    var btn=allowed(x[0],p,role)?'<button type="button" data-sg="'+x[0]+'" data-lb="'+ESC(x[1])+'" class="no-print" style="margin-top:3px;font-size:9px;padding:2px 7px;border:1px solid #1e3a8a;background:#1e3a8a;color:#fff;border-radius:6px;cursor:pointer">وقّع</button>':'';
    return '<div class="b">'+ESC(x[1])
-    +((sig&&sig.img)?'<div style="height:38px;display:flex;align-items:flex-end;justify-content:center"><img src="'+sig.img+'" alt="" style="width:80%;max-height:38px;object-fit:contain;object-position:bottom"></div>':'<div style="height:32px"></div>')
+    +((sig&&sig.img)?'<div style="height:38px;display:flex;align-items:flex-end;justify-content:center"><img src="'+ESC(PQ.imgSrc(sig.img))+'" alt="" style="width:80%;max-height:38px;object-fit:contain;object-position:bottom"></div>':'<div style="height:32px"></div>')
     +'<div class="l" style="font-size:9.5px;line-height:1.5">'+((sig&&(sig.byName||sig.by))?ESC(sig.byName||sig.by)+(sig.at?' · <span dir="ltr" style="unicode-bidi:isolate">'+ESC(fmt(sig.at))+'</span>':''):'الاسم / التاريخ')+'</div>'+btn+'</div>';
   }).join('');
   [].forEach.call(band.querySelectorAll('[data-sg]'),function(b){
