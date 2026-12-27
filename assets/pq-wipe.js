@@ -38,11 +38,26 @@ function countsHtml(c){
   +'<div class="pq-tw"><table class="pq-tbl"><tbody>'+keepRows.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td style="width:80px;text-align:left"><b>'+n0(r[1])+'</b></td></tr>'}).join('')+'</tbody></table></div></div></div>'
   +'<div class="pq-mut" style="font-size:12px;margin-top:8px">آخر قراءة: '+new Date(S.countsAt).toLocaleTimeString('ar-EG')+' · <a href="#" id="wp-refresh">تحديث الأرقام</a></div>'}
 
+function isNet(e){return !!(e&&e.net)||/fetch|network|Failed to fetch|NetworkError/i.test(String((e&&e.message)||e))}
+function netCard(msg){
+ return '<div class="pq-note" style="background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:13px;line-height:1.9">'
+  +'<b>الإنترنت ضعيف أو مقطوع.</b> '+esc(msg)
+  +'<div style="margin-top:8px"><button class="pq-btn gr" id="wp-netretry">حاول تاني</button>'
+  +' <span class="pq-mut" style="font-size:12px">أو استنى لما الشبكة ترجع — الصفحة بتحاول لوحدها.</span></div></div>'}
 function refreshCounts(){
  var box=el('wp-counts');if(box)box.innerHTML='<div class="pq-mut">جارٍ قراءة البيانات من السيرفر…</div>';
  return PQPurge.counts(function(t){var st=el('wp-cstep');if(st)st.textContent=t}).then(function(c){
   S.counts=c;S.countsAt=Date.now();if(box)box.innerHTML=countsHtml(c);
-  bindRefresh();updateScopeCounts();return c},function(e){if(box)box.innerHTML='<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b">تعذر قراءة البيانات: '+esc(e&&e.message||e)+'</div>';throw e})}
+  bindRefresh();updateScopeCounts();return c},function(e){
+  if(box)box.innerHTML=isNet(e)?netCard('مقدرتش أقرا البيانات من السيرفر. البيانات زي ما هي، ومفيش أي حذف حصل.')
+   :'<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b">تعذر قراءة البيانات: '+esc(e&&e.message||e)+'</div>';
+  var b=el('wp-netretry');if(b)b.onclick=function(){refreshCounts().catch(function(){})};
+  throw e})}
+window.addEventListener('online',function(){
+ if(S.busy)return;
+ if(!S.counts)refreshCounts().catch(function(){});
+ else if(!S.result)refreshCounts().catch(function(){});
+});
 function bindRefresh(){var b=el('wp-refresh');if(b)b.onclick=function(ev){ev.preventDefault();refreshCounts().catch(function(){})}}
 
 /* ---------- step 1: backup ---------- */
@@ -114,6 +129,7 @@ function drawSteps(){
    +'<div style="margin-top:10px;font-size:13px">اكتب <b>«'+WORD+'»</b> في الخانة دي عشان يتفعّل زر المسح:</div>'
    +'<input id="wp-word" placeholder="'+WORD+'" style="width:100%;max-width:340px;padding:9px;border:1.5px solid var(--pq-line);border-radius:8px;margin-top:6px;font:700 14px Cairo,system-ui"'+(ready?'':' disabled')+'>'
    +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="wp-ack"'+(ready?'':' disabled')+'> أعرف إن المسح مفيش رجوع فيه، والرجوع الوحيد هو ملف النسخة الاحتياطية</label>'
+   +((PQPurge.hasQueue&&PQPurge.hasQueue())?'<div class="pq-note" style="background:#eff6ff;border:1px solid #3b82f6;color:#1e3a8a;font-size:12.5px;margin-top:8px">فيه مسح وقف في النص. الزر هنا هيكمّل من اللي فضل (مش هيبدأ من الأول) — النسخة الاحتياطية اللي نزّلتها قبل كده هي المرجع.</div>':'')
    +'<div style="margin-top:12px"><button class="pq-btn" id="wp-go" disabled style="background:#b91c1c;border-color:#b91c1c;color:#fff">امسح بيانات التشغيل نهائياً</button></div>'
    +'<div id="wp-wstep" class="pq-mut" style="font-size:12.5px;margin-top:8px"></div>';
   var w=el('wp-word'),a=el('wp-ack'),g=el('wp-go');
@@ -135,6 +151,8 @@ async function doWipe(){
  /* طول ما المسح شغال: ممنوع محرك المزامنة يرفع أي حاجة من الجهاز ده */
  try{localStorage.setItem((window.CCk?CCk.n('cc-wiping'):'cc-wiping'),'1')}catch(e){}
  try{
+  var resuming=PQPurge.hasQueue&&PQPurge.hasQueue();
+  if(!resuming){
   var fp=await PQPurge.fingerprint();
   if(!PQPurge.sameFp(fp,S.snap.fingerprint)){
    /* حد سجّل حاجة بعد ما نزّل النسخة: بناخد نسخة جديدة من الوضع الحالي بدل ما نقفل الزرار في وشه */
@@ -147,7 +165,8 @@ async function doWipe(){
    S.snap=fresh;S.snapName=n2;S.snapSize=j2.length;S.saved=true;S.how=r2.how;
    S.verified=PQPurge.sameFp(await PQPurge.fingerprint(),fresh.fingerprint);
    drawSteps();}
-  var w=el('wp-wstep');if(w)w.textContent='جارٍ المسح…';
+  }else{var wr=el('wp-wstep');if(wr)wr.textContent='استكمال المسح من اللي فضل…'}
+  var w=el('wp-wstep');if(w)w.textContent=resuming?'استكمال المسح من اللي فضل…':'جارٍ المسح…';
   var res=await PQPurge.wipe(sc,function(t){var x=el('wp-wstep');if(x)x.textContent=t});
   PQPurge.clearLocal();
   S.result=res;S.busy=false;S.snap=null;S.saved=false;S.verified=false;
@@ -156,11 +175,18 @@ async function doWipe(){
   try{localStorage.removeItem((window.CCk?CCk.n('cc-wiping'):'cc-wiping'))}catch(e2){}
   var msg=String((e&&e.message)||e);
   var box=el('wp-result');
-  if(box)box.innerHTML='<div class="pq-card" style="border:2px solid #b91c1c;background:#fef2f2"><h3 style="margin:0 0 6px;color:#991b1b">المسح مااكتملش</h3>'
+  var net=isNet(e);
+  if(box)box.innerHTML='<div class="pq-card" style="border:2px solid '+(net?'#d97706':'#b91c1c')+';background:'+(net?'#fffbeb':'#fef2f2')+'">'
+   +'<h3 style="margin:0 0 6px;color:'+(net?'#92400e':'#991b1b')+'">'+(net?'الإنترنت اتقطع أثناء المسح':'المسح مااكتملش')+'</h3>'
    +'<div style="font-size:13px;line-height:1.9">'+esc(msg)+'</div>'
-   +'<div class="pq-mut" style="font-size:12.5px;margin-top:6px">بيانات الجهاز مااتمسحتش عشان مايحصلش نص مسح. اتأكد من الإنترنت واضغط «امسح» تاني — النسخة الاحتياطية اللي نزّلتها في أمان على جهازك.</div>'
+   +'<div class="pq-mut" style="font-size:12.5px;margin-top:6px">'+(net
+     ?'البيانات اللي على السيرفر زي ما هي، وبيانات الجهاز مااتمسحتش. لما الشبكة ترجع اضغط «امسح» تاني — إعادة المسح آمنة ومش بتعمل حذف مكرر.'
+     :'بيانات الجهاز مااتمسحتش عشان مايحصلش نص مسح. اتأكد من الإنترنت واضغط «امسح» تاني — النسخة الاحتياطية اللي نزّلتها في أمان على جهازك.')+'</div>'
    +'<div style="margin-top:10px"><button class="pq-btn gr" id="wp-retry">حاول تاني</button></div></div>';
-  var rb=el('wp-retry');if(rb)rb.onclick=function(){S.result=null;drawSteps();if(el('wp-result'))el('wp-result').innerHTML=''};
+  var rb=el('wp-retry');if(rb)rb.onclick=function(){
+   if(S.busy)return;S.result=null;if(el('wp-result'))el('wp-result').innerHTML='';drawSteps();
+   if(PQPurge.hasQueue&&PQPurge.hasQueue())doWipe();
+   else refreshCounts().catch(function(){})};
   var x=el('wp-wstep');if(x)x.innerHTML='';drawSteps()}}
 
 function drawResult(){
@@ -172,6 +198,7 @@ function drawResult(){
   +(r.notify?chip(n0(r.notify)+' إشعار','n'):'')+(r.shares?chip(n0(r.shares)+' رابط استشاري ملغي','y'):'')+(r.mixes?chip(n0(r.mixes)+' خلطة','y'):'')+(r.clients?chip(n0(r.clients)+' عميل/موقع','y'):'')+'</div>'
   +(r.notifyBlocked?'<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b;font-size:12.5px;margin-top:8px">الإشعارات المسجلة مااتمسحتش: قواعد فايربيز لسه مااتنشرتش بالقاعدة الجديدة اللي بتسمح لمدير المحطة بمسح الإشعارات. البيانات التانية كلها اتمسحت عادي. راجع القاعدة، وبعد نشرها امسح الإشعارات من نفس الصفحة.</div>':'')
   +((r.denied&&r.denied.length)?'<div class="pq-note" style="background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:12px;margin-top:8px">مش مقروء بسبب قواعد فايربيز: <b>'+esc(r.denied.join('، '))+'</b> — اتعاملنا معاها كأنها فاضية.</div>':'')
+  +(r.resumed?'<div class="pq-mut" style="font-size:12px;margin-top:6px">العملية دي كانت استكمال لمسح وقف في النص: كان فاضل '+n0((r.planTotal||0)-(r.planStart||0))+' مستند من '+n0(r.planTotal||0)+'.</div>':'')
   +(r.verify?'<div class="pq-note" style="background:#ecfdf5;border:1px solid #10b981;color:#065f46;font-size:12.5px;margin-top:8px"><b>اتأكدنا من السيرفر بعد المسح:</b> '+n0(r.verify.pours)+' صبة · '+n0(r.verify.sched)+' يوم جدول · '+n0(r.verify.complaints)+' بلاغ · '+n0(r.verify.mtests)+' اختبار مواد · '+n0(r.verify.notify)+' إشعار · '+n0(r.verify.buckets)+' سجل مخزن. يعني البيانات مش موجودة على السيرفر ومش هترجع لما تفتح المنصة تاني.</div>':'')
   +'<div class="pq-mut" style="font-size:12.5px;margin-top:8px">اللي فضل: المستخدمين والأدوار، العملاء والمواقع'+(r.clients?' (اتمسحوا باختيارك)':'')+'، الخلطات'+(r.mixes?' (اتمسحت باختيارك)':'')+'، إعدادات المحطة واللوجو، وسجل التعديلات. '
   +'الإشعارات المسجلة اتمسحت كمان، وروابط الاستشاري اتلغت.</div>'

@@ -33,6 +33,27 @@ function docOf(d){if(!d)return null;var o=decF(d.fields||{});o._id=d.name?d.name
 function full(path){var C=CCVer.cfg();return 'projects/'+C.projectId+'/databases/(default)/documents'+path}
 function strip(d){var o={};Object.keys(d||{}).forEach(function(k){if(k==='_id'||k==='_path'||k==='_ut')return;o[k]=d[k]});return o}
 function sleep(ms){return new Promise(function(ok){setTimeout(ok,ms)})}
+/* ---------- شبكة الموبايل ----------
+   طلب واحد بيفشل من غير سبب على شبكة ضعيفة، والفشل مش معناه إن البيانات مش موجودة.
+   كل نداء للسيرفر بيتكرر 3 مرات بفاصل قصير (400ms ثم 1200ms) قبل ما نعلن فشل،
+   و5xx بتتعامل زي انقطاع الشبكة. 403 و404 ردود مفهومة ومش بتتكرر. */
+function netErr(e){return !navigator.onLine||/fetch|network|NetworkError|load failed|timeout|Failed/i.test(String((e&&e.message)||e))}
+function netFail(){var e=new Error('الإنترنت ضعيف أو مقطوع — مقدرتش أوصل للسيرفر بعد 3 محاولات. اتأكد من الشبكة واضغط «حاول تاني».');e.net=true;return e}
+var BUSY=false;
+function busyFail(){BUSY=true;var e=new Error('السيرفر مشغول (429) ورفض يستقبل الطلبات. المسح وقف مؤقتاً، واللي اتحذف خلاص محفوظ. استنى دقيقة واضغط «حاول تاني» — هيكمّل من اللي فضل مش من الأول.');e.net=true;e.busy=true;return e}
+async function apiR(method,path,query,body){
+ /* 429 = السيرفر رفض الطلبات لضغط: بنستنى أطول كل مرة (0.5s → 1.5s → 3.5s → 7s → 9s) قبل ما نستسلم */
+ if(BUSY)throw busyFail();   /* بعد ما السيرفر يقول 429 خلاص: منكملش نحاول كل مستند لوحده */
+ var wait=[0,500,1200,2500,4000,6000],last=null;
+ for(var i=0;i<wait.length;i++){
+  if(wait[i])await sleep(wait[i]);
+  try{var r=await PQ.api(method,path,query,body);
+   if(r&&(r.status===429||r.status===500||r.status===502||r.status===503||r.status===504)){
+    last=new Error('http '+r.status);last.status=r.status;continue}
+   return r}
+  catch(e){last=e;if(!netErr(e))throw e}}
+ if(last&&last.status===429)throw busyFail();
+ throw netFail()}
 /* ---------- reads ---------- */
 /* مجموعة مش موجودة (404) أو قواعد فايربيز مش سامحة بقراءتها (403): بنتعامل معاها كأنها فاضية
    وبنفتكر اسمها، عشان صفحة المسح تكمّل شغلها وتقول للمستخدم أي مجموعة مش مقروءة بدل ما تقف. */
@@ -41,7 +62,7 @@ function denied(path){var a=String(path).split('/'),k=a.pop();if(k==='items'&&a.
  if(DENIED.indexOf(k)<0)DENIED.push(k)}
 async function listAll(path,onPage){var out=[],tok='';
  for(;;){var q='pageSize=300'+(tok?'&pageToken='+encodeURIComponent(tok):'');
-  var r=await PQ.api('GET',path+(path.indexOf('?')>=0?'&':'?')+q);
+  var r=await apiR('GET',path+(path.indexOf('?')>=0?'&':'?')+q);
   if(r.status===404)return out;
   if(r.status===403){denied(path);return out}
   if(r.status!==200)throw new Error('قراءة '+path+' ('+r.status+')');
@@ -49,24 +70,28 @@ async function listAll(path,onPage){var out=[],tok='';
   tok=(r.j&&r.j.nextPageToken)||'';
   if(onPage)onPage(out.length,path);
   if(!tok)return out}}
-async function getDoc(path){var r=await PQ.api('GET',path);if(r.status===404)return null;
+async function getDoc(path){var r=await apiR('GET',path);if(r.status===404)return null;
  if(r.status===403){denied(path);return null}
  if(r.status!==200)throw new Error('قراءة '+path+' ('+r.status+')');return docOf(r.j)}
 /* ---------- writes ---------- */
 /* المسح بيكتب على السيرفر مباشرة: ممنوع يدخل في طابور الأوفلاين، لأن الطابور بيتشال مع مسح بيانات الجهاز
    فالحذف يضيع والسيرفر يفضل زي ما هو. أي فشل شبكة هنا لازم يوقف العملية ويظهر للمستخدم. */
 async function strictCommit(writes){
- var r;try{r=await PQ.api('POST',':commit',null,{writes:writes})}
- catch(e){throw new Error('تعذر الوصول للسيرفر، فالحذف ماابتداش. اتأكد من الإنترنت وحاول تاني — البيانات زي ما هي.')}
+ var r=await apiR('POST',':commit',null,{writes:writes});
  if(r.status!==200)throw new Error('فشل الحذف على السيرفر ('+r.status+') — '+String(JSON.stringify(r.j||{})).slice(0,120));
  return true}
-function runBatches(writes,onProg){var bs=[],i;for(i=0;i<writes.length;i+=180)bs.push(writes.slice(i,i+180));
- return bs.reduce(function(p,b,ix){return p.then(function(){return strictCommit(b).then(function(){if(onProg)onProg(ix+1,bs.length)})})},Promise.resolve())}
+/* فايربيز بتقبل 500 كتابة في الـcommit الواحد: بنستخدم 450 وبعدها فاصل 160ms
+   عشان ما نوصلش لحد الطلبات (429) من الأول. */
+var CHUNK=450,GAP=160;
+function runBatches(writes,onProg){var bs=[],i;for(i=0;i<writes.length;i+=CHUNK)bs.push(writes.slice(i,i+CHUNK));
+ return bs.reduce(function(p,b,ix){return p.then(function(){return strictCommit(b).then(function(){
+  if(onProg)onProg(ix+1,bs.length);
+  return (ix<bs.length-1)?sleep(GAP):null})})},Promise.resolve())}
 async function delPaths(paths,onProg){if(!paths.length)return 0;
  await runBatches(paths.map(function(p){return{delete:full(p)}}),onProg);return paths.length}
 async function putDoc(path,data){var keys=Object.keys(data||{});
  var q=keys.map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
- var r=await PQ.api('PATCH',path+(q?'?'+q:''),null,{fields:encF(data)});
+ var r=await apiR('PATCH',path+(q?'?'+q:''),null,{fields:encF(data)});
  if(r.status!==200)throw new Error('كتابة '+path+' ('+r.status+') — '+String(JSON.stringify(r.j||{})).slice(0,140));
  return true}
 async function putDocs(list,onProg){var writes=list.map(function(x){return{update:full(x.path),fields:encF(x.data)}});
@@ -83,11 +108,11 @@ function encItems(items){var m={};Object.keys(items||{}).forEach(function(id){va
  if(x.d)f.d={booleanValue:true};else f.j={stringValue:(typeof x.j==='string'?x.j:JSON.stringify(x.j))};
  m[id]={mapValue:{fields:f}}});return{items:{mapValue:{fields:m}}}}
 async function saveBucket(name,items,rev){
- var r=await PQ.api('PATCH',LP()+'/b/'+encodeURIComponent(name),'updateMask.fieldPaths=items',{fields:encItems(items)});
+ var r=await apiR('PATCH',LP()+'/b/'+encodeURIComponent(name),'updateMask.fieldPaths=items',{fields:encItems(items)});
  if(r.status!==200)throw new Error('كتابة مخزن '+name+' ('+r.status+')');
  if(!rev)return true;
  var key='f_'+name.replace(/[^A-Za-z0-9]/g,'_'),f={};f[key]=name+'|'+rev;
- var r2=await PQ.api('PATCH',LP()+'/m/meta','updateMask.fieldPaths='+encodeURIComponent(key),{fields:encF(f)});
+ var r2=await apiR('PATCH',LP()+'/m/meta','updateMask.fieldPaths='+encodeURIComponent(key),{fields:encF(f)});
  if(r2.status!==200)throw new Error('تحديث مراجعة '+name+' ('+r2.status+')');
  return true}
 /* ---------- what counts as operating data ---------- */
@@ -115,7 +140,7 @@ async function notifyAll(){var out=[],ems=await notifyUsers();
 async function counts(onStep){
  var out={pours:0,trucks:0,sets:0,cubes:0,photos:0,sites:0,sched:0,sources:0,mtests:0,complaints:0,f18:0,recipients:0,shares:0,users:0,buckets:{}};
  function step(t){if(onStep)onStep(t)}
- DENIED.length=0;
+ DENIED.length=0;BUSY=false;
  var flat=await Promise.all(['pq_sites','pq_sched','pq_sources','pq_mtests','pq_complaints','pq_f18','pq_recipients'].map(function(c){return listAll(LP()+'/'+c)}));
  out.sites=flat[0].length;out.sched=flat[1].length;out.sources=flat[2].length;out.mtests=flat[3].length;
  out.complaints=flat[4].length;out.f18=flat[5].length;out.recipients=flat[6].length;
@@ -265,11 +290,28 @@ async function deletePour(pid,pour,onStep){
  var lbl='حذف الصبة '+((pour&&pour.disp)||pid)+((pour&&pour.site)?' — '+pour.site:'')+' وكل بياناتها (عربيات '+done.trucks+' · عينات '+done.sets+' · مكعبات '+done.cubes+(done.photos?' · صور '+done.photos:'')+')';
  await audit('pour-del',(pour&&pour.disp)||pid,lbl,done);
  return done}
+/* ---------- استكمال المسح بعد توقف ----------
+   خطة الحذف (مسارات المستندات) بتتحفظ في sessionStorage مع رقم آخر مستند اتحذف.
+   لو المسح وقف في النص (شبكة أو 429)، «حاول تاني» بيكمّل من نفس المكان بدل ما يبدأ من الأول. */
+var QK='cc-wipe-q';
+function loadQ(){try{var o=JSON.parse(sessionStorage.getItem(QK)||'null');
+ if(!o||!o.paths||!o.paths.length||o.lab!==PQ.lab())return null;return o}catch(e){return null}}
+function saveQ(o){try{if(o)sessionStorage.setItem(QK,JSON.stringify(o));else sessionStorage.removeItem(QK)}catch(e){}}
+function hasQueue(){return !!loadQ()}
+function clearQueue(){saveQ(null)}
+async function delPlan(paths,start,onStep){
+ for(var k=start;k<paths.length;k+=CHUNK){
+  var chunk=paths.slice(k,k+CHUNK);
+  await strictCommit(chunk.map(function(p){return{delete:full(p)}}));
+  saveQ({lab:PQ.lab(),paths:paths,i:k+chunk.length});
+  if(onStep)onStep(k+chunk.length,paths.length);
+  if(k+CHUNK<paths.length)await sleep(GAP)}
+ return paths.length}
 /* ---------- wipe ---------- */
 async function wipe(scope,onStep){
- scope=scope||{};DENIED.length=0;
+ scope=scope||{};DENIED.length=0;BUSY=false;
  if(!navigator.onLine)throw new Error('مفيش اتصال بالإنترنت دلوقتي. المسح بيتم على السيرفر، فلازم تكون متصل.');
- try{await listAll(LP()+'/pq_sites')}catch(e){throw new Error('تعذر الوصول للسيرفر. المسح بيتم على السيرفر، فلازم تكون متصل بالإنترنت.')}var res={buckets:{},pours:0,trucks:0,sets:0,cubes:0,photos:0,cols:{},mixes:0,clients:0,counters:0,shares:0};
+ try{await listAll(LP()+'/pq_sites')}catch(e){throw netFail()}var res={buckets:{},pours:0,trucks:0,sets:0,cubes:0,photos:0,cols:{},mixes:0,clients:0,counters:0,shares:0};
  function step(t){if(onStep)onStep(t)}
  var pours=await listAll(LP()+'/pq_pours');
  var sites=await listAll(LP()+'/pq_sites');
@@ -279,7 +321,14 @@ async function wipe(scope,onStep){
  var mt=await listAll(LP()+'/pq_mtests');
  var m=await meta();
  var bl=bucketList(m);
- /* 1) pours: subcollections first, then the documents */
+ /* 1) pours: subcollections first, then the documents
+    لو فيه خطة محفوظة من محاولة سابقة، بنكمّل منها على طول */
+ var Q=loadQ();
+ if(Q){res.resumed=true;res.planTotal=Q.paths.length;res.planStart=Q.i||0;
+  step('استكمال مسح سابق: اتحذف '+(Q.i||0)+' من '+Q.paths.length+' مستند — هيكمّل من اللي فضل');
+  await delPlan(Q.paths,Q.i||0,function(a,b){step('حذف المستندات: '+a+' / '+b)});
+  step('خلص حذف الصبات واللي تحتها')}
+ else{
  var paths=[];
  step('حذف الصبات: 0 / '+pours.length);
  for(var i=0;i<pours.length;i++){var p=pours[i],P=LP()+'/pq_pours/'+p._id;
@@ -293,9 +342,11 @@ async function wipe(scope,onStep){
   q[3].forEach(function(x){paths.push(P+'/m/'+x._id)});
   step('حذف الصبات: '+(i+1)+' / '+pours.length)}
  pours.forEach(function(p){paths.push(LP()+'/pq_pours/'+p._id)});
- res.pours=pours.length;
+ res.pours=pours.length;res.planTotal=paths.length;
  step('حذف '+paths.length+' مستند (صبات وعربيات وعينات ومكعبات)');
- await delPaths(paths);
+ saveQ({lab:PQ.lab(),paths:paths,i:0});
+ await delPlan(paths,0,function(a,b){step('حذف المستندات: '+a+' / '+b)});
+ }
  /* 2) the flat operating collections */
  step('حذف الجدول والشكاوى والاختبارات');
  var flat=[];
@@ -373,6 +424,7 @@ async function wipe(scope,onStep){
  res.denied=DENIED.slice();
  if(bad.length){res.incomplete=true;res.leftLabel=bad.join(' · ');
   throw new Error('المسح مااكتملش على السيرفر — لسه موجود: '+bad.join(' · ')+'. البيانات اللي على الجهاز ماتمسحتش، ومساحتها محفوظة. اتأكد من النت واضغط «امسح» تاني.')}
+ clearQueue();
  /* 8) the log entry: who, when, how many */
  step('تسجيل العملية في سجل التعديلات');
  var lbl='مسح بيانات التشغيل: '+res.pours+' صبة · '+res.trucks+' عربية · '+res.sets+' عينة · '+res.cubes+' مكعب · '
@@ -541,5 +593,6 @@ window.PQPurge={L:LP,pourDeleteDialog:pourDeleteDialog,counts:counts,fingerprint
  backupAll:backupAll,backupPour:backupPour,wipe:wipe,restore:restore,deletePour:deletePour,audit:audit,
  clearLocal:clearLocal,download:download,stamp:stamp,idbPut:idbPut,idbGet:idbGet,listAll:listAll,getDoc:getDoc,
  putDoc:putDoc,delPaths:delPaths,bucketItems:bucketItems,saveBucket:saveBucket,meta:meta,bucketList:bucketList,
- bucketKind:bucketKind,countBucketItems:countBucketItems,encItems:encItems};
+ bucketKind:bucketKind,countBucketItems:countBucketItems,encItems:encItems,
+ hasQueue:hasQueue,clearQueue:clearQueue};
 })();
