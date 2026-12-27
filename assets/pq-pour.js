@@ -296,6 +296,7 @@ function hBar(){
  if((st==='closed'&&PQ.hasAny(['manager','quality','dispatcher','operator']))||(st==='approved'&&PQ.hasRole('manager')))b+='<button class="pq-btn ghost" id="pq-reopen">إعادة فتح الصبة</button>';
  if(st==='closed')b+='<button class="pq-btn gr" id="pq-approve">اعتماد الصبة</button>';
  if(me.role==='quality'||PQ.hasRole('manager'))b+='<a class="pq-btn ghost" href="pq-report.html?id='+PID+'" target="_blank">التقرير الكامل</a>';
+ if(PQ.hasRole('manager'))b+='<button class="pq-btn ghost" id="pq-delpour" style="border-color:#b91c1c;color:#b91c1c">حذف الصبة وكل بياناتها</button>';
  h+='<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+b+'</div>';
  if(me.role==='technician'&&st==='open'){var dn=pour.doneTechs||[];
   h+=dn.indexOf(me.email)>=0?'<div class="pq-chip y" style="margin-top:10px">أغلقت الصبة، وهي الآن عند مدير الجودة ومدير المعمل للمراجعة</div>':'<button class="pq-btn or block" id="pq-sendq" style="margin-top:10px">إغلاق الصبة (أنهيت عملي)</button><div class="pq-mut" style="margin-top:4px;font-size:12px">أول فني يدوس الزرار ده الصبة تتقفل على طول وتتحول لمدير الجودة ومدير المعمل للمراجعة (مدير المحطة أو الجودة يقدر يعيد فتحها لو محتاج). ولو محدش داس، بتتقفل تلقائياً بعد خطوة «التذكرة اتسلمت» أو بعد ٣ ساعات من بدايتها.</div>'}
@@ -407,6 +408,7 @@ function wire(){drawAges();
  var se=document.getElementById('pq-search');if(se)se.oninput=drawTList;
  drawTList();if(PID){wirePhotos();drawPhotos()}
  if(pour&&window.PQS)PQS.wire(root,[pour],me,function(upd){if(!upd){reload();return}var was=pour.status;pour.steps=upd.steps||pour.steps;pour.lastStep=upd.lastStep||pour.lastStep;pour.techs=upd.techs||pour.techs;pour.techNames=upd.techNames||pour.techNames;if(upd.status&&upd.status!==was){reload()}});
+ var dp=document.getElementById('pq-delpour');if(dp)dp.onclick=function(){if(!window.PQPurge)return alert('حدّث الصفحة (Ctrl+F5) وحاول تاني.');PQPurge.pourDeleteDialog(PID,pour,function(){location.href='pq-sched.html'})};
  var cl=document.getElementById('pq-close');if(cl)cl.onclick=function(){if(!confirm('إغلاق الصبة؟ لن يتمكن الفنيون من إضافة خلاطات بعدها (يمكنك أن تعيد فتحها).'))return;PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,{status:'closed',closedAt:Date.now(),closedBy:me.email}).then(function(){return PQ.audit('close-pour',pour.disp,'إنهاء الصبة '+pour.disp)}).then(reload)};
  var ap=document.getElementById('pq-approve');if(ap)ap.onclick=function(){PQ.patchDoc(PQ.labPath()+'/pq_pours/'+PID,{status:'approved',approvedAt:Date.now(),approvedBy:me.email}).then(function(){return PQ.audit('approve-pour',pour.disp,'اعتماد الصبة '+pour.disp)}).then(reload)};
  /* أول فني يدوس «أنهيت عملي» الصبة تتقفل على طول (تعليمات محمد)، مش بنستنى باقي الفنيين */

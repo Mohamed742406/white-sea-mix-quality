@@ -19,11 +19,13 @@ var P={all:1,
  smp:{manager:1,quality:1,sampler:1},
  load:{manager:1,quality:1,dispatcher:1,operator:1},
  techp:{manager:1,quality:1,technician:1},
- store:{manager:1,quality:1,storekeeper:1}};
+ store:{manager:1,quality:1,storekeeper:1},
+ /* مسح البيانات والبدء من جديد: مدير المحطة فقط — مش قابل للتفويض من شاشة الصلاحيات */
+ wipe:{manager:1}};
 /* pages that have no menu entry of their own */
 var K={'mix.html':'dash','bs.html':'dash','stats.html':'dash','quality.html':'dash','cubes.html':'dash',
  'clients.html':'mgr','sync.html':'mgr','tech.html':'techp','stcubes.html':'smp','pq-samples.html':'smp',
- 'pq-load.html':'load','pq-trucks.html':'trucks','pq-report.html':'mgr','pq-codes.html':'codes','pq-sources.html':'store'};
+ 'pq-load.html':'load','pq-trucks.html':'trucks','pq-report.html':'mgr','pq-codes.html':'codes','pq-sources.html':'store','pq-wipe.html':'wipe'};
 var ROLES=['manager','quality','dispatcher','technician','operator','sampler','storekeeper'];
 var RN={manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مشرف التوزيع',technician:'فني موقع',operator:'مشغل المحطة',sampler:'فني عينات',storekeeper:'أمين المخزن'};
 /* مفتاح «تعديل الإنتاج والمخزن»: بيغطي 5 صفحات (جدول التوزيع، التسليمات والإنتاج، الرصيد والتنبيهات،
