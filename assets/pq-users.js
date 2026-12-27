@@ -65,7 +65,7 @@ function draw(){var mgr=pcan;
   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="pq-find" style="flex:1;min-width:200px;border:1.5px solid var(--pq-line);border-radius:8px;padding:8px;font:400 13px Cairo,system-ui" placeholder="بريد إلكتروني أو موبايل"><button class="pq-btn sm" id="pq-findb">بحث</button></div><div id="pq-findr" style="margin-top:8px"></div></div>';
  h+='<div class="pq-card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">المستخدمون</h2>'+(mgr?'<button class="pq-btn or" id="pq-add">+ إضافة مستخدم</button>':'')+'</div>';
  h+='<div class="pq-tw" style="margin-top:10px"><table class="pq-tbl resp"><thead><tr><th>الاسم</th><th>الدور</th><th>المواقع / النطاق</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>';
- h+=users.map(function(u){return '<tr><td><b>'+esc(u.name||'')+'</b><br><span class="pq-mut">'+esc(u._id)+(u.phone?' · '+esc(u.phone):'')+'</span></td><td data-h="الدور"><span class="pq-chip '+(({manager:'b',quality:'g',dispatcher:'o',technician:'y',storekeeper:'n'})[u.role]||'n')+'">'+(RN[u.role]||esc(u.role))+'</span>'+(u.xroles||[]).map(function(x){return ' <span class="pq-chip n">+ '+(RN[x]||esc(x))+'</span>'}).join('')+'</td><td data-h="المواقع / النطاق">'+(hasT(u)?esc((u.sites||[]).join('، ')||'—'):'كل المواقع')+'</td><td data-h="الحالة">'+(u.active===false?'<span class="pq-chip r">موقوف</span>':'<span class="pq-chip g">نشط</span>')+(u.leave?' <span class="pq-chip r">إجازة</span>':'')+'</td><td data-h="إجراءات">'+(mgr?'<button class="pq-btn ghost sm" data-e="'+esc(u._id)+'">تعديل</button> <button class="pq-btn ghost sm" data-t="'+esc(u._id)+'">'+(u.active===false?'تفعيل':'إيقاف')+'</button>':'<span class="pq-mut">اطلاع</span>')+'</td></tr>'}).join('');
+ h+=users.map(function(u){return '<tr><td><b>'+esc(u.name||'')+'</b><br><span class="pq-mut">'+esc(u._id)+(u.phone?' · '+esc(u.phone):'')+'</span></td><td data-h="الدور"><span class="pq-chip '+(({manager:'b',quality:'g',dispatcher:'o',technician:'y',storekeeper:'n'})[u.role]||'n')+'">'+(RN[u.role]||esc(u.role))+'</span>'+(u.xroles||[]).map(function(x){return ' <span class="pq-chip n">+ '+(RN[x]||esc(x))+'</span>'}).join('')+'</td><td data-h="المواقع / النطاق">'+(hasT(u)?esc((u.sites||[]).join('، ')||'—'):'كل المواقع')+'</td><td data-h="الحالة">'+(u.active===false?'<span class="pq-chip r">موقوف</span>':'<span class="pq-chip g">نشط</span>')+(u.leave?' <span class="pq-chip r">إجازة</span>':'')+'</td><td data-h="إجراءات">'+(mgr?'<button class="pq-btn ghost sm" data-e="'+esc(u._id)+'">تعديل</button> <button class="pq-btn ghost sm" data-t="'+esc(u._id)+'">'+(u.active===false?'تفعيل الحساب':'إيقاف الحساب')+'</button>':'<span class="pq-mut">اطلاع</span>')+'</td></tr>'}).join('');
  h+='</tbody></table></div><div class="pq-note" style="margin-top:8px">• إضافة مستخدم: اكتب بريده الإلكتروني واسمه ودوره (ومواقعه لفني الموقع). بعدها يفتح النظام ويدخل بحساب جوجل بنفس البريد الإلكتروني، أو يضغط «تفعيل حسابي» ويضع كلمة مرور خاصة به. البريد الإلكتروني غير المضاف هنا لا يملك صلاحية الدخول<br>• يمكن إسناد أكثر من فني لنفس الموقع (مثل برج اللوتس: محمود وحسن)، والفني الواحد يمكن ربطه بأكثر من موقع — وكل فني يسجّل الصبة باسمه فيظهر من سجّلها.<br>• الاستشاري لا يحتاج حساب دخول، وينشئه مدير الجودة ويحدد فيه المشروع والبنود الظاهرة، ويمكن إلغاؤه في أي وقت.<br>• كل تغيير في الأدوار أو المواقع يسجَّل في سجل التدقيق باسم من قام به ووقته.</div></div>';
  h+='<div class="pq-card"><h2>جدول الصلاحيات حسب الدور</h2><div class="pq-tw"><table class="pq-tbl"><thead><tr><th>الصلاحية</th><th style="background:#7c3aed">مدير المحطة</th><th style="background:#0d9488">مدير الجودة</th><th style="background:#b45309">مشرف التوزيع</th><th style="background:#16a34a">فني الموقع</th><th style="background:#0369a1">فني العينات</th><th style="background:#475569">أمين المخزن</th><th style="background:#c2410c">الاستشاري</th></tr></thead><tbody>'+MATRIX.map(function(r){return '<tr><td>'+r[0]+'</td>'+r.slice(1).map(function(c){return '<td>'+(c==='✓'?'<span class="pq-chip g">✓</span>':c==='—'?'—':'<span class="pq-chip b">'+esc(c)+'</span>')+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div><div class="pq-mut" style="margin-top:6px">✓ صلاحية كاملة · مقيدة: بنطاق محدد · اطلاع: قراءة فقط · — غير متاحة<br>«افتراضيًا / قابل للتفعيل»: صلاحيات مراحل لوحة متابعة خلاطات الخرسانة تتغير حسب الإعداد. يحدد مدير المحطة الأدوار المسموح لها بكل مرحلة من بطاقة «إعدادات لوحة متابعة خلاطات الخرسانة»، ويستطيع المدير ومدير الجودة تأكيد أي مرحلة دائما.</div></div>';
  h+='<div class="pq-card"><h2>روابط الاستشاري</h2><div id="pq-shares"></div>'+(PQ.can('consultLinks')?'<button class="pq-btn sm" id="pq-newshare">+ إنشاء رابط استشاري</button>':'')+'</div>';
@@ -83,8 +83,33 @@ function wire(){var q=function(s){return root.querySelector(s)};
  var fi=q('#pq-find');if(fi)fi.onkeydown=function(e){if(e.key==='Enter')findUser()};
  [].forEach.call(root.querySelectorAll('[data-e]'),function(b){b.onclick=function(){userForm(users.filter(function(u){return u._id===b.dataset.e})[0])}});
  [].forEach.call(root.querySelectorAll('[data-t]'),function(b){b.onclick=function(){var u=users.filter(function(x){return x._id===b.dataset.t})[0];if(!u)return;
-  PQ.patchDoc('/station_users/'+encodeURIComponent(u._id),{active:u.active===false?true:false}).then(function(){return PQ.audit('user-toggle',u._id,(u.active===false?'تفعيل':'إيقاف')+' '+(u.name||u._id))}).then(function(){load().then(draw)})}});
+  toggleUser(u)}});
  var ns=q('#pq-newshare');if(ns)ns.onclick=shareForm}
+/* إيقاف/تفعيل حساب: تأكيد واضح قبل التنفيذ، ومن غير أي مسح لبيانات المستخدم */
+function toggleUser(u){
+ var off=u.active!==false;
+ var ov=document.createElement('div');ov.setAttribute('data-cc-skip','1');
+ ov.style.cssText='position:fixed;inset:0;z-index:1000000;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:18px;overflow:auto;direction:rtl';
+ ov.innerHTML='<div class="pq-card" style="max-width:580px;width:100%;margin-top:36px;border:2px solid '+(off?'#b91c1c':'#16a34a')+'">'
+  +'<h3 style="margin:0 0 4px;color:'+(off?'#b91c1c':'#166534')+'">'+(off?'إيقاف حساب ':'إعادة تفعيل حساب ')+esc(u.name||u._id)+'</h3>'
+  +'<div class="pq-mut" style="font-size:12.5px;margin-bottom:8px">'+esc(u._id)+' · '+esc(RN[u.role]||u.role||'')+'</div>'
+  +'<div style="font-size:13px;line-height:1.95">'+(off
+    ?'• الحساب يتقفل فورًا ومش هيفتح أي صفحة في المنصة — قواعد قاعدة البيانات نفسها بتمنعه، مش إخفاء أزرار بس.<br>'
+     +'• مش بيتمسح: اسمه وبياناته وتوقيعاته والصبات القديمة اللي باسمه تفضل زي ما هي في التقارير والسجلات.<br>'
+     +'• أي صبة لسه مفتوحة باسمه تفضل مسجّلة باسمه؛ حوّلها لفني تاني من «جدول التوزيع اليومي» (تعديل صف الصبة وتغيير الفنيين).<br>'
+     +'• تقدر ترجّع الحساب في أي وقت بنفس الزر.'
+    :'• الحساب يرجع يفتح المنصة بصلاحياته زي الأول، وبياناته القديمة زي ما هي.')+'</div>'
+  +'<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="pq-btn" id="tu-ok" style="'+(off?'background:#b91c1c;border-color:#b91c1c;color:#fff':'')+'">'+(off?'إيقاف الحساب':'تفعيل الحساب')+'</button><button class="pq-btn ghost" id="tu-no">إلغاء</button></div>'
+  +'<div id="tu-st" class="pq-mut" style="font-size:12.5px;margin-top:8px"></div></div>';
+ document.body.appendChild(ov);
+ ov.querySelector('#tu-no').onclick=function(){ov.remove()};
+ ov.querySelector('#tu-ok').onclick=function(){
+  var b=ov.querySelector('#tu-ok'),st=ov.querySelector('#tu-st');
+  b.disabled=true;st.textContent='جارٍ التنفيذ…';
+  PQ.patchDoc('/station_users/'+encodeURIComponent(u._id),{active:off?false:true})
+   .then(function(){return PQ.audit('user-toggle',u._id,(off?'إيقاف حساب ':'إعادة تفعيل حساب ')+(u.name||u._id))})
+   .then(function(){ov.remove();load().then(draw)},function(e){b.disabled=false;st.innerHTML='<span style="color:#b91c1c;font-weight:700">فشل: '+esc((e&&e.message)||e)+'</span>'})};
+}
 function findUser(){
  var box=document.getElementById('pq-findr'),inp=document.getElementById('pq-find');if(!box||!inp)return;
  var q=inp.value.trim();if(!q){box.innerHTML='<div class="pq-note">اكتب بريد أو موبايل.</div>';return}
