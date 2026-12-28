@@ -1,4 +1,4 @@
-/* اختبارات الوحدة لتعديلات wsm107 (بدون أي مكتبات): node tests/calc.test.js
+/* اختبارات الوحدة لتعديلات wsm108 (بدون أي مكتبات): node tests/calc.test.js
    بتشتغل على ملفات assets نفسها — بتستخرج الدوال الحسابية من الملف وتشغّلها بأمثلة عددية. */
 'use strict';
 var fs = require('fs');
@@ -88,6 +88,19 @@ function grab(src, re) { var m = src.match(re); if (!m) throw new Error('missing
   ok(/function imgSrc\(v\)/.test(src) && /IMGRE/.test(src), 'pq.js: فلتر imgSrc للصور والتوقيعات موجود');
   ok(!/<img src="'\+p\.data\+'"/.test(read('pq-pour.js')), 'pq-pour: صور الصبة بتمر على الفلتر');
   ok(!/<img src="'\+sig\.img\+'"/.test(read('pq-sign.js')), 'pq-sign: التوقيعات بتمر على الفلتر');
+})();
+
+/* ---------- المسح الكامل بلا نسخة احتياطية ---------- */
+(function () {
+  var w = fs.readFileSync(path.join(A, 'pq-wipe.js'), 'utf8');
+  var g = fs.readFileSync(path.join(A, 'pq-purge.js'), 'utf8');
+  ok(/WORD2='تجريبي'/.test(w), 'مسح بلا نسخة: كلمة التأكيد «تجريبي»');
+  ok(/S\.noBackup/.test(w) && /wp-nbword/.test(w), 'مسح بلا نسخة: خانة الكلمة والإقرار موجودين');
+  ok(/var ready=\(!!S\.snap&&S\.saved\)\|\|S\.noBackup/.test(w), 'مسح بلا نسخة: النسخة الاحتياطية اختيارية في الحالة دي بس');
+  ok(/noBackup:true,full:true/.test(w), 'مسح بلا نسخة: النطاق كامل (خلطات + عملاء + ترقيم)');
+  ok(/if\(scope\.full\)\{scope\.mixes=true;scope\.clients=true;scope\.counters=true\}/.test(g), 'wipe: full يفرض النطاق الكامل');
+  ok(/مسح كامل بلا نسخة احتياطية/.test(g), 'wipe: يتسجل في سجل التعديلات إنه بلا نسخة');
+  ok(/scope\.backupName\)\{lbl\+=/.test(g), 'wipe: المسح العادي لسه بيسجل اسم النسخة');
 })();
 
 console.log(fails ? ('\n' + fails + ' FAILED') : '\nكل الاختبارات نجحت');

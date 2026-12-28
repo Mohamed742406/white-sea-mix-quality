@@ -4,8 +4,8 @@
    مفيش أي حذف على السيرفر قبل الخطوتين الأوليين. */
 (function(){
 var root=document.getElementById('pq-root');
-var me=null,WORD='امسح البيانات';
-var S={counts:null,countsAt:0,snap:null,snapName:'',snapSize:0,verified:false,saved:false,busy:false,last:null,result:null,restoreRes:null};
+var me=null,WORD='امسح البيانات',WORD2='تجريبي';
+var S={counts:null,countsAt:0,snap:null,snapName:'',snapSize:0,verified:false,saved:false,busy:false,last:null,result:null,restoreRes:null,noBackup:false};
 function esc(s){return PQ.esc(s)}
 function n0(v){v=+v||0;return v.toLocaleString('en-US')}
 function mb(b){return (b/1048576>=0.1?(Math.round(b/1048576*10)/10)+' ميجا':Math.round(b/1024)+' ك.ب')}
@@ -96,10 +96,13 @@ async function doBackup(){
 /* ---------- step 2: scope ---------- */
 function drawScope(){
  var box=el('wp-scope');if(!box)return;
- box.innerHTML='<div class="pq-note blue" style="font-size:12.5px">الأساس ثابت ومش قابل للتغيير: كل بيانات التشغيل تتحذف. الاختيارات اللي تحت بتزود عليها، ومش مفعّلة افتراضياً.</div>'
+ box.innerHTML=(S.noBackup?'<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b;font-size:12.5px">وضع المسح الكامل بلا نسخة: كل الاختيارات تحت مفعّلة وإجبارية — كل بيانات التشغيل + الخلطات + العملاء والمواقع + تصفير الترقيم.</div>':'')
+ +'<div class="pq-note blue" style="font-size:12.5px">الأساس ثابت ومش قابل للتغيير: كل بيانات التشغيل تتحذف. الاختيارات اللي تحت بتزود عليها، ومش مفعّلة افتراضياً.</div>'
  +'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="wp-mixes"><span><b>امسح الخلطات المسجلة كمان</b><br><span class="pq-mut" style="font-size:12.5px">الخلطات والمعدلات (<span id="wp-cm">—</span>) وقفل الإضافات المعتمدة. لو مسحتها هترجع تعرّف الخلطات من أول وجديد.</span></span></label>'
  +'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="wp-clients"><span><b>امسح العملاء والمواقع كمان</b><br><span class="pq-mut" style="font-size:12.5px">سجل العملاء والمواقع (<span id="wp-cc">—</span>). مسحهم معناه إن الصبات الجديدة تبدأ من غير قايمة عملاء.</span></span></label>'
  +'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="wp-counters" checked><span><b>صفّر الترقيم</b><br><span class="pq-mut" style="font-size:12.5px">أرقام الصبات وأكواد العينات ترجع تبدأ من 1 (P-0001 و WSM 1-A). لو مش مفعّل، الترقيم يكمل من آخر رقم.</span></span></label>';
+ var m=el('wp-mixes'),c=el('wp-clients'),k=el('wp-counters');
+ if(S.noBackup){[m,c,k].forEach(function(x){if(x){x.checked=true;x.disabled=true}})}
  updateScopeCounts()}
 function updateScopeCounts(){
  var c=S.counts||{},g=(c.buckets&&c.buckets.grades)?c.buckets.grades.live:0;
@@ -127,8 +130,9 @@ function drawSteps(){
    PQPurge.fingerprint().then(function(fp){S.verified=PQPurge.sameFp(fp,S.snap.fingerprint);setStatus('');
     alert(S.verified?'النسخة مطابقة للبيانات الموجودة على السيرفر الآن. تقدر تكمل للمسح.':'البيانات اتغيرت بعد ما نزّلت النسخة. نزّل نسخة جديدة قبل المسح.');drawSteps()},function(e){alert('تعذر التحقق: '+((e&&e.message)||e))})}}
  if(step3){
-  var ready=!!S.snap&&S.saved;
-  step3.innerHTML=(ready?'':'<div class="pq-note" style="background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:12.5px">المسح مقفول لحد ما تنزّل نسخة احتياطية. اضغط الزر الأخضر فوق «تحميل نسخة احتياطية كاملة» والزرار هنا يتفعّل على طول.</div>')
+  var ready=(!!S.snap&&S.saved)||S.noBackup;
+  step3.innerHTML=(ready?'':(S.noBackup?'':'<div class="pq-note" style="background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:12.5px">المسح مقفول لحد ما تنزّل نسخة احتياطية. اضغط الزر الأخضر فوق «تحميل نسخة احتياطية كاملة» والزرار هنا يتفعّل على طول.</div>'))
+   +(S.noBackup?'<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b;font-size:12.5px">وضع البيانات التجريبية: مفيش نسخة احتياطية هتتحفظ. مفيش رجوع خالص بعد المسح.</div>':'')
    +'<div style="margin-top:10px;font-size:13px">اكتب <b>«'+WORD+'»</b> في الخانة دي عشان يتفعّل زر المسح:</div>'
    +'<input id="wp-word" placeholder="'+WORD+'" style="width:100%;max-width:340px;padding:9px;border:1.5px solid var(--pq-line);border-radius:8px;margin-top:6px;font:700 14px Cairo,system-ui"'+(ready?'':' disabled')+'>'
    +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="wp-ack"'+(ready?'':' disabled')+'> أعرف إن المسح مفيش رجوع فيه، والرجوع الوحيد هو ملف النسخة الاحتياطية</label>'
@@ -146,16 +150,21 @@ function drawSteps(){
 /* ---------- wipe ---------- */
 function scope(){return{mixes:!!(el('wp-mixes')&&el('wp-mixes').checked),clients:!!(el('wp-clients')&&el('wp-clients').checked),counters:!!(el('wp-counters')&&el('wp-counters').checked)}}
 async function doWipe(){
- if(S.busy)return;var sc=scope();sc.backupName=S.snapName;
+ if(S.busy)return;
+ var sc;
+ if(S.noBackup){sc={mixes:true,clients:true,counters:true,noBackup:true,full:true,backupName:''}}
+ else{sc=scope();sc.backupName=S.snapName}
  var txt='هيتمسح نهائياً: '+n0(S.counts&&S.counts.pours)+' صبة وكل عربياتها ومكعباتها ونتائجها، والجدول والبلاغات واختبارات المواد وحركات المخزن'
-  +(sc.mixes?'، والخلطات المسجلة':'')+(sc.clients?'، والعملاء والمواقع':'')+'. مفيش رجوع غير من ملف النسخة. نكمل؟';
+  +(sc.mixes?'، والخلطات المسجلة':'')+(sc.clients?'، والعملاء والمواقع':'')
+  +(S.noBackup?'. مسح كامل بلا نسخة احتياطية — مفيش رجوع خالص. نكمل؟':'. مفيش رجوع غير من ملف النسخة. نكمل؟');
  if(!confirm(txt))return;
+ if(S.noBackup&&!confirm('تأكيد أخير: مفيش نسخة احتياطية ومفيش رجوع. امسح كل البيانات التجريبية؟'))return;
  S.busy=true;setStatus('');
  /* طول ما المسح شغال: ممنوع محرك المزامنة يرفع أي حاجة من الجهاز ده */
  try{localStorage.setItem((window.CCk?CCk.n('cc-wiping'):'cc-wiping'),'1')}catch(e){}
  try{
   var resuming=PQPurge.hasQueue&&PQPurge.hasQueue();
-  if(!resuming){
+  if(!resuming&&!S.noBackup){
   var fp=await PQPurge.fingerprint();
   if(!PQPurge.sameFp(fp,S.snap.fingerprint)){
    /* حد سجّل حاجة بعد ما نزّل النسخة: بناخد نسخة جديدة من الوضع الحالي بدل ما نقفل الزرار في وشه */
@@ -172,8 +181,9 @@ async function doWipe(){
   var w=el('wp-wstep');if(w)w.textContent=resuming?'استكمال المسح من اللي فضل…':'جارٍ المسح…';
   var res=await PQPurge.wipe(sc,function(t){var x=el('wp-wstep');if(x)x.textContent=t});
   PQPurge.clearLocal();
-  S.result=res;S.busy=false;S.snap=null;S.saved=false;S.verified=false;
-  drawResult();drawSteps();drawLog();refreshCounts().catch(function(){});
+  S.result=res;S.busy=false;S.snap=null;S.saved=false;S.verified=false;S.noBackup=false;
+  var nw=el('wp-nbword');if(nw)nw.value='';var na=el('wp-nback');if(na)na.checked=false;
+  drawResult();drawSteps();drawScope();drawLog();refreshCounts().catch(function(){});
  }catch(e){S.busy=false;
   try{localStorage.removeItem((window.CCk?CCk.n('cc-wiping'):'cc-wiping'))}catch(e2){}
   var msg=String((e&&e.message)||e);
@@ -249,6 +259,11 @@ function draw(){
   +'<div class="pq-note" style="background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:12.5px;margin-top:10px">الترتيب إجباري: <b>نسخة احتياطية كاملة</b> تتحفظ على جهازك الأول، وبعدها تحقق إنها مطابقة، وبعدها تأكيد بالكتابة. مفيش حذف على السيرفر قبل كده.</div></div>'
   +'<div class="pq-card"><h3 style="margin:0 0 8px">الوضع الحالي</h3><div id="wp-counts"></div><div id="wp-cstep" class="pq-mut" style="font-size:12px"></div></div>'
   +'<div class="pq-card"><h3 style="margin:0 0 4px">١) النسخة الاحتياطية (إجبارية)</h3><div class="pq-mut" style="font-size:12.5px;margin-bottom:8px">ملف JSON واحد فيه كل حاجة على السيرفر + نسخة من بيانات هذا الجهاز. الملف بيتحفظ على جهازك، ونسخة منه بتتحفظ جوه المتصفح كضمان إضافي.</div><div id="wp-step1"></div></div>'
+  +'<div class="pq-card" style="border:1.5px dashed #b91c1c"><h3 style="margin:0 0 4px;color:#b91c1c">أو: مسح بيانات تجريبية بلا نسخة احتياطية</h3>'
+  +'<div class="pq-mut" style="font-size:12.5px;margin-bottom:8px">للبيانات التجريبية فقط. لو كل اللي على المنصة تجريبي ومش محتاج ترجعه، اكتب <b>«'+WORD2+'»</b> وعلّم الإقرار — الخطوة ١ تبقى اختيارية، والمسح يشمل كل حاجة: الصبات والعربيات والمكعبات والنتائج والاختبارات والمخزون والبلاغات <b>والخلطات والعملاء والمواقع</b>، ويُسجَّل في سجل التعديلات إنه كان بلا نسخة.</div>'
+  +'<input id="wp-nbword" placeholder="'+WORD2+'" style="width:100%;max-width:340px;padding:9px;border:1.5px solid var(--pq-line);border-radius:8px;font:700 14px Cairo,system-ui">'
+  +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="wp-nback"> أعرف إن مفيش نسخة احتياطية ومفيش رجوع بعد المسح</label>'
+  +'<div id="wp-nbmsg" class="pq-mut" style="font-size:12.5px;margin-top:6px"></div></div>'
   +'<div class="pq-card"><h3 style="margin:0 0 4px">٢) نطاق المسح</h3><div id="wp-scope"></div></div>'
   +'<div class="pq-card" style="border:2px solid #b91c1c"><h3 style="margin:0 0 4px;color:#b91c1c">٣) التأكيد والمسح</h3><div class="pq-mut" style="font-size:12.5px">المسح مبيرجعش. الرجوع الوحيد هو ملف النسخة الاحتياطية اللي نزّلته.</div><div id="wp-step3"></div></div>'
   +'<div id="wp-result"></div>'
@@ -262,6 +277,14 @@ function draw(){
   +'<div id="wp-rstep" class="pq-mut" style="font-size:12px;margin-top:6px"></div><div id="wp-rmsg" style="margin-top:8px"></div></div>'
   +'<div class="pq-card"><h3 style="margin:0 0 4px">آخر عمليات المسح والاسترجاع (سجل التعديلات)</h3><div id="wp-log"></div></div>';
  drawSteps();drawScope();drawLog();
+ var nbw=el('wp-nbword'),nba=el('wp-nback');
+ function nbSync(){
+  var on=!!(nbw&&nbw.value.trim()===WORD2&&nba&&nba.checked);
+  if(on===S.noBackup)return;
+  S.noBackup=on;var m=el('wp-nbmsg');
+  if(m)m.textContent=on?'مفعّل: النسخة الاحتياطية بقت اختيارية، والمسح هيشمل كل حاجة.':'';
+  drawSteps();drawScope()}
+ if(nbw)nbw.oninput=nbSync;if(nba)nba.onchange=nbSync;
  var f=el('wp-file');if(f)f.onchange=function(){var file=this.files[0];this.value='';if(!file)return;
   readFile(file).then(function(obj){
    var msg=el('wp-rmsg');

@@ -332,7 +332,10 @@ async function delPlan(paths,start,onStep){
  return paths.length}
 /* ---------- wipe ---------- */
 async function wipe(scope,onStep){
- scope=scope||{};DENIED.length=0;BUSY=false;
+ scope=scope||{};
+ /* المسح الكامل (بيانات تجريبية) بيشمل كل حاجة: الخلطات والعملاء والمواقع والترقيم */
+ if(scope.full){scope.mixes=true;scope.clients=true;scope.counters=true}
+ DENIED.length=0;BUSY=false;
  if(!navigator.onLine)throw new Error('مفيش اتصال بالإنترنت دلوقتي. المسح بيتم على السيرفر، فلازم تكون متصل.');
  try{await listAll(LP()+'/pq_sites')}catch(e){throw netFail()}var res={buckets:{},pours:0,trucks:0,sets:0,cubes:0,photos:0,cols:{},mixes:0,clients:0,counters:0,shares:0};
  function step(t){if(onStep)onStep(t)}
@@ -458,7 +461,8 @@ async function wipe(scope,onStep){
   +(res.cols.complaints||0)+' بلاغ · '+(res.cols.mtests||0)+' اختبار مواد · '+(res.cols.f18||0)+' خلطة تجريبية'+(res.notify?' · '+res.notify+' إشعار':'')
   +(scope.mixes?' · الخلطات ('+res.mixes+')':'')+(scope.clients?' · العملاء والمواقع ('+res.clients+')':'')
   +(scope.counters===false?'':' · تصفير الترقيم');
- if(scope.backupName){lbl+=' · النسخة الاحتياطية: '+scope.backupName;res.backup=scope.backupName}
+ if(scope.noBackup){lbl+=' · مسح كامل بلا نسخة احتياطية (بيانات تجريبية)';res.noBackup=true;res.full=!!scope.full}
+ else if(scope.backupName){lbl+=' · النسخة الاحتياطية: '+scope.backupName;res.backup=scope.backupName}
  await audit('wipe','wipe',lbl,res);
  return res}
 /* ---------- restore ---------- */
