@@ -16,7 +16,7 @@ function st(){try{return window.CCSt?CCSt.load():{materials:[],grades:[],deliver
 function gOf(id){return(D.grades||[]).filter(function(g){return g.id===id})[0]}
 function gCode(id){var g=gOf(id);return g?(g.code||''):''}
 function qty(r){var q=num(r.qty);if(q!=null)return q;var t=num(r.trips),v=num(r.vol);return(t!=null&&v!=null)?t*v:0}
-function load(){D=st();return Promise.all([PQ.getDoc(PQ.labPath()+'/pq_sched/'+date).catch(function(){return null}),PQ.listColl(PQ.labPath()+'/pq_pours',500).catch(function(){return[]}),PQ.queryGroup('sets',null,500).catch(function(){return[]})]).then(function(r){
+function load(){D=st();return Promise.all([PQ.getDoc(PQ.labPath()+'/pq_sched/'+date).catch(function(){return null}),PQ.listColl(PQ.labPath()+'/pq_pours',500).catch(function(){return[]}),PQ.allSets(500).catch(function(){return[]})]).then(function(r){
  sched=r[0]||{entries:[]};pours=r[1];pmap={};pours.forEach(function(p){pmap[p._id]=p});sets=r[2]})}
 function tabs(){return '<div class="pq-tabs" style="margin-bottom:8px">'+TABS.map(function(t){return '<a href="#" data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[0]+' · '+t[1]+'</a>'}).join('')+'</div>'}
 function bar(extra){return '<div class="pq-card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between"><div style="display:flex;gap:6px;align-items:center"><button class="pq-btn ghost sm" id="dp">◀</button><input id="dd" type="date" class="tbl-in" style="width:150px" value="'+date+'"><button class="pq-btn ghost sm" id="dn">▶</button></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+(extra||'')+'<button class="pq-btn sm" id="pr">معاينة الطباعة</button></div></div>'}

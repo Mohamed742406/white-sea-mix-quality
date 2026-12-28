@@ -1,4 +1,4 @@
-/* اختبارات الوحدة لتعديلات wsm110 (بدون أي مكتبات): node tests/calc.test.js
+/* اختبارات الوحدة لتعديلات wsm111 (بدون أي مكتبات): node tests/calc.test.js
    بتشتغل على ملفات assets نفسها — بتستخرج الدوال الحسابية من الملف وتشغّلها بأمثلة عددية. */
 'use strict';
 var fs = require('fs');
@@ -176,6 +176,25 @@ function grab(src, re) { var m = src.match(re); if (!m) throw new Error('missing
   ok(/async function delOneByOne/.test(P) && /n\+=await delOneByOne\(bs\[bi\]\)/.test(P), 'مسح: بيرجع يحذف مستند مستند للمجموعة المرفوضة');
   ok(/res\.skippedDenied=skip/.test(P), 'مسح: بيتخطى المرفوض ويكمّل بدل الفشل العام');
   ok(/COLLNAME/.test(P), 'مسح: اسم المجموعة بالعربي في رسالة المستخدم');
+})();
+
+/* ---------- لا استعلام collection group على sets/trucks (كان بيطلب فهرس مركب في فايربيز) ---------- */
+(function () {
+  var files = fs.readdirSync(A).filter(function (f) { return /\.js$/.test(f); });
+  var offenders = [];
+  files.forEach(function (f) {
+    var src = fs.readFileSync(path.join(A, f), 'utf8');
+    if (/queryGroup\(\s*'(sets|trucks)'/.test(src)) offenders.push(f);
+  });
+  ok(offenders.length === 0, 'لا استعلام collection group على sets/trucks في أي صفحة' + (offenders.length ? ' — ' + offenders.join(', ') : ''));
+  var pq = fs.readFileSync(path.join(A, 'pq.js'), 'utf8');
+  ok(/function allSets\(limit,pours\)/.test(pq) && /function allTrucks\(limit,pours\)/.test(pq), 'pq.js: allSets/allTrucks بمسار الصبة');
+  ok(/allSets:allSets,allTrucks:allTrucks/.test(pq), 'pq.js: الدوال متصدّرة للصفحات');
+  ok(/listColl\(labPath\(\)\+'\/pq_pours\/'\+p\._id\+'\/'\+coll,300\)/.test(pq), 'pq.js: القراءة من مسار الصبة (بدون فهرس)');
+  var dash = fs.readFileSync(path.join(A, 'pq-dash.js'), 'utf8');
+  ok(/PQ\.allSets\(500,r0\[0\]\)/.test(dash) && /PQ\.allTrucks\(1000,r0\[0\]\)/.test(dash), 'لوحة الجودة بقت تقرا من مسار الصبات');
+  var codes = fs.readFileSync(path.join(A, 'pq-codes.js'), 'utf8');
+  ok(/PQ\.allSets\(3000,ps\)/.test(codes), 'سجل الأكواد بيستخدم المسار المباشر');
 })();
 
 console.log(fails ? ('\n' + fails + ' FAILED') : '\nكل الاختبارات نجحت');

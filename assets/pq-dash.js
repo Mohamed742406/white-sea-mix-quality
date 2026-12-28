@@ -6,7 +6,9 @@ function esc(s){return PQ.esc(s)}
 function avg(a){a=(a||[]).filter(function(x){return x!=null&&x!==''});return a.length?Math.round(a.reduce(function(x,y){return x+(+y)},0)/a.length*10)/10:null}
 PQui.boot('لوحة مدير الجودة - كل المواقع',function(me){
  var week=[];for(var i=6;i>=0;i--)week.push(PQ.addDays(PQ.today(),-i));
- Promise.all([PQ.listColl(PQ.labPath()+'/pq_pours',200),PQ.listColl(PQ.labPath()+'/pq_sites',50),PQ.queryGroup('sets',null,500),PQ.queryGroup('trucks',null,1000).catch(function(){return[]})]).then(function(r){
+ Promise.all([PQ.listColl(PQ.labPath()+'/pq_pours',200),PQ.listColl(PQ.labPath()+'/pq_sites',50)]).then(function(r0){
+  /* sets/trucks من مسار كل صبة — collection group كان بيطلب فهرس مركب (خطأ 400 على اللوحة) */
+  return Promise.all([PQ.allSets(500,r0[0]),PQ.allTrucks(1000,r0[0]).catch(function(){return[]})]).then(function(rr){return [r0[0],r0[1],rr[0],rr[1]]})}).then(function(r){
   var pours=r[0],sites=r[1],sets=r[2],allTk=r[3],t=PQ.today();
   pours.forEach(function(p){});
   sets.forEach(function(s){s._pid=s._path.split('/pq_pours/')[1].split('/')[0]});

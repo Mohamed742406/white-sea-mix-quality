@@ -5,7 +5,7 @@
 var root=document.getElementById('pq-root');
 var me=null,sets=[],pours={},cubes={},cur=null,doneSets=[];
 function esc(s){return PQ.esc(s)}
-function load(){return PQ.queryGroup('sets',null,500).then(function(ss){sets=ss.filter(function(s){return s.stage!=='broken'&&s.stage!=='rejected'});doneSets=ss.filter(function(s){return s.stage==='broken'});
+function load(){return PQ.allSets(500).then(function(ss){sets=ss.filter(function(s){return s.stage!=='broken'&&s.stage!=='rejected'});doneSets=ss.filter(function(s){return s.stage==='broken'});
  var ids={};ss.forEach(function(s){s._pid=s._path.split('/pq_pours/')[1].split('/')[0];ids[s._pid]=1});
  var chain=Promise.resolve();Object.keys(ids).slice(0,80).forEach(function(pid){chain=chain.then(function(){return PQ.getDoc(PQ.labPath()+'/pq_pours/'+pid).then(function(p){pours[pid]=p}).catch(function(){})})});
  return chain})}

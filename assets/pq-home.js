@@ -27,7 +27,7 @@ PQui.boot('الرئيسية',function(me){
   h+='<h3 style="margin:14px 0 8px">آخر الصبات</h3><div id="pq-mine"></div>'}
  root.innerHTML=h;if(window.PQDemo)PQDemo.card(root,me);
  if(me.role==='storekeeper')return;
- if(me.role==='sampler'){PQ.queryGroup('sets',null,500).then(function(ss){var t=PQ.today();var op=ss.filter(function(x){return x.stage!=='broken'&&x.stage!=='rejected'});document.getElementById('pq-sstats').innerHTML=[['كسر متأخر',op.filter(function(x){return x.due&&x.due<t}).length],['كسر اليوم',op.filter(function(x){return x.due===t}).length],['تحت المعالجة',ss.filter(function(x){return x.stage==='curing'}).length]].map(function(x){return '<div class="pq-stat"><div class="n">'+x[1]+'</div><div class="t">'+x[0]+'</div></div>'}).join('')}).catch(function(){});return}
+ if(me.role==='sampler'){PQ.allSets(500).then(function(ss){var t=PQ.today();var op=ss.filter(function(x){return x.stage!=='broken'&&x.stage!=='rejected'});document.getElementById('pq-sstats').innerHTML=[['كسر متأخر',op.filter(function(x){return x.due&&x.due<t}).length],['كسر اليوم',op.filter(function(x){return x.due===t}).length],['تحت المعالجة',ss.filter(function(x){return x.stage==='curing'}).length]].map(function(x){return '<div class="pq-stat"><div class="n">'+x[1]+'</div><div class="t">'+x[0]+'</div></div>'}).join('')}).catch(function(){});return}
  PQ.listColl(PQ.labPath()+'/pq_pours',500).then(function(ps){ps.sort(function(a,b){return(b.createdAt||0)-(a.createdAt||0)});
   if(me.role==='technician'){var allMine=ps.filter(function(p){return p.createdBy===me.email||(p.techs||[]).indexOf(me.email)>=0});
    var openBox=document.getElementById('pq-open');

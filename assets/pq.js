@@ -139,7 +139,29 @@ function delDoc(path){if(roBlock())return Promise.reject(roErr());return enqueue
 function listColl(path,pageSize){var key=path+(pageSize?'?'+pageSize:'');
  return api('GET',path+(pageSize?'?pageSize='+pageSize:'')).then(function(r){if(r.status===404)return[];if(r.status!==200)throw new Error(errTxt('list',r.status));var d=((r.j&&r.j.documents)||[]).map(decDoc);cacheSet(key,d);return d},function(e){var c=cacheGet(key);if(c&&netErr(e))return c;throw e})}
 function listCollAnon(path,pageSize){return apiAnon(path+(pageSize?'?pageSize='+pageSize:'')).then(function(r){if(r.status!==200)return[];return((r.j&&r.j.documents)||[]).map(decDoc)})}
-/* collection group query (across all pours) */
+/* ---- قراءة العينات/الخلاطات من مسار الصبة مباشرة ----
+   collection group query بأي فلتر بيفرض على فايربيز فهرس مركب (COLLECTION_GROUP_ASC)، والكونسول مش
+   هيتلمس. فبدل ما نسأل «كل مجموعات sets في المشروع» وبنفلتر lab، بنقرا sets جوه كل صبة من مسارها
+   المعروف — استعلام على مسار ثابت، مفيش فهرس مركب مطلوب. الشكل الراجع زي ما هو (فيه _path)
+   عشان باقي الصفحات ماتتغيرش. */
+function subAll(coll,limit,pours){
+ var LIM=limit||1e9;
+ function fromList(ps){
+  ps=ps||[];
+  var out=[],i=0,CONC=8;
+  function step(){
+   if(i>=ps.length||out.length>=LIM)return Promise.resolve(out.slice(0,LIM));
+   var chunk=ps.slice(i,i+CONC);i+=CONC;
+   return Promise.all(chunk.map(function(p){
+    if(!p||!p._id)return Promise.resolve([]);
+    return listColl(labPath()+'/pq_pours/'+p._id+'/'+coll,300).catch(function(){return[]})
+   })).then(function(rs){rs.forEach(function(a){if(a&&a.length)out=out.concat(a)});return step()})}
+  return step()}
+ if(pours&&pours.length!==undefined)return fromList(pours);
+ return listColl(labPath()+'/pq_pours',1000).then(fromList)}
+function allSets(limit,pours){return subAll('sets',limit,pours)}
+function allTrucks(limit,pours){return subAll('trucks',limit,pours)}
+/* collection group query (across all pours) — مش مستخدمة في أي صفحة بعد التحويل لقراءة المسار المباشر */
 function queryGroup(collId,filters,limit){
  /* عزل المحطات: استعلامات المجموعات (العينات/الخلاطات) بقت مفلترة بالمحطة دايمًا — القواعد بترفض
     أي استعلام من غير فلتر المحطة، فالفلتر بيتضاف هنا مرة واحدة لكل الصفحات. */
@@ -290,7 +312,7 @@ function breakReminders(){
  var last=+(jget(BRK,0)||0);if(Date.now()-last<3600*1000)return Promise.resolve(0);
  jset(BRK,Date.now());
  var t=today(),tm=addDays(t,1);
- return queryGroup('sets',null,1000).then(function(sets){
+ return allSets(1000).then(function(sets){
   var cand=(sets||[]).filter(function(s){return s&&+s.age&&s.stage!=='broken'&&s.stage!=='rejected'&&!(s.results&&s.results.length)});
   if(!cand.length)return 0;
   var pids={};
@@ -436,7 +458,7 @@ function stationCloud(){if(!lab())return Promise.resolve(null);
   var al={};(r[2]||[]).forEach(function(x){var k=x.id.split(':').slice(-1)[0];if(k)al[k]=x.val});
   if(!gs.length&&!ms.length)return null;
   return {materials:ms,grades:gs,admLock:(al.productId?al:{})}}).catch(function(){return null})}
-window.PQ={ensurePourPub:ensurePourPub,refreshPourPub:refreshPourPub,pubOff:pubOff,migrateLab:migrateLab,mailCfg:mailCfg,imgSrc:imgSrc,imgUrl:imgUrl,genId:genId,pourSnapshot:pourSnapshot,publishShare:publishShare,refreshPub:refreshPub,revokeShare:revokeShare,outboxDead:outboxDead,fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,onPour:onPour,PERM:PERM,stationCloud:stationCloud,
+window.PQ={subAll:subAll,allSets:allSets,allTrucks:allTrucks,ensurePourPub:ensurePourPub,refreshPourPub:refreshPourPub,pubOff:pubOff,migrateLab:migrateLab,mailCfg:mailCfg,imgSrc:imgSrc,imgUrl:imgUrl,genId:genId,pourSnapshot:pourSnapshot,publishShare:publishShare,refreshPub:refreshPub,revokeShare:revokeShare,outboxDead:outboxDead,fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,onPour:onPour,PERM:PERM,stationCloud:stationCloud,
  quotaText:quotaTxt,friendly:friendly,errText:errTxt,getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,

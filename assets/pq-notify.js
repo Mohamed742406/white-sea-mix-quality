@@ -4,7 +4,7 @@
 var root=document.getElementById('pq-root');
 function esc(s){return PQ.esc(s)}
 PQui.boot('التنبيهات',function(me){
- Promise.all([PQ.myInbox(60),PQ.queryGroup('sets',null,500)]).then(function(r){
+ Promise.all([PQ.myInbox(60),PQ.allSets(500)]).then(function(r){
   var items=r[0].sort(function(a,b){return(b.at||0)-(a.at||0)});
   var sets=r[1];var t=PQ.today();
   var due=sets.filter(function(s){return s.stage!=='broken'&&s.stage!=='rejected'&&s.due});

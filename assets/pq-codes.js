@@ -258,7 +258,8 @@ else PQui.boot('سجل الأكواد',function(me){
  var scoped=!PQ.hasAny(['manager','quality']);
  var mine=((me&&me.sites)||[]).filter(Boolean);
  if(scoped)scopedNote=mine.length?('بتشوف أكواد مواقعك فقط: '+mine.join('، ')+'. لو محتاج موقع تاني راجع مدير المحطة.'):'حسابك غير مرتبط بأي موقع في شاشة المستخدمين، فلن تظهر لك أكواد. راجع مدير المحطة ليضيف مواقعك.';
- Promise.all([PQ.listColl(PQ.labPath()+'/pq_pours',1000),PQ.queryGroup('sets',null,3000).catch(function(){return[]})]).then(function(r){setsAll=r[1];var ps=r[0]||[];
+ PQ.listColl(PQ.labPath()+'/pq_pours',1000).then(function(ps0){var ps=ps0||[];
+  return PQ.allSets(3000,ps).catch(function(){return[]}).then(function(sa){setsAll=sa;
   if(scoped)ps=ps.filter(function(p){return p&&mine.indexOf(p.site)>=0});
-  rows=build(ps);draw()},function(e){root.innerHTML='<div class="pq-card">تعذر التحميل: '+esc(PQ.friendly(e))+'</div>'})});
+  rows=build(ps);draw()})},function(e){root.innerHTML='<div class="pq-card">تعذر التحميل: '+esc(PQ.friendly(e))+'</div>'})});
 })();

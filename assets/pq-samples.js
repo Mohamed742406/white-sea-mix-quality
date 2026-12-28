@@ -7,7 +7,7 @@ var me=null,sets=[],pours={},cur=null;
 var STAGES=[['cast','تسجيل بالموقع'],['shipped','في الشحن'],['received','استلام المعمل'],['curing','تحت المعالجة'],['ready','جاهزة للكسر'],['broken','تم الكسر']];
 function esc(s){return PQ.esc(s)}
 function stageName(s){var x=STAGES.filter(function(y){return y[0]===s})[0];return x?x[1]:s}
-function load(){return PQ.queryGroup('sets',null,500).then(function(ss){sets=ss;
+function load(){return PQ.allSets(500).then(function(ss){sets=ss;
  var ids={};ss.forEach(function(s){s._pid=s._path.split('/pq_pours/')[1].split('/')[0];ids[s._pid]=1});
  var chain=Promise.resolve();Object.keys(ids).slice(0,60).forEach(function(pid){chain=chain.then(function(){return PQ.getDoc(PQ.labPath()+'/pq_pours/'+pid).then(function(p){pours[pid]=p}).catch(function(){})})});
  return chain})}
