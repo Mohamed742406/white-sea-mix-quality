@@ -1,8 +1,8 @@
 /* Shell cache: pages, scripts and styles are fetched fresh first (3.5 s timeout, then cache so it still works offline); fonts and images come from cache. API calls always go to the network.
    Precache: الصفحات والملفات الأساسية بتتحفظ أول ما ملف الخدمة يتثبت، فأول فتحة على النت الضعيف في الموقع
    بتلاقيها جاهزة بدل ما تحتاج تزور كل صفحة مرة قبل ما تشتغل أوفلاين. */
-var V='wsm108';
-var CACHE='pq-shell-v108';
+var V='wsm109';
+var CACHE='pq-shell-v109';
 var PRECACHE=[
  'pq-home.html','index.html','tests.html','pq-pour.html','pq-codes.html','pq-break.html','pq-view.html',
  'pq-notice.html','pq-live.html','pq-sched.html','pq-users.html','pq-samples.html','pq-dash.html','pq-load.html',

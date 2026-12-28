@@ -1,4 +1,4 @@
-/* اختبارات الوحدة لتعديلات wsm108 (بدون أي مكتبات): node tests/calc.test.js
+/* اختبارات الوحدة لتعديلات wsm109 (بدون أي مكتبات): node tests/calc.test.js
    بتشتغل على ملفات assets نفسها — بتستخرج الدوال الحسابية من الملف وتشغّلها بأمثلة عددية. */
 'use strict';
 var fs = require('fs');
@@ -101,6 +101,25 @@ function grab(src, re) { var m = src.match(re); if (!m) throw new Error('missing
   ok(/if\(scope\.full\)\{scope\.mixes=true;scope\.clients=true;scope\.counters=true\}/.test(g), 'wipe: full يفرض النطاق الكامل');
   ok(/مسح كامل بلا نسخة احتياطية/.test(g), 'wipe: يتسجل في سجل التعديلات إنه بلا نسخة');
   ok(/scope\.backupName\)\{lbl\+=/.test(g), 'wipe: المسح العادي لسه بيسجل اسم النسخة');
+})();
+
+/* ---------- تطبيع كلمة التأكيد (كان الزر بيفضل مقفول مع أي فرق في الكتابة) ---------- */
+(function () {
+  var src = fs.readFileSync(path.join(A, 'pq-wipe.js'), 'utf8');
+  var m = src.match(/function norm\(s\)\{[\s\S]*?\.trim\(\)\}/);
+  var e = src.match(/function eqWord\(v,w\)\{[^\n]*\}/);
+  ok(!!m && !!e, 'wipe: دوال تطبيع الكلمة موجودة');
+  var scope = new Function(m[0] + '\n' + e[0] + '\nreturn {norm:norm,eqWord:eqWord};')();
+  var eqWord = scope.eqWord;
+  ok(eqWord('امسح البيانات', 'امسح البيانات'), 'wipe: الكلمة الصح بتقبل');
+  ok(eqWord('  امسح   البيانات  ', 'امسح البيانات'), 'wipe: مسافات زيادة بتقبل');
+  ok(eqWord('أمسح البيانات', 'امسح البيانات'), 'wipe: ألف بهمزة بتقبل');
+  ok(eqWord('امسح البيانـات', 'امسح البيانات'), 'wipe: تطويل في النص بيقبل');
+  ok(eqWord('«امسح البيانات»', 'امسح البيانات'), 'wipe: علامات تنصيص بتتقبل');
+  ok(!eqWord('امسح', 'امسح البيانات') && !eqWord('', 'امسح البيانات'), 'wipe: كلمة ناقصة أو فاضية مابتقبلش');
+  ok(/id="wp-word"[^>]*autocomplete/.test(src) && !/id="wp-word"[^>]*disabled/.test(src), 'wipe: خانة الكلمة مش معطّلة (كانت بتقفل قبل كده)');
+  ok(/wp-nbgo/.test(src) && /addEventListener\('input',sync\)/.test(src), 'wipe: طريق بلا نسخة بضغطة + مستمعات إدخال متعددة');
+  ok(/setInterval\(function\(\)\{try\{if\(LIVE\)LIVE\(\)\}/.test(src), 'wipe: شبكة أمان بتحدّث الحالة كل نص ثانية');
 })();
 
 console.log(fails ? ('\n' + fails + ' FAILED') : '\nكل الاختبارات نجحت');

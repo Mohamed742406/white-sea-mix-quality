@@ -4,7 +4,9 @@
    مفيش أي حذف على السيرفر قبل الخطوتين الأوليين. */
 (function(){
 var root=document.getElementById('pq-root');
-var me=null,WORD='امسح البيانات',WORD2='تجريبي';
+var me=null,WORD='امسح البيانات',WORD2='تجريبي',LIVE=null;
+/* شبكة أمان: لو المتصفح ما بعتش حدث الإدخال (لصق، لوحة مفاتيح عربية، ملء تلقائي) الحالة بتتحدّث كل نص ثانية */
+setInterval(function(){try{if(LIVE)LIVE()}catch(e){}},500);
 var S={counts:null,countsAt:0,snap:null,snapName:'',snapSize:0,verified:false,saved:false,busy:false,last:null,result:null,restoreRes:null,noBackup:false};
 function esc(s){return PQ.esc(s)}
 function n0(v){v=+v||0;return v.toLocaleString('en-US')}
@@ -12,6 +14,17 @@ function mb(b){return (b/1048576>=0.1?(Math.round(b/1048576*10)/10)+' ميجا':
 function el(id){return document.getElementById(id)}
 function setStatus(t){var x=el('wp-step');if(x)x.textContent=t||''}
 function chip(t,k){return '<span class="pq-chip '+(k||'n')+'">'+esc(t)+'</span>'}
+/* مقارنة الكلمة المكتوبة: كانت مقارنة حرفية، فأي فرق في التشكيل أو نوع الألف أو مسافة زيادة
+   كان بيسيب الزر مقفول من غير ما المستخدم يعرف ليه. بنطبّع النصين قبل المقارنة. */
+function norm(s){return String(s==null?'':s)
+ .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
+ .replace(/[\u0623\u0625\u0622\u0671]/g,'\u0627')
+ .replace(/\u0649/g,'\u064A')
+ .replace(/\u0629/g,'\u0647')
+ .replace(/[\u200E\u200F\u202A-\u202E\u00A0]/g,'')
+ .replace(/[\u00AB\u00BB"\u201C\u201D\u2018\u2019']/g,'')
+ .replace(/\s+/g,' ').trim()}
+function eqWord(v,w){return !!norm(v)&&norm(v)===norm(w)}
 
 /* ---------- gate ---------- */
 function isManager(m){return !!m&&(m.role==='manager'||(m.xroles||[]).indexOf('manager')>=0)}
@@ -134,16 +147,40 @@ function drawSteps(){
   step3.innerHTML=(ready?'':(S.noBackup?'':'<div class="pq-note" style="background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:12.5px">المسح مقفول لحد ما تنزّل نسخة احتياطية. اضغط الزر الأخضر فوق «تحميل نسخة احتياطية كاملة» والزرار هنا يتفعّل على طول.</div>'))
    +(S.noBackup?'<div class="pq-note" style="background:#fee2e2;border:1px solid #dc2626;color:#991b1b;font-size:12.5px">وضع البيانات التجريبية: مفيش نسخة احتياطية هتتحفظ. مفيش رجوع خالص بعد المسح.</div>':'')
    +'<div style="margin-top:10px;font-size:13px">اكتب <b>«'+WORD+'»</b> في الخانة دي عشان يتفعّل زر المسح:</div>'
-   +'<input id="wp-word" placeholder="'+WORD+'" style="width:100%;max-width:340px;padding:9px;border:1.5px solid var(--pq-line);border-radius:8px;margin-top:6px;font:700 14px Cairo,system-ui"'+(ready?'':' disabled')+'>'
-   +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="wp-ack"'+(ready?'':' disabled')+'> أعرف إن المسح مفيش رجوع فيه، والرجوع الوحيد هو ملف النسخة الاحتياطية</label>'
+   +'<input id="wp-word" placeholder="'+WORD+'" autocomplete="off" style="width:100%;max-width:340px;padding:9px;border:1.5px solid var(--pq-line);border-radius:8px;margin-top:6px;font:700 14px Cairo,system-ui">'
+   +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="wp-ack"> أعرف إن المسح مفيش رجوع فيه، والرجوع الوحيد هو ملف النسخة الاحتياطية</label>'
    +((PQPurge.hasQueue&&PQPurge.hasQueue())?'<div class="pq-note" style="background:#eff6ff;border:1px solid #3b82f6;color:#1e3a8a;font-size:12.5px;margin-top:8px">فيه مسح وقف في النص. الزر هنا هيكمّل من اللي فضل (مش هيبدأ من الأول) — النسخة الاحتياطية اللي نزّلتها قبل كده هي المرجع.</div>':'')
    +'<div style="margin-top:12px"><button class="pq-btn" id="wp-go" disabled style="background:#b91c1c;border-color:#b91c1c;color:#fff">امسح بيانات التشغيل نهائياً</button></div>'
+   +'<div id="wp-why" class="pq-note" style="display:none;background:#fef3c7;border:1px solid #d97706;color:#92400e;font-size:12.5px;margin-top:8px"></div>'
    +'<div id="wp-wstep" class="pq-mut" style="font-size:12.5px;margin-top:8px"></div>';
-  var w=el('wp-word'),a=el('wp-ack'),g=el('wp-go');
-  if(ready&&w&&!w.disabled&&document.activeElement!==w&&!w.value){try{w.focus({preventScroll:true})}catch(e){}}
-  function sync(){if(!g)return;var ok=ready&&w&&w.value.trim()===WORD&&a&&a.checked;g.disabled=!ok;g.style.opacity=ok?'1':'.55'}
-  if(w)w.oninput=sync;if(a)a.onchange=sync;
+  var w=el('wp-word'),a=el('wp-ack'),g=el('wp-go'),why=el('wp-why');
+  if(ready&&w&&document.activeElement!==w&&!w.value){try{w.focus({preventScroll:true})}catch(e){}}
+  function sync(){
+   if(!g)return;
+   var typed=w?eqWord(w.value,WORD):false;
+   var ok=ready&&typed&&a&&a.checked;
+   g.disabled=!ok;g.style.opacity=ok?'1':'.55';
+   if(why){
+    if(ok||!typed||!a||!a.checked){why.style.display='none';why.innerHTML=''}
+    else if(!ready){
+     why.style.display='block';
+     why.innerHTML='<b>الزر مقفول لأن مفيش نسخة احتياطية.</b> يا تنزّل النسخة من الخطوة ١ فوق، يا لو البيانات تجريبية ومش محتاج ترجعها: '
+      +'<button type="button" id="wp-nbgo" class="pq-btn sm" style="background:#b91c1c;border-color:#b91c1c;color:#fff;margin-top:6px">كمّل مسح كامل بلا نسخة احتياطية</button>';
+     var nb=el('wp-nbgo');if(nb)nb.onclick=function(){
+      if(!confirm('مسح كامل بلا نسخة احتياطية: هيتمسح كل حاجة (الخلطات والعملاء والمواقع كمان) ومفيش رجوع خالص. نكمل؟'))return;
+      var bx=el('wp-nbword'),ba=el('wp-nback');
+      if(bx)bx.value=WORD2;if(ba)ba.checked=true;
+      S.noBackup=true;drawSteps();drawScope();
+      var m=el('wp-nbmsg');if(m)m.textContent='مفعّل: النسخة الاحتياطية بقت اختيارية، والمسح هيشمل كل حاجة.';
+      try{var st=el('wp-step3');if(st)st.scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}
+     };
+    }
+   }
+  }
+  if(w){w.addEventListener('input',sync);w.addEventListener('keyup',sync);w.addEventListener('change',sync);w.oninput=sync}
+  if(a){a.addEventListener('change',sync);a.onclick=sync;a.onchange=sync}
   if(g)g.onclick=doWipe;
+  LIVE=function(){if(!document.body.contains(g)){LIVE=null;return}sync()};
   sync()}
 }
 
@@ -279,12 +316,13 @@ function draw(){
  drawSteps();drawScope();drawLog();
  var nbw=el('wp-nbword'),nba=el('wp-nback');
  function nbSync(){
-  var on=!!(nbw&&nbw.value.trim()===WORD2&&nba&&nba.checked);
+  var on=!!(nbw&&eqWord(nbw.value,WORD2)&&nba&&nba.checked);
   if(on===S.noBackup)return;
   S.noBackup=on;var m=el('wp-nbmsg');
   if(m)m.textContent=on?'مفعّل: النسخة الاحتياطية بقت اختيارية، والمسح هيشمل كل حاجة.':'';
   drawSteps();drawScope()}
- if(nbw)nbw.oninput=nbSync;if(nba)nba.onchange=nbSync;
+ if(nbw){nbw.addEventListener('input',nbSync);nbw.addEventListener('keyup',nbSync);nbw.oninput=nbSync}
+ if(nba){nba.addEventListener('change',nbSync);nba.onclick=nbSync;nba.onchange=nbSync}
  var f=el('wp-file');if(f)f.onchange=function(){var file=this.files[0];this.value='';if(!file)return;
   readFile(file).then(function(obj){
    var msg=el('wp-rmsg');
