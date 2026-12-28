@@ -1,4 +1,4 @@
-/* اختبارات الوحدة لتعديلات wsm109 (بدون أي مكتبات): node tests/calc.test.js
+/* اختبارات الوحدة لتعديلات wsm110 (بدون أي مكتبات): node tests/calc.test.js
    بتشتغل على ملفات assets نفسها — بتستخرج الدوال الحسابية من الملف وتشغّلها بأمثلة عددية. */
 'use strict';
 var fs = require('fs');
@@ -120,6 +120,62 @@ function grab(src, re) { var m = src.match(re); if (!m) throw new Error('missing
   ok(/id="wp-word"[^>]*autocomplete/.test(src) && !/id="wp-word"[^>]*disabled/.test(src), 'wipe: خانة الكلمة مش معطّلة (كانت بتقفل قبل كده)');
   ok(/wp-nbgo/.test(src) && /addEventListener\('input',sync\)/.test(src), 'wipe: طريق بلا نسخة بضغطة + مستمعات إدخال متعددة');
   ok(/setInterval\(function\(\)\{try\{if\(LIVE\)LIVE\(\)\}/.test(src), 'wipe: شبكة أمان بتحدّث الحالة كل نص ثانية');
+})();
+
+/* ---------- قواعد Firestore: كل مجموعة المسح بيحذف منها لازم تسمح لمدير المحطة ---------- */
+(function () {
+  var R = fs.readFileSync(path.join(__dirname, '..', 'firestore_rules_pq.PUBLISH.txt'), 'utf8');
+  /* نفصل كل match /... { ... } ببلوك متوازن (المسار نفسه فيه أقواس {lab}، فبنبدأ من آخر { في السطر) */
+  function blocks(src) {
+    var out = [], re = /match \/([^\s]+)/g, m;
+    while ((m = re.exec(src))) {
+      var lineEnd = src.indexOf('\n', m.index);
+      var bodyStart = src.lastIndexOf('{', lineEnd);
+      if (bodyStart < 0) continue;
+      var depth = 0, j = bodyStart;
+      for (; j < src.length; j++) {
+        if (src[j] === '{') depth++;
+        else if (src[j] === '}') { depth--; if (!depth) break; }
+      }
+      var parts = m[1].split('/').filter(function (x) { return x && x.charAt(0) !== '{'; });
+      out.push({ path: m[1], name: parts[parts.length - 1], body: src.slice(bodyStart, j + 1) });
+    }
+    return out;
+  }
+  var B = blocks(R);
+  function blockOf(name) { return B.filter(function (b) { return b.name === name; }); }
+  function canManagerDelete(name) {
+    var bs = blockOf(name);
+    if (!bs.length) return { ok: false, why: 'مفيش قاعدة للمسار' };
+    var ok = bs.some(function (b) {
+      var re = /allow\s+delete\s*:\s*if\s+([^;]+);/g, m;
+      while ((m = re.exec(b.body))) {
+        var cond = m[1];
+        if (/false/.test(cond) && !/hasR\('manager'\)/.test(cond) && !/isMQ\(\)/.test(cond)) continue;
+        if (/hasR\('manager'\)/.test(cond) || /isMQ\(\)/.test(cond)) return true;
+      }
+      return false;
+    });
+    return { ok: ok, why: ok ? '' : 'الحذف مش مسموح لمدير المحطة' };
+  }
+  var needed = ['pq_pours', 'trucks', 'm', 'sets', 'cubes', 'photos', 'pq_complaints',
+    'pq_f18', 'pq_mtests', 'pq_sched', 'pq_sites', 'items'];
+  needed.forEach(function (n) {
+    var r = canManagerDelete(n);
+    ok(r.ok, 'قواعد: حذف ' + n + ' مسموح لمدير المحطة' + (r.ok ? '' : ' — ' + r.why));
+  });
+  /* الحماية المقصودة: سجل التعديلات وطلبات الانضمام وإعدادات المحطة والمخازن ما تتمسحش */
+  ['pq_audit', 'pq_join', 'pq_meta', 'b'].forEach(function (n) {
+    var bs = blockOf(n);
+    var locked = bs.every(function (b) { return /allow\s+(update,\s*)?delete\s*:\s*if\s+false/.test(b.body) || !/allow\s+delete/.test(b.body) || /allow\s+update,\s*delete:\s*if\s+false/.test(b.body); });
+    ok(bs.length ? locked : false, 'قواعد: ' + n + ' مقصود إنه ما يتمسحش من المسح');
+  });
+  /* والكود بقى بيتخطى المجموعة المرفوضة ويكمّل بدل ما يفشل كله */
+  var P = fs.readFileSync(path.join(A, 'pq-purge.js'), 'utf8');
+  ok(/err\.denied=true/.test(P), 'مسح: بيرصد رفض القواعد (403/PERMISSION_DENIED)');
+  ok(/async function delOneByOne/.test(P) && /n\+=await delOneByOne\(bs\[bi\]\)/.test(P), 'مسح: بيرجع يحذف مستند مستند للمجموعة المرفوضة');
+  ok(/res\.skippedDenied=skip/.test(P), 'مسح: بيتخطى المرفوض ويكمّل بدل الفشل العام');
+  ok(/COLLNAME/.test(P), 'مسح: اسم المجموعة بالعربي في رسالة المستخدم');
 })();
 
 console.log(fails ? ('\n' + fails + ' FAILED') : '\nكل الاختبارات نجحت');

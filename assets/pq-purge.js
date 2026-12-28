@@ -74,9 +74,17 @@ async function apiR(method,path,query,body){
 /* ---------- reads ---------- */
 /* مجموعة مش موجودة (404) أو قواعد فايربيز مش سامحة بقراءتها (403): بنتعامل معاها كأنها فاضية
    وبنفتكر اسمها، عشان صفحة المسح تكمّل شغلها وتقول للمستخدم أي مجموعة مش مقروءة بدل ما تقف. */
-var DENIED=[];
-function denied(path){var a=String(path).split('/'),k=a.pop();if(k==='items'&&a.length)k='pq_notify';
- if(DENIED.indexOf(k)<0)DENIED.push(k)}
+var DENIED=[],DENIED_C=[];
+/* أسماء المجموعات بالعربي: رسالة المسح بتقول اسم المجموعة اللي اتخطّت بدل خطأ عام */
+var COLLNAME={pq_pours:'الصبات',trucks:'العربيات',sets:'مجموعات العينات',cubes:'المكعبات',photos:'صور الصب',
+ m:'بيانات فرعية للصبة (m)',pq_sched:'جدول التوزيع',pq_complaints:'بلاغات المواقع',pq_f18:'الخلطات التجريبية',
+ pq_mtests:'اختبارات المواد',pq_notify:'الإشعارات',pq_sites:'العملاء والمواقع',pq_shares:'روابط الاستشاري',
+ pq_pub:'الروابط العامة',pq_audit:'سجل التعديلات',pq_join:'طلبات الانضمام',pq_meta:'إعدادات المحطة',b:'المخازن',
+ station_users:'المستخدمون',reports:'التقارير',concrete_reports:'تقارير الخرسانة'};
+function collOf(path){var a=String(path).split('?')[0].split('/');a.pop();return a.pop()||''}
+function denied(path){var k=collOf(path)||String(path).split('/').pop();
+ if(k==='items')k='pq_notify';
+ if(DENIED_C.indexOf(k)<0){DENIED_C.push(k);DENIED.push((COLLNAME[k]||k)+' ('+k+')')}}
 async function listAll(path,onPage){var out=[],tok='';
  for(;;){var q='pageSize=300'+(tok?'&pageToken='+encodeURIComponent(tok):'');
   var r=await apiR('GET',path+(path.indexOf('?')>=0?'&':'?')+q);
@@ -95,8 +103,13 @@ async function getDoc(path){var r=await apiR('GET',path);if(r.status===404)retur
    فالحذف يضيع والسيرفر يفضل زي ما هو. أي فشل شبكة هنا لازم يوقف العملية ويظهر للمستخدم. */
 async function strictCommit(writes){
  var r=await apiR('POST',':commit',null,{writes:writes});
- if(r.status!==200)throw new Error('فشل الحذف على السيرفر ('+r.status+') — '+String(JSON.stringify(r.j||{})).slice(0,120));
- return true}
+ if(r.status===200)return true;
+ var body=String(JSON.stringify(r.j||{})).slice(0,160);
+ var err=new Error('فشل الحذف على السيرفر ('+r.status+') — '+body);
+ err.status=r.status;
+ /* القواعد رفضت الحذف: بنعالجها مجموعة مجموعة بدل ما المسح كله يفشل */
+ if(r.status===403||/PERMISSION_DENIED|insufficient/i.test(body))err.denied=true;
+ throw err}
 /* فايربيز بتقبل 500 كتابة في الـcommit الواحد: بنستخدم 450 وبعدها فاصل 160ms
    عشان ما نوصلش لحد الطلبات (429) من الأول. */
 var CHUNK=450,GAP=160;
@@ -104,8 +117,28 @@ function runBatches(writes,onProg){var bs=[],i;for(i=0;i<writes.length;i+=CHUNK)
  return bs.reduce(function(p,b,ix){return p.then(function(){return strictCommit(b).then(function(){
   if(onProg)onProg(ix+1,bs.length);
   return (ix<bs.length-1)?sleep(GAP):null})})},Promise.resolve())}
-async function delPaths(paths,onProg){if(!paths.length)return 0;
- await runBatches(paths.map(function(p){return{delete:full(p)}}),onProg);return paths.length}
+/* الحذف: دفعة واحدة سريعة، ولو القواعد رفضت أي مستند فيها بنجرّب مستند مستند
+   عشان اللي مسموح يتمسح فعلًا، والمرفوض يتسجل باسم مجموعته ويتقال للمستخدم. */
+async function delOneByOne(list){
+ var n=0;
+ for(var k=0;k<list.length;k++){
+  var one=list[k],r=await apiR('DELETE',one);
+  if(r.status===200||r.status===404){n++;continue}
+  if(r.status===403){denied(one);continue}
+  throw new Error('حذف '+one+' ('+r.status+')')
+ }
+ return n}
+async function delPaths(paths,onProg){
+ if(!paths.length)return 0;
+ var bs=[],i;for(i=0;i<paths.length;i+=CHUNK)bs.push(paths.slice(i,i+CHUNK));
+ var n=0;
+ for(var bi=0;bi<bs.length;bi++){
+  try{await strictCommit(bs[bi].map(function(p){return{delete:full(p)}}));n+=bs[bi].length}
+  catch(e){if(!e||!e.denied)throw e;n+=await delOneByOne(bs[bi])}
+  if(onProg)onProg(bi+1,bs.length);
+  if(bi<bs.length-1)await sleep(GAP)
+ }
+ return n}
 async function putDoc(path,data){var keys=Object.keys(data||{});
  var q=keys.map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
  var r=await apiR('PATCH',path+(q?'?'+q:''),null,{fields:encF(data)});
@@ -325,7 +358,8 @@ function clearQueue(){saveQ(null)}
 async function delPlan(paths,start,onStep){
  for(var k=start;k<paths.length;k+=CHUNK){
   var chunk=paths.slice(k,k+CHUNK);
-  await strictCommit(chunk.map(function(p){return{delete:full(p)}}));
+  try{await strictCommit(chunk.map(function(p){return{delete:full(p)}}))}
+  catch(e){if(!e||!e.denied)throw e;await delOneByOne(chunk)}
   saveQ({lab:PQ.lab(),paths:paths,i:k+chunk.length,at:Date.now()});
   if(onStep)onStep(k+chunk.length,paths.length);
   if(k+CHUNK<paths.length)await sleep(GAP)}
@@ -442,14 +476,16 @@ async function wipe(scope,onStep){
  for(var b2=0;b2<bl2.length;b2++){if(!bucketKind(bl2[b2].name)&&!(scope.mixes&&bl2[b2].name==='grades')&&!(scope.clients&&bl2[b2].name==='clientsraw'))continue;
   left+=countBucketItems(await bucketItems(bl2[b2].name)).live}
  chk.buckets=left;res.verify=chk;
- var bad=[];
- if(chk.pours)bad.push(chk.pours+' صبة');
- if(chk.sched)bad.push(chk.sched+' يوم جدول');
- if(chk.complaints)bad.push(chk.complaints+' بلاغ');
- if(chk.mtests)bad.push(chk.mtests+' اختبار مواد');
- if(chk.f18)bad.push(chk.f18+' خلطة تجريبية');
- if(chk.buckets)bad.push(chk.buckets+' سجل مخزن');
- if(chk.notify&&!res.notifyBlocked)bad.push(chk.notify+' إشعار');
+ var bad=[],skip=[];
+ function chk1(n,coll,txt){if(!n)return;if(DENIED_C.indexOf(coll)>=0)skip.push(txt+' — القواعد رفضت حذفها');else bad.push(txt)}
+ chk1(chk.pours,'pq_pours',chk.pours+' صبة');
+ chk1(chk.sched,'pq_sched',chk.sched+' يوم جدول');
+ chk1(chk.complaints,'pq_complaints',chk.complaints+' بلاغ');
+ chk1(chk.mtests,'pq_mtests',chk.mtests+' اختبار مواد');
+ chk1(chk.f18,'pq_f18',chk.f18+' خلطة تجريبية');
+ chk1(chk.buckets,'b',chk.buckets+' سجل مخزن');
+ if(chk.notify&&!res.notifyBlocked)chk1(chk.notify,'pq_notify',chk.notify+' إشعار');
+ res.skippedDenied=skip;
  res.denied=DENIED.slice();
  if(bad.length){res.incomplete=true;res.leftLabel=bad.join(' · ');
   if(res.resumed){clearQueue();res.planDropped=true}
@@ -461,6 +497,7 @@ async function wipe(scope,onStep){
   +(res.cols.complaints||0)+' بلاغ · '+(res.cols.mtests||0)+' اختبار مواد · '+(res.cols.f18||0)+' خلطة تجريبية'+(res.notify?' · '+res.notify+' إشعار':'')
   +(scope.mixes?' · الخلطات ('+res.mixes+')':'')+(scope.clients?' · العملاء والمواقع ('+res.clients+')':'')
   +(scope.counters===false?'':' · تصفير الترقيم');
+ if(res.skippedDenied&&res.skippedDenied.length)lbl+=' · اتخطّى (القواعد رفضت الحذف): '+res.skippedDenied.join('، ');
  if(scope.noBackup){lbl+=' · مسح كامل بلا نسخة احتياطية (بيانات تجريبية)';res.noBackup=true;res.full=!!scope.full}
  else if(scope.backupName){lbl+=' · النسخة الاحتياطية: '+scope.backupName;res.backup=scope.backupName}
  await audit('wipe','wipe',lbl,res);

@@ -176,6 +176,8 @@ service cloud.firestore {
       match /m/{d} {
         allow read: if stMember(lab);
         allow create, update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid) || isSampler());
+        /* مدير المحطة بيحذفها في «مسح البيانات» و«حذف صبة» — كانت بلا قاعدة حذف فالمسح كان بيرجع 403 */
+        allow delete: if stMember(lab) && hasR('manager');
       }
       /* بعد الكسر النتيجة مقفولة على الفني/فني العينات — كان يقدّر يغيّر نتيجة 28 يوم بعد ما تتسجل.
          create وupdate منفصلين عشان قاعدة الإنشاء ماتلمسش resource (مش موجود أصلًا). */
