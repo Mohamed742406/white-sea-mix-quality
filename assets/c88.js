@@ -10,12 +10,12 @@ function panelFor(t){
     p.innerHTML='<div class="font-bold mb-1">حكم المطابقة (ASTM C88)</div>'
      +'<div class="text-[10px] text-muted-foreground mb-2">C88 مافيهاش حد فقد عام — الحد بيعتمد على نوع الاستخدام والمواصفة. الحدود تحت إدخال منك، ومفيش حكم من غيرها.</div>'
      +'<div style="display:flex;gap:14px;flex-wrap:wrap">'
-     +'<label>حد فقد الناعم % <input data-f type="text" inputmode="decimal" dir="ltr" data-cc-skip="1" class="input-engineering w-16 text-center"></label>'
-     +'<label>حد فقد الخشن % <input data-c type="text" inputmode="decimal" dir="ltr" data-cc-skip="1" class="input-engineering w-16 text-center"></label>'
+     +'<label>حد فقد الناعم % <input data-f type="text" inputmode="decimal" dir="ltr" data-cc-skip="1" class="input-engineering w-16 text-center" value="'+((CC.limits&&CC.limits('c88').f)||'')+'"></label>'
+     +'<label>حد فقد الخشن % <input data-c type="text" inputmode="decimal" dir="ltr" data-cc-skip="1" class="input-engineering w-16 text-center" value="'+((CC.limits&&CC.limits('c88').c)||'')+'"></label>'
      +'</div><div data-res class="mt-2 font-bold"></div>';
     t.parentNode.appendChild(p);
-    p.querySelector('[data-f]').addEventListener('input',function(){calc()});
-    p.querySelector('[data-c]').addEventListener('input',function(){calc()});
+    p.querySelector('[data-f]').addEventListener('input',function(){if(CC.setLimit)CC.setLimit('c88','f',CC.num(this.value));calc()});
+    p.querySelector('[data-c]').addEventListener('input',function(){if(CC.setLimit)CC.setLimit('c88','c',CC.num(this.value));calc()});
   }
   return p;
 }

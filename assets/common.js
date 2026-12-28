@@ -14,6 +14,9 @@ window.CC={
     });
     calc();
   },
+  /* حدود القبول اللي المستخدم بيدخلها بتتحفظ على الجهاز وتفضل بعد إعادة التحميل */
+  limits:function(pg){try{var o=JSON.parse(CCk.g('cc-limits')||'{}');return (o&&o[pg])||{}}catch(e){return {}}},
+  setLimit:function(pg,k,v){try{var o=JSON.parse(CCk.g('cc-limits')||'{}')||{};o[pg]=o[pg]||{};o[pg][k]=v;CCk.s('cc-limits',JSON.stringify(o));window.CC_LIMITS=o}catch(e){}},
   cell:function(t,r,c){var tr=t.querySelectorAll('tbody tr')[r];return tr&&tr.cells[c];},
   vals:function(t){return [].map.call(t.querySelectorAll('input'),function(i){return CC.num(i.value);});}
 };

@@ -7,10 +7,12 @@ function wire(t){
   [].forEach.call(t.querySelectorAll('tbody tr'),function(tr){
     var cell=tr.cells[4];if(!cell)return;
     if(!cell.querySelector('input[data-lim]')){
-      var i=[].indexOf.call(t.querySelectorAll('tbody tr'),tr);
+      var i=[].indexOf.call(t.querySelectorAll('tbody tr'),tr);var saved=CC.limits?CC.limits('c117'):{};
       cell.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;gap:2px"><span data-v class="text-[10px] font-bold text-muted-foreground"></span>'
-       +'<label class="text-[9px] text-muted-foreground" title="الحد الأقصى المسموح — الافتراضي غير موثّق كمصدر عام">حد % <input data-lim data-cc-skip="1" type="text" inputmode="decimal" dir="ltr" class="input-engineering w-12 text-center text-[10px]" value="'+(DEF[i]!=null?DEF[i]:'')+'"></label></div>';
-      cell.querySelector('input[data-lim]').addEventListener('input',function(){upd(t)});
+       +'<label class="text-[9px] text-muted-foreground" title="الحد الأقصى المسموح — الافتراضي غير موثّق كمصدر عام">حد % <input data-lim data-cc-skip="1" type="text" inputmode="decimal" dir="ltr" class="input-engineering w-12 text-center text-[10px]" value="'+(saved[i]!=null?saved[i]:(DEF[i]!=null?DEF[i]:''))+'"></label></div>';
+      cell.querySelector('input[data-lim]').addEventListener('input',function(){
+        var ix=[].indexOf.call(t.querySelectorAll('tbody tr'),tr);
+        if(CC.setLimit)CC.setLimit('c117',ix,CC.num(this.value));upd(t)});
     }
   });
   upd(t);

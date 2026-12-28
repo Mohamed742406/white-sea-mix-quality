@@ -28,7 +28,8 @@ function singleLimit(f){return f<=35?f-3.5:0.9*f}
 function cls(s,r){var f=fcv();if(!isFinite(f)||!is28(r))return 'text-foreground';var lim=singleLimit(f);return s>=f?'text-emerald-500':(s>=lim?'text-yellow-500':'text-destructive');}
 /* ACI 318-19 26.12.3.1 on the 28-day samples: every 3 consecutive average >= f'c, no single result < f'c - 3.5 */
 function tests28(){var g={},o=[];rows.filter(is28).forEach(function(r){var x=sv(r);if(!isFinite(x))return;var k=(r.pour||'').trim()?('P:'+r.pour.trim()):('D:'+(r.date||''));if(!g[k]){g[k]=[];o.push(k)}g[k].push(x);});/* ترتيب رقمي: الترتيب النصي كان بيحط P10 قبل P2 فيبوّظ متوسط الـ3 المتتالية */
- o.sort(function(a,b){var na=parseFloat(String(a).replace(/^[A-Za-z]:/,''))||0,nb=parseFloat(String(b).replace(/^[A-Za-z]:/,''))||0;return(na-nb)||String(a).localeCompare(String(b))});
+ o.sort(function(a,b){var fa=(String(a).match(/\d+/)||['0'])[0],fb=(String(b).match(/\d+/)||['0'])[0];
+  return((+fa)-(+fb))||String(a).localeCompare(String(b))});
  return o.map(function(k){var a=g[k];return{key:k,pour:k.charAt(0)==='P'?k.slice(2):'',date:k.charAt(0)==='D'?k.slice(2):'',n:a.length,vals:a,range:Math.max.apply(null,a)-Math.min.apply(null,a),avg:a.reduce(function(x,y){return x+y},0)/a.length};});}
 /* a strength test = average of >=2 companion cylinders of one pour (ACI 214R-11). Grouped by the pour / sample number; rows without a number fall back to grouping by date (flagged on the stats tab). */
 function verdict(){var f=fcv();if(!isFinite(f))return null;var t=tests28().filter(function(x){return x.n>=2});
@@ -37,7 +38,7 @@ function verdict(){var f=fcv();if(!isFinite(f))return null;var t=tests28().filte
  if(t.length<3)return null;
  for(var i=0;i+2<t.length;i++){if((t[i].avg+t[i+1].avg+t[i+2].avg)/3<f)return false;}
  return true;}
-function ldTxt(r){var x=ld(r);if(!isFinite(x))return '—';if(x<1.0)return 'L/D '+x.toFixed(2)+' (below 1.00: no factor)';var f=corr(r);return x>=1.75?'L/D '+x.toFixed(2)+' (no correction)':'L/D '+x.toFixed(2)+' ×'+f.toFixed(3);}
+function ldTxt(r){var x=ld(r);if(!isFinite(x))return '—';if(x<1.0)return 'L/D '+x.toFixed(2)+' (below 1.00: no factor)';var f=corr(r);return x>1.75?'L/D '+x.toFixed(2)+' (no correction)':'L/D '+x.toFixed(2)+' ×'+f.toFixed(3);}
 function ageTxt(r){var c=ageChk(r);if(!c)return '—';var t='±'+(c.tol>=48?(c.tol/24)+' d':(+c.tol.toFixed(1))+' h');return c.ok?'<span class="text-emerald-500">✓ within '+t+'</span>':'<span class="text-destructive">✗ outside '+t+'</span>';}
 function denTxt(r){var w=CC.num(r.wt),L=Lm(r),a=area(r);return isFinite(w)&&w>0&&isFinite(L)&&L>0&&a>0?(Math.round(w*1e6/(a*L)/10)*10).toLocaleString('en-US'):'—';}
 function rowHtml(r,i){

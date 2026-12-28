@@ -202,6 +202,14 @@ function pullAll(){
  if(!CCV()||!CCV().cfg().configured||!CCV().signedIn())return Promise.resolve({ok:false,reason:'auth',applied:0});
  return whoAmI().then(function(me){
   var lab=me.lab;if(!lab)return{ok:false,reason:'no-role',applied:0};
+  /* نفس حماية cycle: تبديل المحطة يفرّغ المخزن المحلي قبل أي سحب/رفع، وإلا بيانات المحطة القديمة تترفع للجديدة */
+  var st1=ST();
+  if(st1.lab&&st1.lab!==lab){
+   try{ORIG.call(localStorage,CCk.n('cc-station-old-'+st1.lab),ls(SK)||'{}')}catch(e){}
+   try{ORIG.call(localStorage,CCk.n(SK),JSON.stringify({at:Date.now()}))}catch(e){}
+   try{CCk.d(CK)}catch(e){}try{CCk.d(KK)}catch(e){}
+   saveST({lab:lab,rev:{},base:{}});
+  }
   return api('GET',metaPath(lab)).then(function(mr){
    var remRev={};if(mr.status===200){var fl=(mr.j.fields||{});Object.keys(fl).forEach(function(k){if(k.indexOf('f_')!==0)return;var v=sv(fl[k]);var i=v.indexOf('|');if(i>0)remRev[v.slice(0,i)]=v.slice(i+1)})}
    var buckets=Object.keys(remRev);

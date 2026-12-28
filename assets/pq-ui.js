@@ -46,6 +46,13 @@ function head(title,me){var h=document.createElement('div');h.className='pq-head
  h.innerHTML='<div style="display:flex;gap:8px;align-items:center">'+(window.PQ_LOGO?'<img src="'+PQ_LOGO+'" alt="" style="height:34px;border-radius:6px;background:#fff;padding:2px 6px">':'')+'<h1>'+PQ.esc(title)+'</h1></div><div style="display:flex;gap:10px;align-items:center"><span id="pq-net" style="background:#15803d;color:#fff;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px"></span><button type="button" id="pq-bell" class="pq-bell" aria-haspopup="dialog" aria-expanded="false" aria-label="الإشعارات" title="الإشعارات">&#128276;<span class="bdg" id="pq-bdg" style="display:none"></span></button><div id="pq-bellpanel" class="pq-bellpanel no-print" role="dialog" aria-label="الإشعارات" style="display:none"></div><span class="who">'+PQ.esc(me?((me.name||me.email)+' · '+(({manager:'مدير المحطة',quality:'مدير الجودة',dispatcher:'مشرف التوزيع',technician:'فني موقع',operator:'مشغل',sampler:'فني عينات',consultant:'استشاري'})[me.role]||'')):'')+'</span><button type="button" data-wsm-th="1" id="pq-theme" class="pq-btn ghost sm" style="padding:3px 10px"></button><button id="pq-out" class="pq-btn ghost sm" style="padding:3px 10px">خروج</button></div>';
  document.body.insertBefore(h,document.body.firstChild);var thb=h.querySelector('#pq-theme');if(thb&&window.WSM_THEME){thb.onclick=function(){WSM_THEME.toggle()};WSM_THEME.paint()}var ob=h.querySelector('#pq-out');if(ob)ob.onclick=function(){if(confirm('تسجيل الخروج؟')){CCVer.signOut();location.reload()}};
  netChip();window.addEventListener('online',netChip);window.addEventListener('offline',netChip);setInterval(netChip,3000);
+ /* امتلاء تخزين الجهاز كان بيفشل الحفظ بصمت — بقى بانر ظاهر */
+ function quotaBar(){if(!window.CC_QUOTA||document.getElementById('pq-quota'))return;
+  var d=document.createElement('div');d.id='pq-quota';d.className='no-print';
+  d.style.cssText='background:#b45309;color:#fff;padding:8px 14px;font:700 13px Cairo,system-ui;direction:'+(document.documentElement.lang==='en'?'ltr':'rtl');
+  d.textContent=(document.documentElement.lang==='en')?'Phone storage is full: the last change was not saved on this device. Free some space and save again.':'ذاكرة الجهاز مليانة: آخر تغيير لم يُحفظ على الجهاز. فضّي مساحة واحفظ تاني.';
+  document.body.insertBefore(d,document.body.firstChild)}
+ quotaBar();setInterval(quotaBar,5000);
  bellCount();
  var bb=document.getElementById('pq-bell');
  if(bb){bb.onclick=function(e){e.stopPropagation();var p=document.getElementById('pq-bellpanel');if(p&&p.style.display!=='none')bellClose();else bellOpen()};

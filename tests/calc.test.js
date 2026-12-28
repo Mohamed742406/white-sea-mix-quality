@@ -1,4 +1,4 @@
-/* اختبارات الوحدة لتعديلات wsm106 (بدون أي مكتبات): node tests/calc.test.js
+/* اختبارات الوحدة لتعديلات wsm107 (بدون أي مكتبات): node tests/calc.test.js
    بتشتغل على ملفات assets نفسها — بتستخرج الدوال الحسابية من الملف وتشغّلها بأمثلة عددية. */
 'use strict';
 var fs = require('fs');
@@ -60,7 +60,9 @@ function grab(src, re) { var m = src.match(re); if (!m) throw new Error('missing
   ok(Math.abs(mod.exports.singleLimit(30) - 26.5) < 1e-9, "C39: الحد الفردي عند/تحت 35 MPa = f'c−3.5");
   ok(/x>1\.75/.test(corr), 'C39: عند L/D = 1.75 بالضبط بيتطبق المعامل 0.98');
   ok(/var lim=singleLimit\(f\)/.test(src), 'C39: verdict() بيستخدم الحد الفردي الصح');
-  ok(/o\.sort\(function\(a,b\)\{var na=parseFloat/.test(src), 'C39: ترتيب المجموعات رقمي (P2 قبل P10)');
+  ok(/o\.sort\(function\(a,b\)\{var \w+=\(String\(a\)\.match\(\/\\d\+\//.test(src), 'C39: ترتيب المجموعات رقمي (P2 قبل P10)');
+  var cmp=function(a,b){var fa=(String(a).match(/\d+/)||['0'])[0],fb=(String(b).match(/\d+/)||['0'])[0];return((+fa)-(+fb))||String(a).localeCompare(String(b))};
+  ok(['P:10','P:2'].sort(cmp)[0]==='P:2', 'C39: المقارنة الرقمية فعلًا P2 قبل P10');
 })();
 
 /* ---------- معامل s (ACI Table 5.1) ---------- */

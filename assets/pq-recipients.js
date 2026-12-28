@@ -34,7 +34,9 @@ function draw(){
  var ok=document.getElementById('cf-ok');if(ok)ok.onclick=function(){
   var o={notifyFrom:document.getElementById('cf-from').value.trim(),notifyOn:document.getElementById('cf-on').value==='1',
    ejsKey:document.getElementById('cf-k').value.trim(),ejsService:document.getElementById('cf-s').value.trim(),ejsTemplate:document.getElementById('cf-t').value.trim()};
-  PQ.patchDoc(PQ.labPath()+'/pq_meta/mailcfg',o).catch(function(){return PQ.createDoc(PQ.labPath()+'/pq_meta','mailcfg',o)}).then(function(){return PQ.audit('notify-cfg',o.notifyOn?'on':'off','حفظ إعدادات إرسال الإشعارات')}).then(function(){cfg=Object.assign(cfg,o);alert('اتحفظت.')})}}
+  PQ.patchDoc(PQ.labPath()+'/pq_meta/mailcfg',o).catch(function(){return PQ.createDoc(PQ.labPath()+'/pq_meta','mailcfg',o)}).then(function(){
+   /* المفاتيح القديمة كانت في settings المقروء لكل الأعضاء — تتشال بعد ما اتنقلت */
+   return PQ.patchDoc(PQ.labPath()+'/pq_meta/settings',{ejsKey:'',ejsService:'',ejsTemplate:''}).catch(function(){})}).then(function(){return PQ.audit('notify-cfg',o.notifyOn?'on':'off','حفظ إعدادات إرسال الإشعارات')}).then(function(){cfg=Object.assign(cfg,o);alert('اتحفظت.')})}}
 function drawRows(){var tb=document.getElementById('rc-rows');if(!tb)return;var ed=canEdit();
  tb.innerHTML=rows.length?rows.map(function(r){
   return '<tr><td data-h="الاسم"><b>'+esc(r.name||'—')+'</b></td>'

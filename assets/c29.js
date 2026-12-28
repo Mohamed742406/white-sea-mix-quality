@@ -20,7 +20,8 @@
       var good=dens.filter(function(x){return isFinite(x)&&x>0});
       var avg=good.length?good.reduce(function(x,y){return x+y},0)/good.length:NaN;
       /* الرطوبة: لو مدخلة، الوزن المقاس رطب → الكثافة الجافة = الرطب / (1 + الرطوبة/100) */
-      var moist=isFinite(CC.num(I[18].value))&&CC.num(I[18].value)>0?CC.num(I[18].value):0;
+      /* الرطوبة = الخانة اللي عنوانها «الرطوبة % Moisture» (فهرس 21 في ترتيب الحقول)، مش Gs (Bulk SSD) */
+      var mi=I[21]&&CC.num(I[21].value),moist=isFinite(mi)&&mi>0?mi:0;
       var dry=isFinite(avg)?avg/(1+moist/100):NaN;
       if(anyBad||!good.length){for(var q=3;q<=6;q++)tr[q].cells[1].textContent='—';return;}
       tr[3].cells[1].textContent=r10(avg)+' kg/m³'+(moist?' (رطب)':'');
@@ -32,7 +33,7 @@
   }
   CC.tables().forEach(function(t,ti){[].forEach.call(t.querySelectorAll('input'),function(el,i){
     el.addEventListener('input',function(){CC.tables().forEach(function(o,oi){if(oi!==ti){var m=o.querySelectorAll('input')[i];if(m)m.value=el.value;}});calc();});});});
-  [11,12,13,14,18,19,20].forEach(function(k){I[k].addEventListener('input',calc);});
+  [11,12,13,14,18,19,20,21].forEach(function(k){if(I[k])I[k].addEventListener('input',calc);});
   /* C29/C29M-23 Table 1: measure capacity by nominal maximum aggregate size; 7.1 sample 125 % to 200 % of capacity */
   (function(){var vf=I[12].parentNode,grid=vf.parentNode;if(!grid||grid.querySelector('[data-cc-size]'))return;
     var d=document.createElement('div');d.className='space-y-1 col-span-2';d.setAttribute('data-cc-size','1');

@@ -23,13 +23,15 @@ function evalDel(r){var ser=String(D.cube.link[r.id]||'').trim(),req=num(D.cube.
  var o={r:r,ser:ser,req:req,s7:{n:0,avg:NaN},s28:{n:0,avg:NaN},res:''};
  if(ser){o.s7=setFor(ser,7);o.s28=setFor(ser,28)}
  o.pct7=(!isNaN(o.s7.avg)&&req>0)?o.s7.avg/req*100:NaN;
- if(!ser)o.res='unlinked';else if(!(req>0))o.res='noreq';else if(!o.s28.n)o.res='pending';else o.res=o.s28.avg>=req?'pass':'fail';
+ /* اختبار مقاومة = متوسط مكعبين على الأقل (ACI 214R). مكعب واحد مايعملش حكم «مطابق» */
+ if(!ser)o.res='unlinked';else if(!(req>0))o.res='noreq';else if(!o.s28.n)o.res='pending';
+ else if(o.s28.n<2)o.res='one';else o.res=o.s28.avg>=req?'pass':'fail';
  return o}
-var RES={unlinked:['غير مربوط','Not linked','#94a3b8'],noreq:['حدد المقاومة المطلوبة','Set required strength','#fcd34d'],pending:['بانتظار نتيجة 28 يوم','Pending 28 day','#fcd34d'],pass:['مطابق','Pass','#86efac'],fail:['غير مطابق','Fail','#fca5a5']};
+var RES={unlinked:['غير مربوط','Not linked','#94a3b8'],noreq:['حدد المقاومة المطلوبة','Set required strength','#fcd34d'],pending:['بانتظار نتيجة 28 يوم','Pending 28 day','#fcd34d'],one:['مكعب واحد — محتاج مكعبين على الأقل','Single cube — need at least 2','#fcd34d'],pass:['مطابق','Pass','#86efac'],fail:['غير مطابق','Fail','#fca5a5']};
 function rowsAll(){return D.deliveries.filter(function(r){return r.status!=='ملغي'&&inR(r.date)}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'')||String(b.no||'').localeCompare(String(a.no||''))}).map(evalDel)}
 function rowsF(){var c=$('fc').value,p=$('fp').value;return rowsAll().filter(function(o){return(!c||o.r.cn===c)&&(!p||o.r.pn===p)})}
 function fmt(x){return isNaN(x)?'—':String(r1(x))}
-function csvEsc(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function csvEsc(v){v=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function csvText(){var H=['Date','Delivery No','Client','Project','Grade','Qty m3','Required MPa','Cube serial','Cubes tested 7d','Avg 7d MPa','7d % of required','Cubes tested 28d','Avg 28d MPa','Result'];
  var L=[H.map(csvEsc).join(',')];
  rowsF().forEach(function(o){var r=o.r;L.push([r.date||'',r.no||'',r.cn||'',r.pn||'',gName(r.grade),r3(qtyOf(r)),isNaN(o.req)?'':o.req,o.ser,o.s7.n,isNaN(o.s7.avg)?'':r1(o.s7.avg),isNaN(o.pct7)?'':r1(o.pct7),o.s28.n,isNaN(o.s28.avg)?'':r1(o.s28.avg),RES[o.res][1]].map(csvEsc).join(','))});

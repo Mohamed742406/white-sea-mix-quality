@@ -39,11 +39,15 @@ service cloud.firestore {
     function stX() { return get(stUser()).data.get('xroles', []); }
     function hasR(r) { return stRole() == r || r in stX(); }
     function hasAnyR(l) { return stRole() in l || stX().hasAny(l); }
+    /* لازم يطابق canWrite() في assets/sync.js بالحرف: أي دور مسموح له في الكود ومش في القاعدة = مزامنة مرفوضة */
     function stCanWrite(bucket) {
       return hasR('manager')
+        || (hasR('quality') && (bucket.matches('(grades|materials|over|inFields|dlFields|clientsraw)') || bucket.matches('cube.*')))
+        || (hasR('dispatcher') && (bucket in ['clientsraw', 'dlFields', 'over'] || bucket.matches('(deliveries|production)_.*')))
         || (hasR('operator') && (bucket.matches('(inward|deliveries|production|waste|adj)_.*') || bucket in ['over', 'inFields', 'dlFields', 'clientsraw']))
-        || (hasR('storekeeper') && bucket.matches('inward_.*'))
-        || (hasR('technician') && bucket in ['cube', 'cubesraw']);
+        || (hasR('technician') && (bucket in ['cube', 'cubesraw'] || bucket.matches('deliveries_.*')))
+        || (hasR('sampler') && bucket in ['cube', 'cubesraw'])
+        || (hasR('storekeeper') && bucket.matches('inward_.*'));
     }
     // plant quality helpers (call only after stMember(lab))
     function isMQ() { return hasAnyR(['manager', 'quality']); }
@@ -146,13 +150,16 @@ service cloud.firestore {
     match /station_labs/{lab}/pq_pours/{pid} {
       allow get: if stMember(lab);
       allow list: if stMember(lab);
-      allow create: if stMember(lab) && (isMQ() || hasAnyR(['dispatcher', 'operator'])
+      /* إنشاء صبة بيبدأ مفتوح/مخطط وبلا توقيعات — كان الفني/المشرف يقدر ينشئ صبة «معتمدة» بتوقيع مزوّر */
+      allow create: if stMember(lab) && request.resource.data.get('status', 'open') in ['open', 'planned']
+        && !request.resource.data.keys().hasAny(['sigs'])
+        && (isMQ() || hasAnyR(['dispatcher', 'operator'])
         || (hasR('technician') && request.resource.data.site in mySites()));
       /* الفني والمشرف يعدّلوا وهم شغالين على صبة مفتوحة/مخططة فقط، وما يقدروش يوصلوها لحالة «معتمدة»
          (الاعتماد لمدير المحطة/الجودة — كان الفني يقدر يعتمد صبته ويكتب توقيع مدير الجودة). */
       allow update: if stMember(lab) && (isMQ()
         || (resource.data.status in ['open', 'planned'] && request.resource.data.site == resource.data.site
-            && request.resource.data.get('status', 'open') in ['open', 'planned']
+            && request.resource.data.get('status', 'open') in ['open', 'planned', 'closed']
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['sigs'])
                 || (request.resource.data.get('sigs', {}).diff(resource.data.get('sigs', {})).affectedKeys().hasOnly(['tech'])
                     && request.resource.data.get('sigs', {}).get('tech', {}).get('by', '') == stEmail()))
@@ -162,7 +169,8 @@ service cloud.firestore {
       // subcollections: readable by station members (the public read-only copy is pq_pub), writes by role
       match /trucks/{t} {
         allow read: if stMember(lab);
-        allow create, update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid));
+        allow create: if stMember(lab) && request.resource.data.get('lab', '') == lab && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid));
+        allow update: if stMember(lab) && (isMQ() || hasR('dispatcher') || techOnPour(lab, pid));
         allow delete: if stMember(lab) && (isMQ() || (techOnPour(lab, pid) && resource.data.by == stEmail()));
       }
       match /m/{d} {
@@ -173,14 +181,17 @@ service cloud.firestore {
          create وupdate منفصلين عشان قاعدة الإنشاء ماتلمسش resource (مش موجود أصلًا). */
       match /sets/{s} {
         allow read: if stMember(lab);
-        allow create: if stMember(lab) && (isMQ() || techOnPour(lab, pid) || isSampler());
+        allow create: if stMember(lab) && request.resource.data.get('lab', '') == lab
+          && request.resource.data.get('stage', 'cast') != 'broken'
+          && !request.resource.data.keys().hasAny(['results'])
+          && (isMQ() || techOnPour(lab, pid) || isSampler());
         allow update: if stMember(lab) && (isMQ()
           || ((techOnPour(lab, pid) || isSampler()) && resource.data.get('stage', 'cast') != 'broken'));
         allow delete: if stMember(lab) && hasR('manager');
       }
       match /sets/{s}/cubes/{c} {
         allow read: if stMember(lab);
-        allow create: if stMember(lab) && (isMQ() || techOnPour(lab, pid) || isSampler());
+        allow create: if stMember(lab) && request.resource.data.get('mpa', '') == '' && (isMQ() || techOnPour(lab, pid) || isSampler());
         allow update: if stMember(lab) && (isMQ()
           || ((techOnPour(lab, pid) || isSampler()) && resource.data.get('mpa', '') == ''));
         allow delete: if stMember(lab) && hasR('manager');
@@ -256,17 +267,20 @@ service cloud.firestore {
       /* إعدادات الإرسال (مفاتيح EmailJS) في mailcfg — مقروءة لمدير المحطة/الجودة بس */
       allow read: if stMember(lab) && (id != 'mailcfg' || isMQ());
       allow create: if stMember(lab) && (isMQ()
-        || (id == 'counters' && request.resource.data.keys().hasOnly(['pourSeq']) && hasAnyR(['technician', 'dispatcher', 'operator']))
-        || (id.matches('codeseq_[0-9]{4}') && request.resource.data.keys().hasOnly(['seq']) && hasAnyR(['technician', 'dispatcher', 'operator'])));
+        || (id == 'counters' && request.resource.data.keys().hasOnly(['pourSeq']) && request.resource.data.pourSeq <= 50 && hasAnyR(['technician', 'dispatcher', 'operator', 'sampler']))
+        || (id.matches('codeseq_[0-9]{4}') && request.resource.data.keys().hasOnly(['seq']) && request.resource.data.seq <= 50 && hasAnyR(['technician', 'dispatcher', 'operator', 'sampler'])));
+      /* زيادة بس، وبمقدار معقول: قفزة لرقم ضخم أو سنة وهمية مش زيادة عدّاد */
       allow update: if stMember(lab) && (isMQ()
         || (id == 'counters'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pourSeq'])
             && request.resource.data.pourSeq >= resource.data.get('pourSeq', 0)
-            && hasAnyR(['technician', 'dispatcher', 'operator']))
-        || (id.matches('codeseq_[0-9]{4}')
+            && request.resource.data.pourSeq <= resource.data.get('pourSeq', 0) + 50
+            && hasAnyR(['technician', 'dispatcher', 'operator', 'sampler']))
+        || (id.matches('codeseq_(20[0-9]{2})')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seq'])
             && request.resource.data.seq >= resource.data.get('seq', 0)
-            && hasAnyR(['technician', 'dispatcher', 'operator'])));
+            && request.resource.data.seq <= resource.data.get('seq', 0) + 50
+            && hasAnyR(['technician', 'dispatcher', 'operator', 'sampler'])));
       allow delete: if false;
     }
 

@@ -175,7 +175,11 @@ function obPush(item){var q=outbox();item.at=Date.now();item.by=email();q.push(i
 /* عنصر فشل فشلًا دائمًا (403/400) كان يفضل في الطابور للأبد ويتعاد كل مرة. بقى يخرج منه ويتسجل في قايمة
    «معلقة» يقدر المستخدم يشوفها، واللي بيفضل في الطابور هو الأعطال المؤقتة بس (شبكة/429/5xx) وبحد أقصى للمحاولات. */
 function outboxDead(){return jget('cc-pq-outbox-dead',[])}
-function parkDead(item,why){var d=outboxDead();d.push({at:Date.now(),why:String(why||'').slice(0,180),path:item.path||'',method:item.method||'commit'});jset('cc-pq-outbox-dead',d.slice(-100))}
+/* العنصر المرفوض بيتسجل بجسمه كامل عشان ما يضيعش: يقدر حد يرجّعه أو يبعته يدوي */
+function parkDead(item,why){var d=outboxDead();
+ var body='';try{body=JSON.stringify(item.writes||item.body||'').slice(0,20000)}catch(e){}
+ d.push({at:Date.now(),why:String(why||'').slice(0,180),path:item.path||'',method:item.method||'commit',query:item.query||'',body:body});
+ jset('cc-pq-outbox-dead',d.slice(-100))}
 function retriable(e){if(netErr(e))return true;var st=e&&e.status;return !!st&&(st===429||st===408||st>=500)}
 var flushing=null;
 function flush(){if(flushing)return flushing;var q=outbox();if(!q.length||!navigator.onLine)return Promise.resolve(0);
@@ -251,7 +255,18 @@ function notify(toEmail,kind,text,data,quiet,docId){if(!toEmail)return Promise.r
 /* optional email fan-out: EmailJS from the browser, only when the plant fills its settings and switches it on */
 /* إعدادات الإرسال بقت في pq_meta/mailcfg (مدير المحطة/الجودة بس). غير كده الإرسال مابيشتغلش أصلًا
    ولا حد غيرهم يقدر يقرا مفاتيح EmailJS أو إيميلات المستلمين. */
-function mailCfg(){return getDoc(labPath()+'/pq_meta/mailcfg').catch(function(){return null})}
+/* مفاتيح EmailJS كانت بتتحفظ في settings، والمستند ده مقروء لكل الأعضاء.
+   بقى مكانها mailcfg (مقروء لمدير المحطة والجودة بس)، وأي مفاتيح قديمة بننقلها ونمسحها من settings. */
+function mailCfg(){return getDoc(labPath()+'/pq_meta/mailcfg').catch(function(){return null}).then(function(c){
+ if(c&&(c.ejsKey||c.ejsService||c.ejsTemplate))return c;
+ return getDoc(labPath()+'/pq_meta/settings').catch(function(){return null}).then(function(st){
+  if(!st||!(st.ejsKey||st.ejsService||st.ejsTemplate))return c;
+  var moved={notifyFrom:st.notifyFrom||'',notifyOn:!!st.notifyOn,ejsKey:st.ejsKey||'',ejsService:st.ejsService||'',ejsTemplate:st.ejsTemplate||''};
+  patchDoc(labPath()+'/pq_meta/settings',{ejsKey:'',ejsService:'',ejsTemplate:''}).catch(function(){});
+  patchDoc(labPath()+'/pq_meta/mailcfg',moved).catch(function(){});
+  return moved;
+ });
+})}
 function mailNotify(text,subject){return mailCfg().then(function(st){
  if(!st||!st.notifyOn||!st.ejsKey||!st.ejsService||!st.ejsTemplate)return false;
  return listColl(labPath()+'/pq_recipients',50).catch(function(){return[]}).then(function(rs){
@@ -324,11 +339,14 @@ function publishShare(token,opt){opt=opt||{};var ids=opt.pourIds||[];
   var payload={v:1,at:Date.now(),site:opt.site||'',items:opt.items||['pours','results'],pours:pours.map(function(x){return{pour:x.pour,trucks:x.trucks,sets:x.sets}})};
   var json=JSON.stringify(payload);
   if(json.length>900000)throw new Error('snapshot-too-big');
-  var f={payload:json,at:Date.now(),by:email(),active:true,kind:pours.length===1?'pour':'site',site:payload.site,pourId:pours.length===1?(pours[0].pour._id||''):''};
+  var f={payload:json,at:Date.now(),by:email(),active:true,exp:0,kind:pours.length===1?'pour':'site',site:payload.site,pourId:pours.length===1?(pours[0].pour._id||''):''};
+  /* رابط ملغي مايترجعش للحياة بإعادة نشر: بنولّد token جديد بدل ما نفتح القديم تاني */
   return getDoc('/pq_pub/'+token).catch(function(){return null}).then(function(cur){
+   if(cur&&cur.active===false){token=newToken();cur=null}
    if(cur)return patchDoc('/pq_pub/'+token,f);
    return createDoc('/pq_pub',token,Object.assign({lab:lab()},f))}).then(function(){return token})})}
 /* تحديث النسخة المنشورة لو كانت موجودة (بعد كسر مكعب أو طباعة) — مش بينشئ رابط عام جديد لوحده */
+function pubOff(token){if(!token)return Promise.resolve(false);return patchDoc('/pq_pub/'+token,{active:false}).then(function(){return true},function(){return false})}
 function refreshPub(token){if(!token)return Promise.resolve(false);
  return getDoc('/pq_pub/'+token).then(function(d){if(!d||d.active===false)return false;return publishShare(token,{pourIds:[d.pourId],site:d.site,items:d.items}).then(function(){return true})},function(){return false})}
 function revokeShare(token){return patchDoc('/pq_pub/'+token,{active:false})}
@@ -349,6 +367,25 @@ function migrateLab(onStep){
     .then(function(r){return fill(p._path+'/sets',r[0]).then(function(){return fill(p._path+'/trucks',r[1])})})
     .then(function(){touched++;if(onStep)try{onStep(touched,ps.length,updated)}catch(e){}});
   })},Promise.resolve()).then(function(){return{updated:updated,pours:ps.length}});
+ });
+}
+/* نسخة عامة لصبة واحدة: تستخدم pubTok المحفوظ على الصبة أو تولّد واحدًا جديدًا.
+   لو الرابط القديم ملغي، publishShare بيرجع token جديد وبنحفظه على الصبة. */
+function ensurePourPub(pid){
+ return getDoc(labPath()+'/pq_pours/'+pid).then(function(p){
+  var tok=(p&&p.pubTok)||genId();
+  return publishShare(tok,{pourIds:[pid],items:['pours','results']}).then(function(used){
+   used=used||tok;
+   if(!p||p.pubTok!==used)return patchDoc(labPath()+'/pq_pours/'+pid,{pubTok:used}).then(function(){return used},function(){return used});
+   return used;
+  });
+ });
+}
+/* تحديث النسخة المنشورة لو كانت موجودة (بعد كسر مكعب مثلًا) */
+function refreshPourPub(pid){
+ return getDoc(labPath()+'/pq_pours/'+pid).then(function(p){
+  if(!p||!p.pubTok)return false;
+  return refreshPub(p.pubTok);
  });
 }
 function createShare(scope){var tok=newToken();var doc={lab:lab(),at:Date.now(),by:email(),active:true};
@@ -399,7 +436,7 @@ function stationCloud(){if(!lab())return Promise.resolve(null);
   var al={};(r[2]||[]).forEach(function(x){var k=x.id.split(':').slice(-1)[0];if(k)al[k]=x.val});
   if(!gs.length&&!ms.length)return null;
   return {materials:ms,grades:gs,admLock:(al.productId?al:{})}}).catch(function(){return null})}
-window.PQ={migrateLab:migrateLab,mailCfg:mailCfg,imgSrc:imgSrc,imgUrl:imgUrl,genId:genId,pourSnapshot:pourSnapshot,publishShare:publishShare,refreshPub:refreshPub,revokeShare:revokeShare,outboxDead:outboxDead,fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,onPour:onPour,PERM:PERM,stationCloud:stationCloud,
+window.PQ={ensurePourPub:ensurePourPub,refreshPourPub:refreshPourPub,pubOff:pubOff,migrateLab:migrateLab,mailCfg:mailCfg,imgSrc:imgSrc,imgUrl:imgUrl,genId:genId,pourSnapshot:pourSnapshot,publishShare:publishShare,refreshPub:refreshPub,revokeShare:revokeShare,outboxDead:outboxDead,fname:fname,printAs:printAs,printOnly:printOnly,setEarly:setEarly,fmtNum:fmtNum,netErr:netErr,api:api,apiAnon:apiAnon,email:email,whoAmI:whoAmI,me:function(){return ME&&ME.me},lab:lab,labPath:labPath,role:role,roles:roles,hasRole:hasRole,hasAny:hasAny,can:can,inSites:inSites,onPour:onPour,PERM:PERM,stationCloud:stationCloud,
  quotaText:quotaTxt,friendly:friendly,errText:errTxt,getDoc:getDoc,getDocAnon:getDocAnon,createDoc:createDoc,patchDoc:patchDoc,delDoc:delDoc,listColl:listColl,listCollAnon:listCollAnon,query:query,queryGroup:queryGroup,commit:commit,incr:incr,
  enqueueOrCommit:enqueueOrCommit,seedSources:seedSources,flush:flush,outboxCount:function(){return outbox().length},
  nextPourSeq:nextPourSeq,codeFmt:codeFmt,allocCodes:allocCodes,ensurePourCode:ensurePourCode,codeLabel:codeLabel,nextTruckNo:nextTruckNo,pourDisplayId:pourDisplayId,

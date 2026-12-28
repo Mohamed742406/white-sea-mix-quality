@@ -69,7 +69,7 @@ function drawForm(){var e=canE();
  root.querySelector('#n-print').onclick=function(){paint();
   /* رمز الإخطار بيفتح نسخة منشورة للقراءة فقط — بننشرها لحظة الطباعة (مدير المحطة/الجودة فقط).
      لو اللي بيطبع مش مسموح له بالنشر، الرمز بيفتح الصبة لأي حد مسجل دخول بس. */
-  try{PQ.publishShare('q'+curP._id,{pourIds:[curP._id],items:['pours','results']}).catch(function(){})}catch(e){}
+  try{PQ.ensurePourPub(curP._id).catch(function(){})}catch(e){}
   PQ.printAs([nt.no,vals().client,'اخطار تسليم'])};
  paint()}
 function css(){var s=document.createElement('style');s.textContent='.nt-page{background:#fff;color:#111;font-family:Cairo,system-ui,sans-serif;width:210mm;min-height:148mm;margin:10px auto;padding:8mm 10mm;box-shadow:0 3px 18px rgba(0,0,0,.16)}@media screen and (max-width:760px){.nt-page{zoom:.42}}@media print{body *{visibility:hidden}.nt-page,.nt-page *{visibility:visible}.nt-page{position:absolute;inset:0;margin:0;box-shadow:none;width:auto;min-height:0}@page{size:A4 portrait;margin:8mm}.nt-page{break-inside:avoid;page-break-inside:avoid;overflow:hidden;height:auto}html,body{height:auto!important;overflow:hidden!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';document.head.appendChild(s)}

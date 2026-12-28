@@ -216,8 +216,10 @@ async function backupAll(onStep){
  function step(t){if(onStep)onStep(t)}
  var obj={app:'White Sea Mix',kind:'full-backup',v:1,at:Date.now(),by:PQ.email(),lab:PQ.lab(),cols:{},buckets:{},meta:{},users:[],local:{},counts:{}};
  obj.meta.root=await meta();
- for(var i=0;i<['settings','counters','codeseq','perms','station'].length;i++){var id=['settings','counters','codeseq','perms','station'][i];
+ for(var i=0;i<['settings','counters','codeseq','perms','station','mailcfg'].length;i++){var id=['settings','counters','codeseq','perms','station','mailcfg'][i];
   obj.meta[id]=await getDoc(LP()+'/pq_meta/'+id)}
+ /* مستندات الترقيم السنوية (codeseq_2026 …) كانت بتضيع من النسخة */
+ try{var allm=await listAll(LP()+'/pq_meta');obj.meta.allMeta=(allm||[]).map(function(d){return{id:d._id,data:strip(d)}})}catch(e){obj.meta.allMeta=[]}
  var bl=bucketList(obj.meta.root);
  step('المخازن: '+bl.length);
  for(var b=0;b<bl.length;b++){obj.buckets[bl[b].name]={rev:bl[b].rev,items:await bucketItems(bl[b].name)};step('المخازن: '+(b+1)+' / '+bl.length)}
@@ -287,6 +289,8 @@ async function deletePour(pid,pour,onStep){
  r[3].forEach(function(x){paths.push(P+'/m/'+x._id)});
  await delPaths(paths);
  step('حذف مستند الصبة');
+ /* الرابط العام بتاع الصبة يتقفل قبل حذفها */
+ if(pour&&pour.pubTok){try{await PQ.pubOff(pour.pubTok);done.pub=1}catch(e){}}
  await delPaths([P]);
  /* rows in the daily schedule that point at this pour */
  step('تنظيف جدول التوزيع');
@@ -333,6 +337,9 @@ async function wipe(scope,onStep){
  try{await listAll(LP()+'/pq_sites')}catch(e){throw netFail()}var res={buckets:{},pours:0,trucks:0,sets:0,cubes:0,photos:0,cols:{},mixes:0,clients:0,counters:0,shares:0};
  function step(t){if(onStep)onStep(t)}
  var pours=await listAll(LP()+'/pq_pours');
+ /* النسخ المنشورة للقراءة العامة بتتقفل مع المسح — كانت تفضل مفتوحة للأبد */
+ res.pubs=0;
+ for(var pi=0;pi<(pours||[]).length;pi++){var pp=pours[pi];if(pp&&pp.pubTok){try{await PQ.pubOff(pp.pubTok);res.pubs++}catch(e){}}}
  var sites=await listAll(LP()+'/pq_sites');
  var sched=await listAll(LP()+'/pq_sched');
  var compl=await listAll(LP()+'/pq_complaints');
@@ -517,6 +524,12 @@ async function restore(obj,opts,onStep){
   if(!Object.keys(f).length)return;res.counters+=Object.keys(f).length;await putDoc(path,f)}
  await bump(cur[0],mc,LP()+'/pq_meta/counters');
  await bump(cur[1],mk,LP()+'/pq_meta/codeseq');
+ /* الإعدادات والصلاحيات وإعداد الإرسال والترقيم السنوي بترجع زي ما اتاخدت */
+ var M=obj.meta||{};
+ for(var mi=0;mi<['settings','perms','station','mailcfg'].length;mi++){var mid=['settings','perms','station','mailcfg'][mi];
+  if(M[mid]&&Object.keys(M[mid]).length){try{await putDoc(LP()+'/pq_meta/'+mid,strip(M[mid]));res.meta=(res.meta||0)+1}catch(e){}}}
+ for(var ai=0;ai<(M.allMeta||[]).length;ai++){var am=M.allMeta[ai];
+  if(!/^codeseq_/.test(am.id))continue;try{await putDoc(LP()+'/pq_meta/'+am.id,strip(am.data));res.meta=(res.meta||0)+1}catch(e){}}
  step('إعادة روابط الاستشاري');
  var ss=(cols.pq_shares||[]);
  for(var s=0;s<ss.length;s++){res.shares++;

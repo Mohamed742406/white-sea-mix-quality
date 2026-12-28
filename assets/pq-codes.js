@@ -53,8 +53,10 @@ function build(ps){return ps.filter(function(p){return p.code}).map(function(p){
    ومينفعش يتغير أو يتكرر، وأي حد يمسحه يفتح صفحة القراءة فقط (pq-view) بدون حساب. */
 function qrBase(){try{var c=(window.CCVer&&CCVer.cfg&&CCVer.cfg())||{};var b=String(c.baseUrl||'').replace(/\/+$/,'');if(b)return b}catch(e){}
  var u=location.href.split('#')[0].split('?')[0];return u.replace(/\/[^\/]*$/,'')}
-function tokOf(pid){return 'q'+pid}
-function viewUrl(pid){return qrBase()+'/pq-view.html?s='+encodeURIComponent(tokOf(pid))}
+/* الرمز بقى بمعرّف عشوائي محفوظ على الصبة (pubTok) بدل ما يكون مشتق من رقمها */
+var TOK={};
+function tokOf(pid){return TOK[pid]||''}
+function viewUrl(pid){var t=tokOf(pid);return t?(qrBase()+'/pq-view.html?s='+encodeURIComponent(t)):''}
 /* في التجربة الرمز يفتح صفحة بيانات الكود التجريبي: نفس الصفحة اللي بيفتحها الرمز الحقيقي، بكود النموذج */
 function demoUrl(){return qrBase()+'/pq-view.html?s='+encodeURIComponent(DEMO)}
 function viewUrlFor(pid){return DEMO?demoUrl():viewUrl(pid)}
@@ -71,14 +73,10 @@ function qrPng(url,name){try{var q=window.qrcode(0,'M');q.addData(url);q.make();
 var qrReady={};
 /* رمز الكود بيفتح نسخة منشورة (pq_pub) للقراءة فقط. الرمز ثابت لكل صبة (q+معرّف الصبة)،
    والنسخة بتتحدث لما النتائج تتغير، لكن الصبة نفسها مابقتش مقروءة للعامة. */
-function ensureShare(p){var tok=tokOf(p._id);
- if(qrReady[tok]!==undefined)return Promise.resolve(qrReady[tok]);
- if(!PQ.hasAny(['manager','quality'])){qrReady[tok]=null;return null}
- return PQ.getDoc('/pq_shares/'+tok).catch(function(){return null}).then(function(sh){
-  var step=(sh&&sh.pourId===p._id)?Promise.resolve():PQ.settings().catch(function(){return null}).then(function(st){
-   return PQ.createDoc('/pq_shares',tok,{lab:PQ.lab(),at:Date.now(),by:PQ.email(),active:true,pourId:p._id,items:['pours','results'],snap:{minStrength:(st&&st.minStrength)||''}})}).catch(function(){return null});
-  return step.then(function(){return PQ.publishShare(tok,{pourIds:[p._id],items:['pours','results']})})
- }).then(function(){qrReady[tok]=tok;return tok},function(){qrReady[tok]=null;return null})}
+function ensureShare(p){
+ if(qrReady[p._id]!==undefined)return Promise.resolve(qrReady[p._id]);
+ if(!PQ.hasAny(['manager','quality'])){qrReady[p._id]=null;return null}
+ return PQ.ensurePourPub(p._id).then(function(tok){TOK[p._id]=tok;qrReady[p._id]=tok;return tok},function(){qrReady[p._id]=null;return null})}
 function fillQrs(rs){rs.forEach(function(r){var cell=document.getElementById('qr-'+r.id);
  if(DEMO){if(cell)cell.innerHTML=qrCell(viewUrlFor(r.id),r.id);return}
  ensureShare({_id:r.id}).then(function(tok){
@@ -120,7 +118,7 @@ function guardClick(e){var a=(!DEMO&&e.target&&e.target.closest)?e.target.closes
  var d=e.target&&e.target.closest?e.target.closest('[data-qrdl]'):null;
  if(d){e.preventDefault();qrPng(viewUrlFor(d.getAttribute('data-qrdl')),d.getAttribute('data-qrdl'))}}
 function csv(){var rs=filtered(),H=['الكود','رقم الصبة','الحالة','الموقع','العميل','المشروع','الاستشاري','العنصر','الخرسانة','نوع الأسمنت / المحتوى (كجم/م³)','جهد 28 يوم المطلوب (MPa)','الكمية (م³)','تاريخ الصب','كسر 7 أيام','كسر 28 يوم','الفني','المكعبات','رابط الكود (QR)'];
- var L=[H].concat(rs.map(function(r){return[r.code,r.disp,stName(r),r.site,r.client,r.project,r.consultant,r.element,r.mix,r.cementTxt,r.spec,r.qty,r.date,brTxt(r.b7),brTxt(r.b28),r.tech,r.cubes,(DEMO?demoUrl():(qrReady[tokOf(r.id)]?viewUrl(r.id):''))]}));
+ var L=[H].concat(rs.map(function(r){return[r.code,r.disp,stName(r),r.site,r.client,r.project,r.consultant,r.element,r.mix,r.cementTxt,r.spec,r.qty,r.date,brTxt(r.b7),brTxt(r.b28),r.tech,r.cubes,(DEMO?demoUrl():(qrReady[r.id]?viewUrl(r.id):''))]}));
  /* حماية من حقن الصيغ: أي خانة تبدأ بـ = + - @ بتتكتب كنص عشان ما تتنفذش في Excel */
  var t='\ufeff'+L.map(function(a){return a.map(function(v){v=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download='sample-codes-'+PQ.today()+'.csv';a.click()}

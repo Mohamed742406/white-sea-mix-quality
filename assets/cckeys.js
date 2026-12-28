@@ -23,7 +23,8 @@ function prune(){
  var pref=seg?('cc-'+seg+'-pq-cache:'):'cc-pq-cache:',del=[];
  for(var i=0;i<LS.length;i++){var k=LS.key(i);if(k&&k.indexOf(pref)===0)del.push(k)}
  del.forEach(function(k){try{LS.removeItem(k)}catch(e){}});
- if(!del.length){var olds=[];for(var j=0;j<LS.length;j++){var k2=LS.key(j);if(k2&&/pq-cache:|cc-raw/.test(k2))olds.push(k2)}olds.slice(0,Math.ceil(olds.length/2)).forEach(function(k){try{LS.removeItem(k)}catch(e){}})}
+ /* ممنوع نمسح رسومات المستخدم (cc-raw) أو أي بيانات يدخلها — الكاش والصور المؤقتة بس */
+ if(!del.length){var olds=[];for(var j=0;j<LS.length;j++){var k2=LS.key(j);if(k2&&/pq-cache:/.test(k2))olds.push(k2)}olds.slice(0,Math.ceil(olds.length/2)).forEach(function(k){try{LS.removeItem(k)}catch(e){}})}
 }
 /* repo renamed materials-lab -> wsm (same origin): copy (never move) the old per-path keys once, after a frozen backup */
 if(seg==='wsm'){try{
